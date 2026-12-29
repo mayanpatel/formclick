@@ -198,11 +198,28 @@
     persistAppState();
   }));
 
+  const drumStyles = [...document.querySelectorAll("[data-drums-style]")];
+  function paintDrums() {
+    const style = state.drumsStyle === "brushes" ? "brushes" : "sticks";
+    drumStyles.forEach((button) => {
+      const chosen = button.dataset.drumsStyle === style;
+      button.setAttribute("aria-pressed", String(chosen && Boolean(state.drumsEnabled)));
+      button.classList.toggle("is-kept", chosen && !state.drumsEnabled);
+    });
+  }
+  drumStyles.forEach((button) => button.addEventListener("click", () => {
+    state.drumsStyle = button.dataset.drumsStyle;
+    if (!state.drumsEnabled) players.Drums.set(true);
+    paintDrums();
+    persistAppState();
+  }));
+
   function paintMixer() {
     if (!sounds.length) return;
     matchLevels();
     paintBass();
     paintPiano();
+    paintDrums();
   }
   rootLength?.addEventListener("change", () => {
     state.lastRootStyle = rootLength.value;
@@ -255,7 +272,7 @@
       if (keeping || !sounds.length || !state.initialized) return base.apply(this, args);
       keeping = true;
       const menus = [els.bassStyle, els.bassOctave];
-      const before = { on: els.rootEditEnabled.checked, piano: state.pianoEnabled, pianoStyle: state.pianoStyle, drums: state.drumsEnabled, roots: state.lastRootStyle, values: [...menus, ...sounds.map(({ range }) => range)].map((control) => [control, control.value]) };
+      const before = { on: els.rootEditEnabled.checked, piano: state.pianoEnabled, pianoStyle: state.pianoStyle, drums: state.drumsEnabled, drumsStyle: state.drumsStyle, roots: state.lastRootStyle, values: [...menus, ...sounds.map(({ range }) => range)].map((control) => [control, control.value]) };
       try {
         return base.apply(this, args);
       } finally {
@@ -267,6 +284,7 @@
         state.pianoEnabled = before.piano;
         state.pianoStyle = before.pianoStyle;
         state.drumsEnabled = before.drums;
+        state.drumsStyle = before.drumsStyle;
         keeping = false;
         renderCustomRootLabels();
         renderActiveSummaries();

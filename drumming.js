@@ -72,8 +72,10 @@
 
   // sectionBars lists how many bars each section has. chorus counts from 1. feel is "ballad", "medium" or "fast".
   // piano holds the half-beats, counted from the start, where the piano plays, so the two can land together.
+  // brushes puts the time on the snare: one hand taps it, the other sweeps circles that swell on 2 and 4.
   // Returns one list of hits for each beat: { drum, at, velocity }, where at is how far through the beat it falls.
-  function buildDrums(sectionBars, beatsPerBar, chorus = 1, { feel = "medium", even = false, piano = null } = {}) {
+  // A sweep ("stir") also has a length in beats.
+  function buildDrums(sectionBars, beatsPerBar, chorus = 1, { feel = "medium", even = false, piano = null, brushes = false } = {}) {
     const random = randomFrom(chorus * 3571 + 101);
     const bars = describeBars(sectionBars);
     const parts = groups[beatsPerBar] || [beatsPerBar];
@@ -83,13 +85,16 @@
     const near = (velocity, spread = 0.07) => Math.min(1, Math.max(0.1, velocity + (random() - 0.5) * spread));
     let last = null;
     let wasBusy = false;
+    // Brush comping has to stand out from the brush time on the same drum.
+    const lift = (drum) => (brushes && drum === "snare" ? 0.16 : 0);
 
     bars.forEach((bar, barIndex) => {
       const first = barIndex * beatsPerBar;
-      const hit = (drum, place, velocity) => {
+      const hit = (drum, place, velocity, extra = {}) => {
         const beat = Math.floor(place + 0.001);
-        beats[first + beat].push({ drum, at: Math.max(0, place - beat), velocity: near(velocity) });
+        beats[first + beat].push({ drum, at: Math.max(0, place - beat), velocity: near(velocity), ...extra });
       };
+      const tap = (place, velocity) => hit("snare", place, velocity, { time: true });
       const big = bar.ends === "chorus" && !(short && chorus % 2 === 1);
       const fill = chooseFill(bar, big);
       const handsFrom = fill && fill.usesHands ? fill.from : beatsPerBar;
@@ -101,13 +106,25 @@
           const place = start + beat;
           const backbeat = size === 3 ? beat === 1 : beat % 2 === 1;
           const ride = place < handsFrom;
-          if (even) {
+          if (brushes && ride) {
+            // Slow and fast tempos take one circle for every two beats, medium ones a circle a beat.
+            const wide = feel !== "medium" || even;
+            if (!wide || beat % 2 === 0) {
+              const length = wide ? Math.min(2, size - beat, handsFrom - place) : 1;
+              hit("stir", place, feel === "ballad" ? 0.56 : backbeat || (size === 3 && beat === 0) ? 0.54 : 0.44, { length, time: true });
+            }
+          }
+          if (even && brushes) {
+            if (ride) { tap(place, backbeat ? 0.42 : 0.36); tap(place + 0.5, 0.26); }
+            if (backbeat) hit("pedal", place, 0.55);
+          } else if (even) {
             if (ride) { hit("hat", place, beat === 0 ? 0.58 : 0.52); hit("hat", place + 0.5, 0.4); }
           } else {
             if (ride) {
-              hit("ride", place, backbeat ? 0.65 : 0.58);
+              const strike = brushes ? (at, velocity) => tap(at, velocity - 0.2) : (at, velocity) => hit("ride", at, velocity);
+              strike(place, backbeat ? 0.65 : 0.58);
               const chance = backbeat ? { ballad: 0.72, medium: 0.92, fast: 0.6 }[feel] : { ballad: 0.1, medium: 0.15, fast: 0.05 }[feel];
-              if (random() < chance) hit("ride", place + 0.5, 0.46);
+              if (random() < chance) strike(place + 0.5, 0.46);
             }
             if (backbeat) hit("pedal", place, 0.68 * (feel === "ballad" ? 0.85 : 1));
             if (feel === "medium") hit("kick", place, beat === 0 ? 0.24 : 0.2);
@@ -119,7 +136,7 @@
       // 2. Straight tunes keep a rim click and bass drum pattern that takes two bars to come round.
       if (even) {
         const clave = beatsPerBar === 4 ? (barIndex % 2 ? [1, 2.5] : [0, 1.5, 3]) : [beatsPerBar - 1];
-        clave.filter((place) => place < handsFrom).forEach((place) => hit("cross", place, 0.52));
+        clave.filter((place) => place < handsFrom).forEach((place) => (brushes ? hit("snare", place, 0.55) : hit("cross", place, 0.52)));
         const low = beatsPerBar === 4 ? [[0, 0.5], [1.5, 0.36], [2, 0.5], [3.5, 0.36]] : [[0, 0.5]];
         low.filter(([place]) => !fill || place < fill.from).forEach(([place, velocity]) => hit("kick", place, velocity));
       }
@@ -129,13 +146,17 @@
         hit("crash", 0, (chorus === 1 ? 0.4 : 0.55) * soft);
         hit("kick", 0, 0.55 * soft);
       } else if (bar.starts) {
-        hit(even ? "hat" : "ride", 0, 0.8 * soft);
+        hit(brushes ? "snare" : even ? "hat" : "ride", 0, (brushes ? 0.62 : 0.8) * soft);
         hit("kick", 0, 0.48 * soft);
       }
 
       // 4. Fills and comping.
       if (fill) {
-        fill.hits.forEach(([drum, place, velocity]) => hit(drum, fill.from + place, velocity * soft));
+        fill.hits.forEach(([drum, place, velocity]) => {
+          // A brush can't play a buzz roll, so a wide sweep takes its place.
+          if (brushes && drum === "buzz") hit("stir", fill.from + place, 0.72 * soft, { length: 1.4 });
+          else hit(drum, fill.from + place, (velocity + lift(drum)) * soft);
+        });
         last = null;
         wasBusy = true;
         return;
@@ -150,7 +171,7 @@
         const from = at;
         const together = (hits) => 1 + (piano ? hits.filter(([, place]) => piano.has(Math.round((first + from + place) * 2))).length * 0.7 : 0);
         last = pick(list, random, last?.length ? last : null, together);
-        last.forEach(([drum, place, velocity]) => hit(drum, from + place, velocity * soft));
+        last.forEach(([drum, place, velocity]) => hit(drum, from + place, (velocity + lift(drum)) * soft));
         at += size;
       });
       wasBusy = isBusy;
@@ -166,17 +187,17 @@
 
     // A drummer has two hands and two feet: no drum is struck twice at once, the crash takes the ride's place,
     // and at most two sticks land together, with the time giving way to the fill.
-    const time = (drum) => drum === "ride" || drum === "hat";
+    const time = (hit) => Boolean(hit.time) || hit.drum === "ride" || hit.drum === "hat";
     return beats.map((hits) => {
       const kept = [];
-      [...hits].sort((a, b) => time(a.drum) - time(b.drum) || b.velocity - a.velocity).forEach((hit) => {
+      [...hits].sort((a, b) => time(a) - time(b) || b.velocity - a.velocity).forEach((hit) => {
         const together = kept.filter((other) => Math.abs(other.at - hit.at) < 0.01);
         const sticks = together.filter((other) => other.drum !== "kick" && other.drum !== "pedal");
         const foot = hit.drum === "kick" || hit.drum === "pedal";
-        if (together.some((other) => other.drum === hit.drum) || (time(hit.drum) && together.some((other) => other.drum === "crash"))) return;
+        if (together.some((other) => other.drum === hit.drum) || (time(hit) && hit.drum !== "stir" && together.some((other) => other.drum === "crash"))) return;
         if (foot || sticks.length < 2) kept.push(hit);
       });
-      return kept.sort((a, b) => a.at - b.at);
+      return kept.map(({ time: _, ...hit }) => hit).sort((a, b) => a.at - b.at);
     });
   }
 

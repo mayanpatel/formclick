@@ -6,9 +6,9 @@ const count = (beats, drum) => beats.flat().filter((hit) => hit.drum === drum).l
 const forms = { aaba: [8, 8, 8, 8], blues: [12], vamp: [8], odd: [16, 10, 3] };
 
 test("every hit is playable: inside its beat, at a sane level, and never the same drum twice at once", () => {
-  Object.values(forms).forEach((form) => [2, 3, 4, 5, 6, 7].forEach((meter) => ["ballad", "medium", "fast"].forEach((feel) => [false, true].forEach((even) => {
+  Object.values(forms).forEach((form) => [2, 3, 4, 5, 6, 7].forEach((meter) => ["ballad", "medium", "fast"].forEach((feel) => [[false, false], [true, false], [false, true], [true, true]].forEach(([even, brushes]) => {
     for (let chorus = 1; chorus <= 6; chorus += 1) {
-      const beats = buildDrums(form, meter, chorus, { feel, even });
+      const beats = buildDrums(form, meter, chorus, { feel, even, brushes });
       assert.equal(beats.length, form.reduce((a, b) => a + b) * meter);
       beats.forEach((hits) => {
         hits.forEach((hit) => {
@@ -69,4 +69,16 @@ test("louder hits never come out quieter", () => {
     previous = gain;
   }
   assert.notEqual(chooseSample(samples, 0.3, () => 0, 0).index, 0);
+});
+
+test("brushes keep the time on the snare, with a sweep under every bar and no stick cymbals", () => {
+  ["ballad", "medium", "fast"].forEach((feel) => [false, true].forEach((even) => {
+    const beats = buildDrums(forms.aaba, 4, 2, { feel, even, brushes: true });
+    ["ride", "hat", "cross", "buzz"].forEach((drum) => assert.equal(count(beats, drum), 0));
+    for (let bar = 0; bar < 31; bar += 1) assert.ok(count(beats.slice(bar * 4, bar * 4 + 4), "stir") >= 1, `bar ${bar + 1}`);
+    beats.flat().forEach((hit) => {
+      assert.ok(!("time" in hit));
+      if (hit.drum === "stir") assert.ok(hit.length > 0 && hit.length <= 2);
+    });
+  }));
 });

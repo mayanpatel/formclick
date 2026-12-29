@@ -10,7 +10,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Songs:** 50 built-in standards, search by title or composer, your own saved songs, and songs imported from a chart file on your device.
 - **Bass:** Roots (whole or quarter notes) or a Walking line built from the chords, played with recorded bass notes.
 - **Piano:** Auto comping or Held chords, played with recorded piano notes.
-- **Drums:** a jazz drummer, off until you turn it up in the Mixer. Ride, hi-hat foot, comping that changes from chorus to chorus, fills into new sections and a crash at the top. Straight tunes get closed hi-hat and rim click. It needs no chords.
+- **Drums:** a jazz drummer, off until you turn it up in the Mixer. Ride, hi-hat foot, comping that changes from chorus to chorus, fills into new sections and a crash at the top. Straight tunes get closed hi-hat and rim click. Play it with sticks or brushes. It needs no chords.
 - **Mixer:** one row each for Bass, Piano, Drums, Click and Cues. Zero is off. The mixer stays as you left it when you change songs.
 - **Edit, Chords:** up to four chords in a bar, picked by root, type and extension.
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
@@ -431,4 +431,5 @@ Done when:
 - Bass: [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts) acoustic bass by Frank Wen, distributed by Benjamin Gleitzman, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Piano: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, notes shortened and compressed for this app, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Drums: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios, played by Austin McMahon, hits shortened and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Brushes: [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums) by Karoryfer Samples, hits and sweeps shortened, mixed and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Typeface: [Inter](https://github.com/rsms/inter) by The Inter Project Authors, [SIL Open Font License](https://openfontlicense.org).

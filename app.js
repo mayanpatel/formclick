@@ -749,21 +749,22 @@ async function loadPianoSamples() {
 
 async function loadDrumSamples() {
   const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const sources = window.FormClickDrumSamples;
-  if (!OfflineContext || !sources) {
+  if (!OfflineContext || !window.FormClickDrumSamples) {
     return;
   }
 
   try {
     const audio = new OfflineContext(1, 1, 44100);
-    const samples = {};
-    await Promise.all(Object.entries(sources).map(async ([drum, hits]) => {
-      samples[drum] = await Promise.all(hits.map(async ({ v, gain, data }) => {
+    const decodeKit = async (sources) => Object.fromEntries(await Promise.all(Object.entries(sources).map(async ([drum, hits]) => (
+      [drum, await Promise.all(hits.map(async ({ v, gain, data }) => {
         const buffer = await decodeAudio(audio, data);
         return { v, gain, buffer, startOffset: findSampleStart(buffer) };
-      }));
-    }));
-    state.drumSamples = samples;
+      }))]
+    ))));
+    const sticks = await decodeKit(window.FormClickDrumSamples);
+    const brushes = await decodeKit(window.FormClickBrushSamples || {});
+    // The feet play the same bass drum and hi-hat whatever the hands are holding.
+    state.drumSamples = { sticks, brushes: { kick: sticks.kick, pedal: sticks.pedal, ...brushes } };
   } catch (error) {
     console.warn("Drum samples unavailable", error);
   }
@@ -1048,7 +1049,7 @@ function getDrumHits(position) {
     getCompingHits(position);
     piano = state.compingHits;
   }
-  const options = { feel: window.FormClickComping.tempoFeel(state.bpm), even: isStraightFeel() };
+  const options = { feel: window.FormClickComping.tempoFeel(state.bpm), even: isStraightFeel(), brushes: state.drumsStyle === "brushes" };
   const key = JSON.stringify([sectionBars, state.beatsPerBar, position.chorus, options, piano ? state.compingKey : ""]);
   if (state.drumsKey !== key) {
     state.drumsKey = key;
@@ -1057,9 +1058,9 @@ function getDrumHits(position) {
   return state.drumHits[(position.barIndex - loop.start) * state.beatsPerBar + position.beatInBar - 1] || [];
 }
 
-function playDrum(time, drum, velocity) {
+function playDrum(time, drum, velocity, duration = 0) {
   const audio = state.audioContext;
-  const samples = state.drumSamples?.[drum];
+  const samples = state.drumSamples?.[state.drumsStyle === "brushes" ? "brushes" : "sticks"][drum];
   const volume = Number(els.drumsVolume.value) / 100;
   if (!audio || !samples || volume === 0) {
     return;
@@ -1071,9 +1072,22 @@ function playDrum(time, drum, velocity) {
   const source = audio.createBufferSource();
   const gain = audio.createGain();
   source.buffer = samples[index].buffer;
-  gain.gain.value = DRUM_LEVEL * volume * level;
+  const loudness = DRUM_LEVEL * volume * level;
   source.connect(gain);
   connectToOutput(gain);
+  if (duration) {
+    // A brush sweep swells just after the beat and runs on into the next one, so the sound never stops.
+    const end = time + duration * 1.25;
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(loudness, time + duration * 0.2);
+    gain.gain.linearRampToValueAtTime(loudness * 0.45, time + duration);
+    gain.gain.linearRampToValueAtTime(0, end);
+    source.loop = true; // only matters when a sweep is longer than its recording
+    source.start(time, Math.random() * Math.max(0, samples[index].buffer.duration - duration * 1.25 - 0.1));
+    source.stop(end + 0.02);
+    return;
+  }
+  gain.gain.value = loudness;
   source.start(time, samples[index].startOffset);
 }
 
@@ -1093,11 +1107,11 @@ function scheduleDrums(position, time) {
 
   const beatDuration = getBeatDuration();
   const offBeat = window.FormClickWalking.offBeat(state.bpm, isStraightFeel());
-  getDrumHits(position).forEach(({ drum, at, velocity }) => {
+  getDrumHits(position).forEach(({ drum, at, velocity, length = 0 }) => {
     const place = at === 0.5 ? offBeat : at;
     // The ride stays right on the beat. The snare sits a touch behind it, as a drummer's left hand does.
     const late = drum === "snare" || drum === "cross" ? 0.004 + Math.random() * 0.005 : Math.random() * 0.003;
-    playDrum(time + place * beatDuration + late, drum, velocity);
+    playDrum(time + place * beatDuration + late, drum, velocity, length * beatDuration);
   });
 }
 
@@ -3024,6 +3038,7 @@ function getPracticeSnapshot() {
       pianoStyle: state.pianoStyle === "held" ? "held" : "auto",
       drumsEnabled: Boolean(state.drumsEnabled),
       drumsVolume: els.drumsVolume.value,
+      drumsStyle: state.drumsStyle === "brushes" ? "brushes" : "sticks",
       bassOctave: els.bassOctave.value,
       bassEnabled: els.rootEditEnabled.checked,
       practiceMode: els.practiceMode.value,
@@ -3122,6 +3137,7 @@ function applyPracticeSnapshot(snapshot) {
   state.pianoStyle = snapshot.controls?.pianoStyle === "held" ? "held" : "auto";
   els.drumsVolume.value = snapshot.controls?.drumsVolume ?? 70;
   state.drumsEnabled = snapshot.controls?.drumsEnabled ?? false;
+  state.drumsStyle = snapshot.controls?.drumsStyle === "brushes" ? "brushes" : "sticks";
 
   renderFormGrid();
   setSongPresetDisplay(songPresets[state.songPresetKey] || null);

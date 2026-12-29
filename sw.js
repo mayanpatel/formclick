@@ -11,6 +11,7 @@ const appFiles = [
   "./bass-samples.js?v=3.4",
   "./piano-samples.js?v=3.4",
   "./drum-samples.js?v=3.4",
+  "./brush-samples.js?v=3.4",
   "./walking.js?v=3.4",
   "./comping.js?v=3.4",
   "./drumming.js?v=3.4",
