@@ -469,7 +469,16 @@ function shouldPlayPhraseCue(position) {
 }
 
 function getTradingOptionsForForm() {
-  return core.getTradingOptions(getTotalBars());
+  return core.getTradingOptions(getCurrentForm());
+}
+
+// A saved "sections" choice carries on as 8s where the two are the same and only 8s is offered.
+function getOfferedTradingMode(value, options) {
+  if (options.some((option) => option.value === value)) {
+    return value;
+  }
+
+  return value === "tradeSections" ? "trade8" : "normal";
 }
 
 function renderTradingModeOptions() {
@@ -485,7 +494,7 @@ function renderTradingModeOptions() {
     els.practiceMode.append(option);
   });
 
-  els.practiceMode.value = options.some((option) => option.value === previousValue) ? previousValue : "normal";
+  els.practiceMode.value = getOfferedTradingMode(previousValue, options);
 }
 
 function isTradingMuteBar(position) {
@@ -3007,7 +3016,7 @@ function applyPracticeSnapshot(snapshot) {
   renderSectionLoopOptions();
   setSelectValue(els.sectionLoop, snapshot.controls?.sectionLoop);
   renderTradingModeOptions();
-  setSelectValue(els.practiceMode, snapshot.controls?.practiceMode);
+  setSelectValue(els.practiceMode, getOfferedTradingMode(snapshot.controls?.practiceMode, getTradingOptionsForForm()));
   setSelectValue(els.clickGaps, snapshot.controls?.clickGaps ?? "off");
   setSelectValue(els.clickMode, snapshot.controls?.clickMode === "barline" ? "beatOne" : snapshot.controls?.clickMode);
   setSelectValue(els.countIn, snapshot.controls?.countIn);

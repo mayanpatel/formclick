@@ -101,30 +101,16 @@
     return Math.floor(barNumber / gapBars) % 2 === 1;
   }
 
-  function getTradingOptions(totalBars) {
-    if (totalBars === 8 || totalBars === 12) {
-      return [
-        { value: "normal", label: "Off" },
-        { value: "trade4", label: "Trade 4s" },
-        { value: "trade2", label: "Trade 2s" },
-        { value: "tradeChoruses", label: "Trade choruses" }
-      ];
-    }
-
-    if (totalBars === 16) {
-      return [
-        { value: "normal", label: "Off" },
-        { value: "trade4", label: "Trade 4s" },
-        { value: "trade8", label: "Trade 8s" },
-        { value: "tradeChoruses", label: "Trade choruses" }
-      ];
-    }
+  function getTradingOptions(form) {
+    // On a longer form, "sections" only differs from 8s when a section isn't eight bars.
+    const unevenSections = getTotalBars(form) > 16 && form.sections.some((section) => section.bars !== 8);
 
     return [
       { value: "normal", label: "Off" },
+      { value: "trade2", label: "Trade 2s" },
       { value: "trade4", label: "Trade 4s" },
       { value: "trade8", label: "Trade 8s" },
-      { value: "tradeSections", label: "Trade sections" },
+      ...(unevenSections ? [{ value: "tradeSections", label: "Trade sections" }] : []),
       { value: "tradeChoruses", label: "Trade choruses" }
     ];
   }
