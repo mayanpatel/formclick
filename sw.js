@@ -1,10 +1,13 @@
-const cacheName = "formclick-v31";
+const cacheName = "formclick-v32";
+// Addresses must match index.html exactly, including ?v=, or the first offline load fails.
+// tests/static.test.js checks this.
 const appFiles = [
   "./",
   "./index.html",
-  "./styles.css?v=tempo-layout-1",
-  "./core.js",
-  "./app.js",
+  "./styles.css?v=iteration-3a",
+  "./bass-samples.js?v=1",
+  "./core.js?v=iteration-3a",
+  "./app.js?v=iteration-3a",
   "./songs.json",
   "./manifest.webmanifest",
   "./icon.svg",
@@ -14,7 +17,9 @@ const appFiles = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(appFiles)));
+  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(
+    appFiles.map((file) => new Request(file, { cache: "reload" }))
+  )));
   self.skipWaiting();
 });
 
@@ -34,9 +39,18 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     fetch(event.request).then((response) => {
-      const copy = response.clone();
-      caches.open(cacheName).then((cache) => cache.put(event.request, copy));
+      if (response.ok) {
+        const copy = response.clone();
+        event.waitUntil(caches.open(cacheName).then((cache) => cache.put(event.request, copy)));
+      }
       return response;
-    }).catch(() => caches.match(event.request).then((cached) => cached || caches.match("./index.html")))
+    }).catch(async () => {
+      const cached = await caches.match(event.request);
+      if (cached) {
+        return cached;
+      }
+      // Only a page load can fall back to the app page; a script or data file must fail plainly.
+      return event.request.mode === "navigate" ? caches.match("./index.html") : Response.error();
+    })
   );
 });

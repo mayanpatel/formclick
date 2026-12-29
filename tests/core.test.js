@@ -99,4 +99,38 @@ assert.deepEqual(core.resolveSongFormDefinition({
 });
 assert.equal(core.resolveSongFormDefinition({ formKey: "custom" }, availableForms), null);
 
+const blues = availableForms.blues12;
+const bluesTurns = (mode, choruses, sectionLoopValue = "off") => {
+  const bluesLoop = core.getLoopRange(blues, sectionLoopValue);
+  const blockBars = core.getTradeBlockBars(mode);
+  const turns = [];
+  for (let bar = 0; bar < bluesLoop.bars * choruses; bar += blockBars) {
+    const position = core.getPositionFromBeat({ beatIndex: bar * 4, form: blues, beatsPerBar: 4, sectionLoopValue });
+    turns.push(core.isTradingMuteBar(position, mode, bluesLoop) ? "you" : "band");
+  }
+  return turns.join(" ");
+};
+assert.equal(bluesTurns("trade4", 2), "band you band you band you");
+assert.equal(bluesTurns("trade2", 1), "band you band you band you");
+assert.equal(bluesTurns("trade4", 4, "1"), "band you band you", "Trading alternates while a 4-bar section loops");
+
+const countInBeat = core.getPositionFromBeat({ beatIndex: -4, form: aaba, beatsPerBar: 4 });
+["quarter", "twoFour", "beatOne", "barline", "off"].forEach((mode) => {
+  assert.equal(core.shouldPlayMainClick(countInBeat, mode), true, `Count-in should sound with click mode ${mode}`);
+});
+assert.equal(core.shouldPlayMainClick(bandBar, "off"), false);
+assert.equal(core.shouldPlayMainClick(bandBar, "twoFour"), false);
+assert.equal(core.shouldPlayMainClick(bandBar, "barline"), true);
+
+assert.equal(core.normalizeBassStyle("walking"), "jazz");
+assert.equal(core.normalizeBassStyle("ballad"), "ballad");
+assert.equal(core.normalizeBassStyle(undefined), undefined);
+
+require("../bass-samples.js");
+const sampleNotes = Object.keys(globalThis.FormClickBassSamples).map(Number);
+for (let note = 24; note <= 59; note += 1) {
+  const nearest = core.getNearestSampleNote(note, sampleNotes);
+  assert.ok(Math.abs(nearest - note) <= 3, `Bass note ${note} is too far from a recorded sample`);
+}
+
 console.log("core tests passed");

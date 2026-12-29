@@ -2,9 +2,9 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v2.0
+## Current Milestone: v2.1
 
-Version 2.0 turns the prototype into a more complete, installable practice tool while preserving the sequencer-first workflow.
+Version 2 turns the prototype into a more complete, installable practice tool while preserving the sequencer-first workflow.
 
 Included:
 
@@ -31,11 +31,10 @@ Included:
 - Section loop control for drilling part of a form.
 - Phrase map panel for highlighting full or partial-bar ranges on top of the form.
 - Optional phrase-map cue-in and cue-out sounds.
-- Bass tone uses generated plucked-string samples with synth fallback.
+- Bass roots play recorded acoustic bass notes, with a simple synth fallback if they can't load.
 - Bass editor switch with style, volume, and octave controls.
 - Bass editor guidance explains that you select a bar in the sequencer before assigning its note.
-- Bass styles: whole notes, walking bass, and jazz quarter pulse.
-- Walking bass and jazz quarter pulse use warmer, more humanized note articulation.
+- Bass styles: whole notes and jazz quarter pulse. Both play roots only.
 - Preset-aware root movement for AABA, ABAC, blues, rhythm changes, 16-bar tune, and modal/vamp.
 - Bass editor for assigning custom roots to individual bars.
 - Optional half-bar split roots, such as C/F inside one bar.
@@ -92,7 +91,7 @@ Use `null` for a bar that should not trigger a bass note.
 
 When opening the app directly as a `file://` page, some browsers block loading JSON files. The app keeps a built-in fallback copy of the current songs so local file testing still works. When served over localhost or hosted online, the dropdown loads from `songs.json`.
 
-## v2.0 Check
+## v2.1 Check
 
 - Start and stop the metronome.
 - Change BPM with the ±1 and ±10 buttons, input, slider, and tap tempo. Check that the number and slider stay in sync at the 30 and 320 BPM limits.
@@ -107,10 +106,11 @@ When opening the app directly as a `file://` page, some browsers block loading J
 - Confirm each song preset resets Bass octave to its recommended value.
 - Confirm Bass editor turns on automatically after choosing Autumn Leaves.
 - Test cue intervals, especially every 8 bars and every chorus.
-- Try count-in off, 1 bar, and 2 bars.
+- Try count-in off, 1 bar, and 2 bars. With Click set to Off, confirm the count-in still sounds.
+- On a 12-bar form, set Trade 4s and confirm You bars swap places in the second chorus.
 - Turn Bass editor on and check that bass enters after the count-in.
 - Confirm Whole notes is the default Bass style.
-- Compare Bass style options: whole notes, walking bass, and jazz quarter pulse.
+- Compare Bass style options: whole notes and jazz quarter pulse.
 - Try Bass octave at normal, -1 octave, and +1 octave.
 - Adjust Bass volume so it sits under the click.
 - Try 12-bar Blues and confirm the bass roots move through C / F / G.
@@ -138,6 +138,16 @@ When opening the app directly as a `file://` page, some browsers block loading J
 - Run `/Users/mayan/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node tests/core.test.js`.
 
 ## Version Notes
+
+### v2.1: Sampled Bass and Practice Fixes
+
+Changed:
+
+- Bass roots use recorded acoustic bass notes and sound one octave higher than before, so they carry on iPad speakers.
+- Removed the Walking bass style. Songs saved with it load with Jazz quarter pulse.
+- Trade 2s, 4s and 8s keep alternating across choruses, so a 12-bar blues no longer gives you the same bars every time.
+- The count-in sounds even when Click is Off.
+- One online visit is enough for the app to work offline.
 
 ### v2.0: Practice Tool Upgrade
 
@@ -441,3 +451,7 @@ Done when:
 2. Add a custom form builder.
 3. Add gap-click and random mute modes.
 4. Add fullscreen solo mode.
+
+## Credits
+
+Bass samples: [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts) acoustic bass by Frank Wen, distributed by Benjamin Gleitzman, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

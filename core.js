@@ -152,8 +152,41 @@
       return false;
     }
 
-    const relativeBar = loop.active ? position.barIndex - loop.start : position.barIndex;
-    return Math.floor(Math.max(0, relativeBar) / tradeBars) % 2 === 1;
+    // Count bars across choruses so turns keep alternating on forms such as a 12-bar blues.
+    const relativeBar = Math.max(0, position.barIndex - loop.start);
+    const barsPlayed = (position.chorus - 1) * loop.bars + relativeBar;
+    return Math.floor(barsPlayed / tradeBars) % 2 === 1;
+  }
+
+  function shouldPlayMainClick(position, clickMode) {
+    if (position.isCountIn) {
+      return true;
+    }
+
+    if (clickMode === "off") {
+      return false;
+    }
+
+    if (clickMode === "quarter") {
+      return true;
+    }
+
+    if (clickMode === "twoFour") {
+      return position.beatInBar === 2 || position.beatInBar === 4;
+    }
+
+    return position.beatInBar === 1;
+  }
+
+  // Songs saved before walking bass was removed fall back to the other quarter-note style.
+  function normalizeBassStyle(style) {
+    return style === "walking" ? "jazz" : style;
+  }
+
+  function getNearestSampleNote(midiNote, sampleNotes) {
+    return sampleNotes.reduce((nearest, note) => (
+      Math.abs(note - midiNote) < Math.abs(nearest - midiNote) ? note : nearest
+    ));
   }
 
   function clampPhraseRange(startBeat, lengthBeats, totalBeats) {
@@ -226,6 +259,7 @@
   return {
     clampPhraseRange,
     getLoopRange,
+    getNearestSampleNote,
     getPositionFromBeat,
     getSectionForBar,
     getTotalBars,
@@ -233,8 +267,10 @@
     getTradingOptions,
     isClickGapBeat,
     isTradingMuteBar,
+    normalizeBassStyle,
     normalizeSongSections,
     resolveSongFormDefinition,
-    parseSectionDefinition
+    parseSectionDefinition,
+    shouldPlayMainClick
   };
 });

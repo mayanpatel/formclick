@@ -40,4 +40,15 @@ localAssets.forEach((asset) => {
   assert.ok(fs.existsSync(path.join(root, asset)), `Missing local asset: ${asset}`);
 });
 
+const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+const cachedFiles = Array.from(serviceWorker.matchAll(/^  "\.\/([^"]*)",?$/gm), (match) => match[1]);
+Array.from(html.matchAll(/(?:src|href)="([^"#]+)"/g), (match) => match[1])
+  .filter((asset) => !asset.startsWith("http"))
+  .concat("songs.json")
+  .forEach((asset) => {
+    assert.ok(cachedFiles.includes(asset), `sw.js must cache the exact address the page requests: ${asset}`);
+  });
+
+assert.match(html, /creativecommons\.org\/licenses\/by\/3\.0/, "The bass samples need their CC BY 3.0 credit");
+
 console.log("static tests passed");

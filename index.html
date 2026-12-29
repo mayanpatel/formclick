@@ -10,7 +10,7 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <title>FormClick</title>
-    <link rel="stylesheet" href="styles.css?v=tempo-layout-1">
+    <link rel="stylesheet" href="styles.css?v=iteration-3a">
   </head>
   <body>
     <main class="app-shell">
@@ -410,7 +410,6 @@
                 Bass style
                 <select id="bass-style">
                   <option value="ballad" selected>Whole notes</option>
-                  <option value="walking">Walking bass</option>
                   <option value="jazz">Jazz quarter pulse</option>
                 </select>
               </label>
@@ -427,10 +426,12 @@
           </div>
         </section>
       </section>
+      <p class="credits">Bass samples: <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a> by Frank Wen, via Benjamin Gleitzman, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
       <div id="runtime-status" class="sr-only" aria-live="polite">Ready</div>
     </main>
 
-    <script src="core.js?v=iteration-2x"></script>
-    <script src="app.js?v=iteration-2z"></script>
+    <script src="bass-samples.js?v=1"></script>
+    <script src="core.js?v=iteration-3a"></script>
+    <script src="app.js?v=iteration-3a"></script>
   </body>
 </html>

@@ -286,20 +286,8 @@ const bpmLimits = {
   max: 320
 };
 
-const bassRootFrequencies = {
-  C1: 32.7,
-  Db1: 34.65,
-  D1: 36.71,
-  Eb1: 38.89,
-  E1: 41.2,
-  F1: 43.65,
-  Gb1: 46.25,
-  G1: 49,
-  Ab1: 51.91,
-  A1: 55,
-  Bb1: 58.27,
-  B1: 61.74
-};
+// "Normal" octave: C2 to B2, the same register as the recorded bass in the trading experiment.
+const bassBaseMidiNote = 36;
 
 const bassRootLabels = {
   C1: "C",
@@ -436,23 +424,7 @@ function getPositionFromBeat(beatIndex) {
 }
 
 function shouldPlayMainClick(position) {
-  if (els.clickMode.value === "off") {
-    return false;
-  }
-
-  if (position.isCountIn) {
-    return true;
-  }
-
-  if (els.clickMode.value === "quarter") {
-    return true;
-  }
-
-  if (els.clickMode.value === "twoFour") {
-    return position.beatInBar === 2 || position.beatInBar === 4;
-  }
-
-  return position.beatInBar === 1;
+  return core.shouldPlayMainClick(position, els.clickMode.value);
 }
 
 function shouldPlayTopCue(position) {
@@ -603,7 +575,6 @@ function discardAudioContext() {
   const audio = state.audioContext;
   state.audioContext = null;
   state.masterInput = null;
-  state.bassSamples = {};
 
   if (audio) {
     audio.onstatechange = null;
@@ -726,265 +697,81 @@ function getBassOctaveSemitones() {
   return Number(els.bassOctave.value || 0);
 }
 
-function playBassTransient(time, duration, level) {
-  const audio = state.audioContext;
-  if (!audio) {
+function decodeAudio(audio, base64) {
+  const bytes = Uint8Array.from(window.atob(base64), (character) => character.charCodeAt(0));
+  return new Promise((resolve, reject) => {
+    audio.decodeAudioData(bytes.buffer, resolve, reject);
+  });
+}
+
+function findSampleStart(buffer) {
+  const data = buffer.getChannelData(0);
+  const peak = data.reduce((highest, value) => Math.max(highest, Math.abs(value)), 0);
+  const onset = data.findIndex((value) => Math.abs(value) > peak * 0.05);
+  return Math.max(0, onset / buffer.sampleRate - 0.003);
+}
+
+// Decoded buffers outlive any one audio context, so this runs once, before the first Start.
+async function loadBassSamples() {
+  const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const sources = window.FormClickBassSamples;
+  if (!OfflineContext || !sources) {
     return;
   }
 
-  const sampleRate = audio.sampleRate || 44100;
-  const frameCount = Math.max(1, Math.floor(sampleRate * duration));
-  const buffer = audio.createBuffer(1, frameCount, sampleRate);
-  const data = buffer.getChannelData(0);
+  try {
+    const audio = new OfflineContext(1, 1, 44100);
+    const samples = {};
+    await Promise.all(Object.entries(sources).map(async ([note, base64]) => {
+      const buffer = await decodeAudio(audio, base64);
+      // Some browsers keep the silence that MP3 encoding adds, which would make the bass late.
+      samples[note] = { buffer, startOffset: findSampleStart(buffer) };
+    }));
+    state.bassSamples = samples;
+  } catch (error) {
+    console.warn("Bass samples unavailable, using the synth bass", error);
+  }
+}
 
-  for (let index = 0; index < frameCount; index += 1) {
-    const decay = 1 - index / frameCount;
-    data[index] = (Math.random() * 2 - 1) * decay;
+function playSampledBassNote(time, midiNote, duration, velocity) {
+  const audio = state.audioContext;
+  const sampleNotes = Object.keys(state.bassSamples).map(Number);
+  if (!sampleNotes.length) {
+    return false;
   }
 
+  const sampleNote = core.getNearestSampleNote(midiNote, sampleNotes);
+  const { buffer, startOffset } = state.bassSamples[sampleNote];
   const source = audio.createBufferSource();
-  const filter = audio.createBiquadFilter();
   const gain = audio.createGain();
-
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(520, time);
-  filter.frequency.exponentialRampToValueAtTime(160, time + duration);
-
-  gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(level, time + 0.004);
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+  const level = 1.3 * getBassVolume() * velocity;
+  const releaseTime = time + duration;
 
   source.buffer = buffer;
-  source.connect(filter);
-  filter.connect(gain);
+  source.playbackRate.setValueAtTime(Math.pow(2, (midiNote - sampleNote) / 12), time);
+  gain.gain.setValueAtTime(level, time);
+  gain.gain.setTargetAtTime(0, releaseTime, 0.03);
+
+  source.connect(gain);
   connectToOutput(gain);
-  source.start(time);
-}
-
-function createBassSampleBuffer(audio, frequency) {
-  const sampleRate = audio.sampleRate || 44100;
-  const duration = 2.4;
-  const frameCount = Math.floor(sampleRate * duration);
-  const delayLength = Math.max(2, Math.round(sampleRate / frequency));
-  const delayLine = Array.from({ length: delayLength }, () => Math.random() * 2 - 1);
-  const buffer = audio.createBuffer(1, frameCount, sampleRate);
-  const data = buffer.getChannelData(0);
-  let delayIndex = 0;
-  let previous = 0;
-
-  for (let index = 0; index < frameCount; index += 1) {
-    const nextIndex = (delayIndex + 1) % delayLength;
-    const pluck = delayLine[delayIndex];
-    const next = delayLine[nextIndex];
-    const decay = Math.pow(1 - index / frameCount, 1.8);
-    const body = (pluck + next) * 0.496;
-    const fingerNoise = index < sampleRate * 0.035
-      ? (Math.random() * 2 - 1) * (1 - index / (sampleRate * 0.035)) * 0.08
-      : 0;
-
-    delayLine[delayIndex] = body;
-    data[index] = (body * 0.88 + previous * 0.12 + fingerNoise) * decay;
-    previous = data[index];
-    delayIndex = nextIndex;
-  }
-
-  return buffer;
-}
-
-function getBassSampleBuffer(frequency) {
-  const audio = state.audioContext;
-  const sampleKey = String(Math.round(frequency * 100));
-
-  if (!audio || typeof audio.createBuffer !== "function") {
-    return null;
-  }
-
-  if (!state.bassSamples[sampleKey]) {
-    state.bassSamples[sampleKey] = createBassSampleBuffer(audio, frequency);
-  }
-
-  return state.bassSamples[sampleKey];
-}
-
-function getBassArticulation(style = "normal") {
-  if (style === "walking") {
-    return {
-      attack: 0.004,
-      bodyLevel: 0.046,
-      brightness: 760,
-      decayLevel: 0.58,
-      releaseMultiplier: 1.08,
-      tailBrightness: 260,
-      transientLevel: 0.011
-    };
-  }
-
-  if (style === "pulse") {
-    return {
-      attack: 0.005,
-      bodyLevel: 0.038,
-      brightness: 650,
-      decayLevel: 0.54,
-      releaseMultiplier: 1.02,
-      tailBrightness: 230,
-      transientLevel: 0.008
-    };
-  }
-
-  return {
-    attack: 0.006,
-    bodyLevel: 0,
-    brightness: 980,
-    decayLevel: 0.48,
-    releaseMultiplier: 1,
-    tailBrightness: 310,
-    transientLevel: 0
-  };
-}
-
-function playBassBodyResonance(time, frequency, duration, velocity, articulation) {
-  const audio = state.audioContext;
-  if (!audio || articulation.bodyLevel === 0) {
-    return;
-  }
-
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
-  const bodyDuration = duration * articulation.releaseMultiplier;
-  const releaseTime = time + bodyDuration;
-  const level = articulation.bodyLevel * getBassVolume() * velocity;
-
-  oscillator.type = "triangle";
-  oscillator.frequency.setValueAtTime(frequency * 1.008, time);
-  oscillator.frequency.exponentialRampToValueAtTime(frequency, time + 0.045);
-
-  gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(level, time + articulation.attack);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * 0.42), time + Math.min(bodyDuration * 0.55, 0.3));
-  gain.gain.exponentialRampToValueAtTime(0.0001, releaseTime);
-
-  oscillator.connect(gain);
-  connectToOutput(gain);
-  oscillator.start(time);
-  oscillator.stop(releaseTime + 0.04);
-}
-
-function playSampledBassNote(time, frequency, duration, velocity = 1, style = "normal") {
-  const audio = state.audioContext;
-  if (!audio || !els.rootEditEnabled.checked || getBassVolume() === 0) {
-    return false;
-  }
-
-  if (typeof audio.createBufferSource !== "function" || typeof audio.createBiquadFilter !== "function") {
-    return false;
-  }
-
-  const buffer = getBassSampleBuffer(frequency);
-  if (!buffer) {
-    return false;
-  }
-
-  const articulation = getBassArticulation(style);
-  const source = audio.createBufferSource();
-  const filter = audio.createBiquadFilter();
-  const gain = audio.createGain();
-  const level = 0.5 * getBassVolume() * velocity;
-  const releaseTime = Math.max(time + 0.06, time + duration * articulation.releaseMultiplier);
-  const humanize = Math.sin(frequency * 0.083 + time * 7.1) * 0.0025;
-
-  source.buffer = buffer;
-  source.playbackRate.setValueAtTime(1.006 + humanize, time);
-  source.playbackRate.exponentialRampToValueAtTime(1, time + 0.03);
-
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(articulation.brightness, time);
-  filter.frequency.exponentialRampToValueAtTime(articulation.tailBrightness, time + 0.18);
-  filter.Q.setValueAtTime(0.95, time);
-
-  gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(level, time + articulation.attack);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * articulation.decayLevel), time + Math.min(duration * 0.32, 0.2));
-  gain.gain.exponentialRampToValueAtTime(0.0001, releaseTime);
-
-  source.connect(filter);
-  filter.connect(gain);
-  connectToOutput(gain);
-  source.start(time);
-  source.stop(releaseTime + 0.08);
-  if (articulation.transientLevel > 0) {
-    playBassTransient(time, 0.024, articulation.transientLevel * getBassVolume() * velocity);
-  }
-  playBassBodyResonance(time, frequency, duration, velocity, articulation);
+  source.start(time, startOffset);
+  source.stop(releaseTime + 0.2);
   return true;
 }
 
-function playSynthBassNote(time, frequency, duration, velocity = 1, style = "normal") {
-  const audio = state.audioContext;
-  if (!audio || !els.rootEditEnabled.checked || getBassVolume() === 0) {
+function playBassRoot(time, root, duration, velocity) {
+  if (!state.audioContext || !els.rootEditEnabled.checked || getBassVolume() === 0) {
     return;
   }
 
-  const bodyOscillator = audio.createOscillator();
-  const biteOscillator = audio.createOscillator();
-  const gain = audio.createGain();
-  const filter = audio.createBiquadFilter();
-  const bodyGain = audio.createGain();
-  const biteGain = audio.createGain();
-  const articulation = getBassArticulation(style);
-  const level = 0.2 * getBassVolume() * velocity;
-  const releaseTime = Math.max(time + 0.05, time + duration * articulation.releaseMultiplier);
-  const settleTime = time + 0.035;
-
-  bodyOscillator.type = "triangle";
-  bodyOscillator.frequency.setValueAtTime(frequency * 1.018, time);
-  bodyOscillator.frequency.exponentialRampToValueAtTime(frequency, settleTime);
-
-  biteOscillator.type = "sawtooth";
-  biteOscillator.frequency.setValueAtTime(frequency * 2.02, time);
-  biteOscillator.frequency.exponentialRampToValueAtTime(frequency * 2, settleTime);
-
-  bodyGain.gain.setValueAtTime(0.82, time);
-  biteGain.gain.setValueAtTime(0.22, time);
-  biteGain.gain.exponentialRampToValueAtTime(0.06, time + 0.11);
-
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(Math.min(920, articulation.brightness), time);
-  filter.frequency.exponentialRampToValueAtTime(Math.min(240, articulation.tailBrightness), time + 0.16);
-  filter.Q.setValueAtTime(1.1, time);
-
-  gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(level, time + 0.009);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * articulation.decayLevel), time + Math.min(duration * 0.28, 0.16));
-  gain.gain.exponentialRampToValueAtTime(0.0001, releaseTime);
-
-  bodyOscillator.connect(bodyGain);
-  biteOscillator.connect(biteGain);
-  bodyGain.connect(filter);
-  biteGain.connect(filter);
-  filter.connect(gain);
-  connectToOutput(gain);
-  bodyOscillator.start(time);
-  biteOscillator.start(time);
-  bodyOscillator.stop(releaseTime + 0.05);
-  biteOscillator.stop(releaseTime + 0.05);
-  playBassTransient(time, 0.028, Math.max(0.01, articulation.transientLevel) * getBassVolume() * velocity);
-  playBassBodyResonance(time, frequency, duration, velocity, articulation);
-}
-
-function playBassNote(time, frequency, duration, velocity = 1, style = "normal") {
-  if (playSampledBassNote(time, frequency, duration, velocity, style)) {
-    return;
+  const midiNote = bassBaseMidiNote + (bassRootSemitones[root] ?? 0) + getBassOctaveSemitones();
+  if (!playSampledBassNote(time, midiNote, duration, velocity)) {
+    playKeyboardBassNote(time, 440 * Math.pow(2, (midiNote - 69) / 12), duration, velocity);
   }
-
-  playSynthBassNote(time, frequency, duration, velocity, style);
 }
 
 function playKeyboardBassNote(time, frequency, duration, velocity = 1) {
   const audio = state.audioContext;
-  if (!audio || !els.rootEditEnabled.checked || getBassVolume() === 0) {
-    return;
-  }
-
   const subOscillator = audio.createOscillator();
   const toneOscillator = audio.createOscillator();
   const clickOscillator = audio.createOscillator();
@@ -1036,59 +823,6 @@ function playKeyboardBassNote(time, frequency, duration, velocity = 1) {
   clickOscillator.stop(time + 0.07);
 }
 
-function transposeBassFrequency(root, semitones) {
-  const frequency = bassRootFrequencies[root] || bassRootFrequencies.C1;
-  return frequency * Math.pow(2, semitones / 12);
-}
-
-function getFirstRootForBar(barIndex) {
-  const entry = getCustomRootEntry(barIndex);
-  return entry ? entry[0] : null;
-}
-
-function getNextAssignedRoot(barIndex) {
-  const totalBars = getTotalBars();
-
-  for (let offset = 1; offset <= totalBars; offset += 1) {
-    const nextIndex = (barIndex + offset) % totalBars;
-    const root = getFirstRootForBar(nextIndex);
-
-    if (root) {
-      return root;
-    }
-  }
-
-  return null;
-}
-
-function getChromaticApproachSemitones(root, targetRoot) {
-  if (!targetRoot || root === targetRoot) {
-    return -1;
-  }
-
-  const rootPitch = bassRootSemitones[root] ?? 0;
-  const targetPitch = bassRootSemitones[targetRoot] ?? rootPitch;
-  const upwardDistance = (targetPitch - rootPitch + 12) % 12;
-
-  return upwardDistance <= 6 ? upwardDistance - 1 : upwardDistance - 12 + 1;
-}
-
-function getWalkingBassSemitones(position, root) {
-  if (position.beatInBar === 1) {
-    return 0;
-  }
-
-  if (position.beatInBar === 2) {
-    return position.barIndex % 2 === 0 ? 4 : 2;
-  }
-
-  if (position.beatInBar === 3) {
-    return 7;
-  }
-
-  return getChromaticApproachSemitones(root, getNextAssignedRoot(position.barIndex));
-}
-
 function scheduleBass(position, time) {
   if (position.isCountIn || !els.rootEditEnabled.checked || shouldMuteBassSupport(position)) {
     return;
@@ -1105,15 +839,7 @@ function scheduleBass(position, time) {
     return;
   }
 
-  const rootFrequency = transposeBassFrequency(bassRoot, getBassOctaveSemitones());
   const beatDuration = getBeatDuration();
-
-  if (els.bassStyle.value === "walking") {
-    const walkingFrequency = transposeBassFrequency(bassRoot, getBassOctaveSemitones() + getWalkingBassSemitones(position, bassRoot));
-    const velocity = position.beatInBar === 1 ? 0.94 : position.beatInBar === 3 ? 0.82 : 0.72;
-    playBassNote(time, walkingFrequency, beatDuration * 0.9, velocity, "walking");
-    return;
-  }
 
   if (els.bassStyle.value === "ballad") {
     if (position.beatInBar === 1 || (hasSplitRoot && isSecondHalfStart(position))) {
@@ -1121,13 +847,13 @@ function scheduleBass(position, time) {
       const noteBeats = hasSplitRoot && position.beatInBar === 1
         ? firstHalfBeats
         : state.beatsPerBar - position.beatInBar + 1;
-      playKeyboardBassNote(time, rootFrequency, beatDuration * noteBeats * 0.96, 0.95);
+      playBassRoot(time, bassRoot, beatDuration * noteBeats * 0.96, 0.95);
     }
     return;
   }
 
   const pulseVelocity = position.beatInBar === 1 ? 0.92 : position.beatInBar === 3 ? 0.8 : 0.68;
-  playBassNote(time, rootFrequency, beatDuration * 0.94, pulseVelocity, "pulse");
+  playBassRoot(time, bassRoot, beatDuration * 0.94, pulseVelocity);
 }
 
 function playRideBell(time, intensity = 1) {
@@ -1730,7 +1456,7 @@ function validateSongPresets(presets) {
       && preset.roots.every((entry) => entry === null || (Array.isArray(entry)
         && entry.length >= 1
         && entry.length <= 2
-        && entry.every((root) => Boolean(bassRootFrequencies[root]))));
+        && entry.every((root) => Boolean(bassRootLabels[root]))));
 
     if (!preset.title || !preset.key || !formDefinition || !rootsAreValid) {
       throw new Error(`Invalid song preset: ${presetKey}`);
@@ -1918,7 +1644,7 @@ function applySongPreset(presetKey) {
   setBpm(preset.bpm || 140);
   setSelectValue(els.timeSignature, preset.timeSignature || 4);
   state.beatsPerBar = Number(els.timeSignature.value);
-  setSelectValue(els.bassStyle, preset.bassStyle);
+  setSelectValue(els.bassStyle, core.normalizeBassStyle(preset.bassStyle));
   els.bassOctave.value = String(preset.bassOctave ?? 0);
   els.bassVolume.value = String(preset.bassVolume ?? 80);
   renderSectionLoopOptions();
@@ -2677,7 +2403,7 @@ function applyPracticeSnapshot(snapshot) {
   setSelectValue(els.clickMode, snapshot.controls?.clickMode);
   setSelectValue(els.countIn, snapshot.controls?.countIn);
   setSelectValue(els.cueInterval, snapshot.controls?.cueInterval);
-  setSelectValue(els.bassStyle, snapshot.controls?.bassStyle);
+  setSelectValue(els.bassStyle, core.normalizeBassStyle(snapshot.controls?.bassStyle));
   setSelectValue(els.bassOctave, snapshot.controls?.bassOctave);
   els.chorusCue.checked = snapshot.controls?.chorusCue ?? true;
   els.rootEditEnabled.checked = snapshot.controls?.bassEnabled ?? false;
@@ -2888,6 +2614,7 @@ function bindEvents() {
 
 async function init() {
   setRuntimeStatus("Ready");
+  loadBassSamples();
   await loadSongPresets();
   setBpm(state.bpm);
   const restored = applyPracticeSnapshot(readStorage(storageKeys.current, null));
