@@ -284,13 +284,16 @@
 .player.is-playing .status-band { top: env(safe-area-inset-top); }
 .player.is-playing::before { content: ""; position: fixed; z-index: 21; inset: 0 0 auto; height: env(safe-area-inset-top); background: #191b1a; }
 
-/* An iPad held sideways (and other wide screens): the chart takes all the room left under the player bar */
+/* An iPad held sideways (and other wide screens): bigger bars and chord names */
 @media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
   .page .app-shell { display: flex; width: calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); min-height: 100dvh; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
   .page .app-shell > :is(.status-band, .control-layout, .credits) { flex: none; }
-  .page .form-stage { display: flex; flex: 1 0 auto; flex-direction: column; margin-top: 16px; }
+  .page .form-stage { display: flex; flex: none; flex-direction: column; margin-top: 16px; }
   .page .form-stage > * { flex: none; }
-  .page .form-stage > .form-grid { display: flex; flex: 1 0 auto; flex-direction: column; gap: 8px; }
+  .page .form-stage > .form-grid { display: flex; flex-direction: column; gap: 8px; }
+  /* The chart stays the size that fits with the Mixer open, so opening a shelf doesn't resize it.
+     402px is the player bar, the Mixer, the credits and the gaps between them. */
+  .page .form-stage > .form-grid:not(.is-editing) { min-height: calc(100dvh - 402px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   /* Rows share the height. A short form stops growing before its bars turn into towers. */
   .page .form-grid > .section-row { flex: 1 0 auto; max-height: 190px; }
   .page .form-grid > :not(.section-row) { flex: none; }
