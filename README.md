@@ -2,60 +2,20 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v2.1
+## Current Milestone: v3.0
 
-Version 2 turns the prototype into a more complete, installable practice tool while preserving the sequencer-first workflow.
+Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords.
 
-Included:
-
-- Start and stop transport.
-- BPM input, ±1 and ±10 buttons, slider, and tap tempo.
-- Time signature selection.
-- Count-in with numeric countdown in the bar readout.
-- Click modes: quarter notes, 2 & 4, beat 1 only, barline only, and off.
-- Cue intervals for phrase landmarks.
-- Fixed ride-bell cue sound for regular cues and top-of-chorus cues.
-- Optional top-of-chorus bell.
-- Jazz form grid with section labels, current bar highlight, chorus count, and next-section indicator.
-- Built-in form presets: 12-bar blues, 32-bar AABA, 32-bar ABAC, rhythm changes, 16-bar tune, and modal/vamp.
-- Song presets for Autumn Leaves, Sunny Side of the Street, Blue Bossa, I Got Rhythm, and Have You Met Miss Jones.
-- Song presets dropdown is populated from `songs.json`.
-- Separate No song and Custom choices, with a Clear current song button that keeps the form but removes its bass assignments.
-- Song presets automatically enable Bass editor.
-- Song presets set a recommended bass octave.
-- Practice tools panel combining section looping, form-aware trading, and click-gap practice.
-- Click gaps alternate 1, 2, 4, or 8 audible bars with the same number of silent bars; cues and bass remain independent.
-- Trading bass has an inline hover/focus explanation of Full form and Band only.
-- Trading mode dropdown shows form-aware options.
-- Trading bass control with Full form and Band only options.
-- Section loop control for drilling part of a form.
-- Phrase map panel for highlighting full or partial-bar ranges on top of the form.
-- Optional phrase-map cue-in and cue-out sounds.
-- Bass roots play recorded acoustic bass notes, with a simple synth fallback if they can't load.
-- Bass editor switch with style, volume, and octave controls.
-- Bass editor guidance explains that you select a bar in the sequencer before assigning its note.
-- Bass styles: whole notes and jazz quarter pulse. Both play roots only.
-- Preset-aware root movement for AABA, ABAC, blues, rhythm changes, 16-bar tune, and modal/vamp.
-- Bass editor for assigning custom roots to individual bars.
-- Optional half-bar split roots, such as C/F inside one bar.
-- Edited bars display their custom root labels in the form grid.
-- Compact practice-first layout with sticky playback readouts.
-- Responsive iPad layout and horizontally scrollable, touch-sized mobile form grid.
-- Song section containing Song presets, the Song editor, and the Bass editor.
-- Song editor combines form choice, custom sections, title/key details, and local song saving.
-- Custom forms appear as a single `Custom form` choice instead of adding named entries to the main Form dropdown.
-- Expandable Phrase map, Song editor, and mixer tools.
-- Active loop, bass, trading, and map summaries beside the form title.
-- Editable phrase-map ranges with individual edit and delete actions.
-- Automatic settings restore and locally saved songs with Save/Update/Delete states.
-- Conditional custom form editing using section definitions such as `A:8, B:8`.
-- Separate click, cue, and bass volumes with master output limiting.
-- Working Trade 2s, Trade Sections, and Trade Choruses modes.
-- Form-grid Band/You indicators during trading.
-- Fullscreen Solo View and screen wake lock while playing.
-- Audio interruptions pause playback and offer a Resume control at the same bar, with a longer reconnect window and a fresh audio engine on retry when needed.
-- Installable PWA shell with verified offline loading.
-- Testable form, loop, phrase, and trading logic in `core.js`.
+- **Player bar:** song title, Play, position in the form, a beat strip, and Tempo, Set up, Mixer and Edit. One shelf opens at a time, and stays open next time if you leave it open.
+- **Songs:** 50 built-in standards, search by title or composer, your own saved songs, and songs imported from a chart file on your device.
+- **Bass:** Roots (whole or quarter notes) or a Walking line built from the chords, played with recorded bass notes.
+- **Piano:** Auto comping or Held chords, played with recorded piano notes.
+- **Mixer:** one row each for Bass, Piano, Click and Cues. Zero is off. The mixer stays as you left it when you change songs.
+- **Edit, Chords:** up to four chords in a bar, picked by root, type and extension.
+- **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
+- **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
+- **Practice tools:** click gaps, section loop, and trading. The band drops out for your turns.
+- Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
 ## Run
 
@@ -69,75 +29,69 @@ Then visit `http://localhost:4173`.
 
 Use the localhost or hosted version when installing FormClick or testing offline mode. In Safari on iPad, choose Share, then Add to Home Screen. Open the installed app online once so its files are cached before relying on it offline.
 
-## Song Data
+When a file changes, change `?v=` in `index.html` and the matching line and `cacheName` in `sw.js`. The static test checks that they agree.
 
-Built-in song presets live in `songs.json`. Each song defines its title, key, BPM, bass octave, and bar-by-bar bass roots. Songs created in the Song editor are kept in browser storage and appear under My songs in the same dropdown.
+## Songs
 
-For a standard structure, add its known `formKey`, such as `aaba32`, `blues12`, or `sixteen16`. For an unusual structure, use `sections` instead (or include `formKey: "custom"` as a readable label); FormClick uses the sections whenever the form key is not recognised. A song must provide either a recognised form key or valid sections.
+The built-in songs are in `library.js` (five older ones have their roots in `app.js`). Their chords are drafts of commonly played changes and have not all been checked by ear. The list to check is in `TODO.md`.
+
+Each built-in song is one row: title, composer, key, form, tempo, chart, and beats per bar if it isn't 4. In a chart `|` separates bars and a space separates chords. One chord fills the bar, two land on beats 1 and 3, and with three or four each takes a beat, with `-` where the previous chord carries on.
+
+### Importing songs
+
+Songs, then Choose file, reads a JSON list of songs. It stays in the browser on that device and is never uploaded. File format in the app shows this same example:
 
 ```json
-"customExample": {
-  "title": "My 20-bar Tune",
-  "key": "D minor",
-  "formKey": "custom",
-  "sections": [{ "label": "A", "bars": 8 }, { "label": "B", "bars": 4 }, { "label": "C", "bars": 8 }],
-  "bpm": 150,
-  "bassOctave": 0,
-  "roots": [["D1"], ["G1"], ["A1"], ["D1"], null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
-}
+[
+  {
+    "Title": "Back Room Stroll",
+    "Composer": "Your name",
+    "Key": "F",
+    "Rhythm": "Medium Swing",
+    "TimeSignature": "4/4",
+    "Sections": [
+      {
+        "Label": "A",
+        "MainSegment": { "Chords": "Fmaj7|D7b9|Gm7|C7|Am7,D7|Gm7,C7" },
+        "Endings": [
+          { "Chords": "Fmaj7|Gm7,C7" },
+          { "Chords": "F6|Cm7,F7" }
+        ]
+      },
+      {
+        "Label": "B",
+        "Repeats": 1,
+        "MainSegment": { "Chords": "Bbmaj7|Bbm7,,,Eb7|Am7|D7b9" }
+      }
+    ]
+  }
+]
 ```
 
-Use `null` for a bar that should not trigger a bass note.
+`|` starts a new bar and `,` separates chords in it. `Bbm7,,,Eb7` holds the first chord for three beats. A section with `Endings` is played once for each ending, and `Repeats` is how many extra times a section is played.
 
-When opening the app directly as a `file://` page, some browsers block loading JSON files. The app keeps a built-in fallback copy of the current songs so local file testing still works. When served over localhost or hosted online, the dropdown loads from `songs.json`.
+## Test
 
-## v2.1 Check
+```sh
+node --test tests/*.test.js
+```
 
-- Start and stop the metronome.
-- Change BPM with the ±1 and ±10 buttons, input, slider, and tap tempo. Check that the number and slider stay in sync at the 30 and 320 BPM limits.
-- Try click modes: quarter notes, 2 & 4, beat 1 only, and barline only.
-- Set Click to Off and confirm cue intervals still sound.
-- Switch form presets and confirm the grid, section, bar, beat, chorus, and next-section readouts update.
-- Select Autumn Leaves from Song presets and confirm the key shows G minor.
-- Select Custom and confirm the Song editor opens, then clear it and confirm the dropdown returns to No song with no bass notes assigned.
-- Confirm the form changes to Autumn Leaves and the grid fills with bass-root labels.
-- Select Sunny Side of the Street and confirm the key shows C major.
-- Select Blue Bossa and confirm the key shows C minor.
-- Confirm each song preset resets Bass octave to its recommended value.
-- Confirm Bass editor turns on automatically after choosing Autumn Leaves.
-- Test cue intervals, especially every 8 bars and every chorus.
-- Try count-in off, 1 bar, and 2 bars. With Click set to Off, confirm the count-in still sounds.
-- On a 12-bar form, set Trade 4s and confirm You bars swap places in the second chorus.
-- Turn Bass editor on and check that bass enters after the count-in.
-- Confirm Whole notes is the default Bass style.
-- Compare Bass style options: whole notes and jazz quarter pulse.
-- Try Bass octave at normal, -1 octave, and +1 octave.
-- Adjust Bass volume so it sits under the click.
-- Try 12-bar Blues and confirm the bass roots move through C / F / G.
-- Try 32-bar AABA and confirm the bridge section changes bass root.
-- With Bass editor on, click a bar and assign a custom whole-bar root.
-- Enable Split half bar and assign a second root.
-- Confirm edited bars show labels like C or C/F in the grid.
-- Clear a custom bar root and confirm that bar no longer triggers bass audio.
-- Try Trade 4s and Trade 8s with Trading bass set to Full form and confirm the bass continues during the You bars.
-- Change Trading bass to Band only and confirm the bass mutes during the You bars.
-- Switch between 32-bar, 16-bar, 12-bar, and 8-bar forms and confirm the Trading mode options update for the form. Only Trade 4s and Trade 8s change audio behavior in this version.
-- Loop a section and confirm the highlighted bar stays inside that section.
-- Enable Phrase map, set Start bar 2, Start beat 3, Length 5, then press Set.
-- Confirm bar 2 shows a half-bar phrase fill and bar 3 shows a three-beat fill.
-- Start playback and confirm phrase cue-in and cue-out sounds trigger at the mapped range boundaries.
-- Reload and confirm the last BPM, song, loop, mixer, bass, phrase-map, and trading settings return.
-- In Song editor, save a named song, change settings, reload it, and confirm its state returns.
-- Choose Custom form, enter `A:8, B:4, C:8` in Song editor, select Use now, and confirm 20 bars appear.
-- Confirm editing a locally saved song changes Save song to Update song and enables Delete.
-- Add, edit, and delete one phrase-map range.
-- Confirm 12-bar forms offer Trade 2s and 32-bar forms offer Trade Sections.
-- Enter Solo View and confirm the setup panels hide while the form remains visible.
-- On iPad, confirm the screen stays awake while playback is running.
-- Install to the Home Screen, load once online, then reopen without a connection.
-- Run `/Users/mayan/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node tests/core.test.js`.
+Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.0: Songs First
+
+Changed:
+
+- New layout: a player bar on top with Tempo, Set up and Mixer shelves, and the chart below.
+- Built-in songs grew from 5 to 50, with chords, search and import.
+- Walking bass is back and follows the full chords. Added piano.
+- The Song editor, Bass editor and Phrase map became one Edit button with Chords and Cues.
+- The phrase map is now the melody map, a choice under Cues. It has its own sound.
+- Removed Solo view, the Trading bass menu and the separate chorus bell switch. Set Cues to Chorus for the bell alone.
+- Songs and settings saved in earlier versions are kept.
+- `songs.json` is gone. Built-in songs are part of the app's code.
 
 ### v2.1: Sampled Bass and Practice Fixes
 
@@ -454,4 +408,6 @@ Done when:
 
 ## Credits
 
-Bass samples: [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts) acoustic bass by Frank Wen, distributed by Benjamin Gleitzman, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Bass: [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts) acoustic bass by Frank Wen, distributed by Benjamin Gleitzman, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Piano: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, notes shortened and compressed for this app, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Typeface: [Inter](https://github.com/rsms/inter) by The Inter Project Authors, [SIL Open Font License](https://openfontlicense.org).

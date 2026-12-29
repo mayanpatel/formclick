@@ -178,11 +178,6 @@
     return position.beatInBar === 1;
   }
 
-  // Songs saved before walking bass was removed fall back to the other quarter-note style.
-  function normalizeBassStyle(style) {
-    return style === "walking" ? "jazz" : style;
-  }
-
   function getNearestSampleNote(midiNote, sampleNotes) {
     return sampleNotes.reduce((nearest, note) => (
       Math.abs(note - midiNote) < Math.abs(nearest - midiNote) ? note : nearest
@@ -225,7 +220,7 @@
     }));
     const totalBars = normalized.reduce((total, section) => total + section.bars, 0);
 
-    if (normalized.some((section) => !section.label || !Number.isInteger(section.bars) || section.bars < 1) || totalBars > 64) {
+    if (normalized.some((section) => !section.label || !Number.isInteger(section.bars) || section.bars < 1) || totalBars > 256) {
       return null;
     }
 
@@ -267,7 +262,6 @@
     getTradingOptions,
     isClickGapBeat,
     isTradingMuteBar,
-    normalizeBassStyle,
     normalizeSongSections,
     resolveSongFormDefinition,
     parseSectionDefinition,

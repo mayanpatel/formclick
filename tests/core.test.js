@@ -122,9 +122,6 @@ assert.equal(core.shouldPlayMainClick(bandBar, "off"), false);
 assert.equal(core.shouldPlayMainClick(bandBar, "twoFour"), false);
 assert.equal(core.shouldPlayMainClick(bandBar, "barline"), true);
 
-assert.equal(core.normalizeBassStyle("walking"), "jazz");
-assert.equal(core.normalizeBassStyle("ballad"), "ballad");
-assert.equal(core.normalizeBassStyle(undefined), undefined);
 
 require("../bass-samples.js");
 const sampleNotes = Object.keys(globalThis.FormClickBassSamples).map(Number);

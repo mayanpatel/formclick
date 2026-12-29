@@ -79,7 +79,7 @@ const forms = {
 
 const builtInFormKeys = ["aaba32", "abac32", "blues12", "rhythm32", "sixteen16", "vamp8"];
 
-const fallbackSongPresets = {
+const standardSongPresets = {
   autumnLeavesGm: {
     title: "Autumn Leaves",
     key: "G minor",
@@ -153,8 +153,14 @@ const fallbackSongPresets = {
   }
 };
 
-let builtInSongPresets = fallbackSongPresets;
-let songPresets = { ...fallbackSongPresets };
+Object.entries(window.FormClickLibrary.composers).forEach(([key, composer]) => {
+  standardSongPresets[key].composer = composer;
+  standardSongPresets[key].chords = window.FormClickLibrary.existingChords[key].chords;
+});
+Object.assign(standardSongPresets, window.FormClickLibrary.presets);
+let importedSongs = { fileName: "", songs: {}, skipped: [] };
+let builtInSongPresets = standardSongPresets;
+let songPresets = { ...standardSongPresets };
 
 const els = {
   startStop: document.querySelector("#start-stop"),
@@ -169,49 +175,33 @@ const els = {
   tapTempo: document.querySelector("#tap-tempo"),
   formPreset: document.querySelector("#form-preset"),
   songPreset: document.querySelector("#song-preset"),
+  formSections: document.querySelector("#form-sections"),
+  formSectionsWrap: document.querySelector("#form-sections-wrap"),
+  formSectionsHint: document.querySelector("#form-sections-hint"),
   songKey: document.querySelector("#song-key"),
   clearCurrentSong: document.querySelector("#clear-current-song"),
   practiceMode: document.querySelector("#practice-mode"),
   clickGaps: document.querySelector("#click-gaps"),
   sectionLoop: document.querySelector("#section-loop"),
-  phraseMapEnabled: document.querySelector("#phrase-map-enabled"),
-  phraseStartBar: document.querySelector("#phrase-start-bar"),
-  phraseStartBeat: document.querySelector("#phrase-start-beat"),
-  phraseEndBar: document.querySelector("#phrase-end-bar"),
-  phraseEndBeat: document.querySelector("#phrase-end-beat"),
-  phraseColors: Array.from(document.querySelectorAll('input[name="phrase-color"]')),
-  phraseCueIn: document.querySelector("#phrase-cue-in"),
-  phraseCueOut: document.querySelector("#phrase-cue-out"),
-  savePhrase: document.querySelector("#save-phrase"),
-  clearPhrases: document.querySelector("#clear-phrases"),
-  phraseMapStatus: document.querySelector("#phrase-map-status"),
-  phraseRanges: document.querySelector("#phrase-ranges"),
-  tradingBass: document.querySelector("#trading-bass"),
-  practiceStatus: document.querySelector("#practice-status"),
+  mapBell: document.querySelector("#map-bell"),
+  playCues: document.querySelector("#play-cues"),
+  clearCues: document.querySelector("#clear-cues"),
+  cueBack: document.querySelector("#cue-back"),
+  cueEditor: document.querySelector("#cue-editor"),
   clickGapSummary: document.querySelector("#click-gap-summary"),
   timeSignature: document.querySelector("#time-signature"),
   clickMode: document.querySelector("#click-mode"),
   countIn: document.querySelector("#count-in"),
   cueInterval: document.querySelector("#cue-interval"),
-  chorusCue: document.querySelector("#chorus-cue"),
   settingsPanel: document.querySelector(".settings-panel"),
   settingsSummary: document.querySelector("#settings-summary"),
   clickVolume: document.querySelector("#click-volume"),
   cueVolume: document.querySelector("#cue-volume"),
   bassStyle: document.querySelector("#bass-style"),
   bassVolume: document.querySelector("#mixer-bass-volume"),
+  pianoVolume: document.querySelector("#piano-volume"),
   bassOctave: document.querySelector("#bass-octave"),
-  bassSettingsPanel: document.querySelector("#bass-settings-panel"),
   rootEditEnabled: document.querySelector("#root-edit-enabled"),
-  bassEditorHint: document.querySelector("#bass-editor-hint"),
-  barRootEditor: document.querySelector("#bar-root-editor"),
-  selectedBarTitle: document.querySelector("#selected-bar-title"),
-  barRootPrimary: document.querySelector("#bar-root-primary"),
-  barRootSplit: document.querySelector("#bar-root-split"),
-  barRootSecondaryWrap: document.querySelector("#bar-root-secondary-wrap"),
-  barRootSecondary: document.querySelector("#bar-root-secondary"),
-  saveBarRoot: document.querySelector("#save-bar-root"),
-  clearBarRoot: document.querySelector("#clear-bar-root"),
   currentSection: document.querySelector("#current-section"),
   currentBar: document.querySelector("#current-bar"),
   currentBeat: document.querySelector("#current-beat"),
@@ -220,14 +210,17 @@ const els = {
   formName: document.querySelector("#form-name"),
   phraseStatus: document.querySelector("#phrase-status"),
   formGrid: document.querySelector("#form-grid"),
+  editToggle: document.querySelector("#edit-toggle"),
+  editBar: document.querySelector("#edit-bar"),
+  editHint: document.querySelector("#edit-hint"),
+  editMore: document.querySelector("#edit-more"),
+  barEditor: document.querySelector("#bar-editor"),
+  openSave: document.querySelector("#open-save"),
+  saveDialog: document.querySelector("#save-dialog"),
   runtimeStatus: document.querySelector("#runtime-status"),
   loopSummary: document.querySelector("#loop-summary"),
   bassSummary: document.querySelector("#bass-summary"),
   tradingSummary: document.querySelector("#trading-summary"),
-  mapSummary: document.querySelector("#map-summary"),
-  soloResume: document.querySelector("#solo-resume"),
-  soloToggle: document.querySelector("#solo-toggle"),
-  songEditorPanel: document.querySelector(".song-editor-panel"),
   songEditorTitle: document.querySelector("#song-editor-title"),
   songEditorKey: document.querySelector("#song-editor-key"),
   songEditorForm: document.querySelector("#song-editor-form"),
@@ -258,10 +251,18 @@ const state = {
   formKey: "aaba32",
   songPresetKey: "",
   isCustomSong: false,
+  isEditing: false,
   selectedBarIndex: null,
+  selectedBeat: 0,
   customBassRoots: {},
   phraseMaps: {},
-  selectedPhraseId: null,
+  editTab: "chords",
+  cueBar: null,
+  cueStart: null,
+  cueFrom: null,
+  cueUndo: null,
+  cueAlone: "8",
+  useMap: true,
   bassSamples: {},
   tapTimes: [],
   playbackGeneration: 0,
@@ -277,8 +278,10 @@ const state = {
 
 const storageKeys = {
   current: "formclick-state-v2",
+  imported: "formclick-imported-v1",
   localSongs: "formclick-local-songs-v1",
-  legacySetups: "formclick-setups-v1"
+  legacySetups: "formclick-setups-v1",
+  customDraft: "formclick-custom-v1"
 };
 
 const bpmLimits = {
@@ -368,21 +371,32 @@ function isSecondHalfStart(position) {
   return position.beatInBar === Math.floor(state.beatsPerBar / 2) + 1;
 }
 
+function getRootSlotIndex(entry, beatInBar) {
+  if (entry.length <= 1) {
+    return 0;
+  }
+  if (entry.length === 2) {
+    return beatInBar > state.beatsPerBar / 2 ? 1 : 0;
+  }
+  let slot = Math.min(beatInBar, entry.length) - 1;
+  while (slot > 0 && !entry[slot]) {
+    slot -= 1;
+  }
+  return slot;
+}
+
+function isRootStart(entry, beatInBar) {
+  if (beatInBar === 1) {
+    return true;
+  }
+  return entry.length === 2
+    ? beatInBar === Math.floor(state.beatsPerBar / 2) + 1
+    : entry.length > 2 && Boolean(entry[beatInBar - 1]);
+}
+
 function getCustomRootForPosition(position) {
-  if (position.isCountIn) {
-    return null;
-  }
-
-  const entry = getCustomRootEntry(position.barIndex);
-  if (!entry) {
-    return null;
-  }
-
-  if (entry.length > 1 && shouldUseSecondHalfRoot(position)) {
-    return entry[1];
-  }
-
-  return entry[0];
+  const entry = position.isCountIn ? null : getCustomRootEntry(position.barIndex);
+  return entry ? entry[getRootSlotIndex(entry, position.beatInBar)] : null;
 }
 
 function getDefaultBassRootForPosition(position) {
@@ -407,7 +421,7 @@ function getRootEntryLabel(entry) {
     return "";
   }
 
-  return entry.map(getBassRootLabel).join("/");
+  return entry.filter(Boolean).map(getBassRootLabel).join("/");
 }
 
 function getActiveLoopRange(form = getCurrentForm()) {
@@ -432,7 +446,8 @@ function shouldPlayTopCue(position) {
     return false;
   }
 
-  return position.barIndex === 0 && (els.chorusCue.checked || els.cueInterval.value === "chorus");
+  const cueValue = els.cueInterval.value;
+  return position.barIndex === 0 && (cueValue === "map" ? els.mapBell.checked : cueValue !== "off");
 }
 
 function shouldPlayPhraseCue(position) {
@@ -442,7 +457,7 @@ function shouldPlayPhraseCue(position) {
 
   const cueValue = els.cueInterval.value;
 
-  if (cueValue === "off" || cueValue === "chorus") {
+  if (cueValue === "off" || cueValue === "chorus" || cueValue === "map") {
     return false;
   }
 
@@ -465,7 +480,8 @@ function renderTradingModeOptions() {
   options.forEach((optionConfig) => {
     const option = document.createElement("option");
     option.value = optionConfig.value;
-    option.textContent = optionConfig.label;
+    const label = optionConfig.label.replace("Trade ", ""); // the menu is already called Trading mode
+    option.textContent = label.charAt(0).toUpperCase() + label.slice(1);
     els.practiceMode.append(option);
   });
 
@@ -480,8 +496,9 @@ function shouldMuteClickSupport(position) {
   return isTradingMuteBar(position);
 }
 
-function shouldMuteBassSupport(position) {
-  return isTradingMuteBar(position) && els.tradingBass.value !== "full";
+// Bass and piano both stop for your turn. Their own switches decide who plays the rest.
+function shouldMuteBandSupport(position) {
+  return isTradingMuteBar(position);
 }
 
 function getAudioContextConstructor() {
@@ -610,10 +627,6 @@ function setAudioStatus(message) {
   els.audioStatus.hidden = !message;
 }
 
-function syncSoloResume() {
-  els.soloResume.hidden = state.resumeBeatIndex === null || !document.body.classList.contains("solo-view");
-}
-
 function setRuntimeStatus(message) {
   document.body.dataset.runtimeStatus = message;
 
@@ -712,6 +725,27 @@ function findSampleStart(buffer) {
 }
 
 // Decoded buffers outlive any one audio context, so this runs once, before the first Start.
+async function loadPianoSamples() {
+  const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const sources = window.FormClickPianoSamples;
+  if (!OfflineContext || !sources) {
+    return;
+  }
+
+  try {
+    const audio = new OfflineContext(1, 1, 44100);
+    const samples = {};
+    await Promise.all(Object.entries(sources).flatMap(([layer, notes]) => Object.entries(notes).map(async ([note, base64]) => {
+      const buffer = await decodeAudio(audio, base64);
+      samples[layer] = samples[layer] || {};
+      samples[layer][note] = { buffer, startOffset: findSampleStart(buffer) };
+    })));
+    state.pianoSamples = samples;
+  } catch (error) {
+    console.warn("Piano samples unavailable", error);
+  }
+}
+
 async function loadBassSamples() {
   const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const sources = window.FormClickBassSamples;
@@ -760,11 +794,14 @@ function playSampledBassNote(time, midiNote, duration, velocity) {
 }
 
 function playBassRoot(time, root, duration, velocity) {
+  playBassMidi(time, bassBaseMidiNote + (bassRootSemitones[root] ?? 0) + getBassOctaveSemitones(), duration, velocity);
+}
+
+function playBassMidi(time, midiNote, duration, velocity) {
   if (!state.audioContext || !els.rootEditEnabled.checked || getBassVolume() === 0) {
     return;
   }
 
-  const midiNote = bassBaseMidiNote + (bassRootSemitones[root] ?? 0) + getBassOctaveSemitones();
   if (!playSampledBassNote(time, midiNote, duration, velocity)) {
     playKeyboardBassNote(time, 440 * Math.pow(2, (midiNote - 69) / 12), duration, velocity);
   }
@@ -823,8 +860,165 @@ function playKeyboardBassNote(time, frequency, duration, velocity = 1) {
   clickOscillator.stop(time + 0.07);
 }
 
+// Chords typed into a bar come first, then the song's own. A bar with only a root uses that root and its fifth.
+function getWalkingChords(barIndex) {
+  const entry = getCustomRootEntry(barIndex);
+  if (!entry) {
+    return null;
+  }
+  const edited = getCurrentFormCustomRoots()[`chords:${barIndex}`];
+  if (edited && JSON.stringify(window.FormClickLibrary.rootsFromChords(edited)) === JSON.stringify(entry)) {
+    return edited.length === 1 ? edited : Array.from({ length: state.beatsPerBar }, (_, beat) => edited[beat] || "");
+  }
+  const song = songPresets[state.songPresetKey];
+  const chords = song?.chords?.[barIndex];
+  if (chords && JSON.stringify(entry) === JSON.stringify(song.roots[barIndex])) {
+    return chords;
+  }
+  const names = entry.map((root) => (root ? `${getBassRootLabel(root)}?` : ""));
+  if (entry.length !== 2) {
+    return names;
+  }
+  const slots = Array(state.beatsPerBar).fill("");
+  slots[0] = names[0];
+  slots[Math.floor(state.beatsPerBar / 2)] = names[1];
+  return slots;
+}
+
+const PIANO_LEVEL = 0.47;
+
+// Built-in tunes usually played with even half-beats rather than swung ones.
+const straightSongs = ["blueBossaCm", "std-the-girl-from-ipanema", "std-st-thomas"];
+
+function isStraightFeel() {
+  const song = songPresets[state.songPresetKey];
+  return song?.feel === "straight" || straightSongs.includes(state.songPresetKey);
+}
+
+function getLoopChords() {
+  const loop = getActiveLoopRange();
+  return Array.from({ length: loop.bars }, (_, index) => getWalkingChords(loop.start + index));
+}
+
+function getWalkingEvent(position) {
+  const loop = getActiveLoopRange();
+  const bars = getLoopChords();
+  const key = JSON.stringify([bars, state.beatsPerBar, position.chorus]);
+  if (state.walkingKey !== key) {
+    state.walkingKey = key;
+    const line = window.FormClickWalking.buildLine(bars, state.beatsPerBar, position.chorus);
+    state.walkingLine = window.FormClickWalking.addFeel(line, state.beatsPerBar, position.chorus);
+  }
+  return state.walkingLine[(position.barIndex - loop.start) * state.beatsPerBar + position.beatInBar - 1];
+}
+
+// The two half-beats of this beat: what the piano plays on it, and what it plays between it and the next.
+function getCompingHits(position) {
+  const loop = getActiveLoopRange();
+  const bars = getLoopChords();
+  const options = { feel: window.FormClickComping.tempoFeel(state.bpm), even: isStraightFeel(), held: state.pianoStyle === "held" };
+  const key = JSON.stringify([bars, state.beatsPerBar, position.chorus, options]);
+  if (state.compingKey !== key) {
+    state.compingKey = key;
+    state.compingHits = new Map(window.FormClickComping.buildComping(bars, state.beatsPerBar, position.chorus, options).map((hit) => [hit.slot, hit]));
+  }
+  const slot = ((position.barIndex - loop.start) * state.beatsPerBar + position.beatInBar - 1) * 2;
+  return [state.compingHits.get(slot), state.compingHits.get(slot + 1)];
+}
+
+// The piano goes out dry with a little of a small room mixed in, so short chords don't stop dead.
+function getPianoOutput() {
+  const audio = state.audioContext;
+  if (state.pianoOutput?.context !== audio) {
+    const input = audio.createGain();
+    const tone = audio.createBiquadFilter();
+    const room = audio.createConvolver();
+    const wet = audio.createGain();
+    const length = Math.floor(audio.sampleRate * 0.9);
+    const impulse = audio.createBuffer(2, length, audio.sampleRate);
+    for (let channel = 0; channel < 2; channel += 1) {
+      const data = impulse.getChannelData(channel);
+      let smooth = 0;
+      for (let index = 0; index < length; index += 1) {
+        smooth += ((Math.random() * 2 - 1) - smooth) * 0.22; // softens the room's top end
+        data[index] = smooth * Math.exp((-6 * index) / length) * Math.min(1, index / (audio.sampleRate * 0.008));
+      }
+    }
+    tone.type = "lowpass";
+    tone.frequency.value = 5200;
+    tone.Q.value = 0.3;
+    room.buffer = impulse;
+    wet.gain.value = 0.3;
+    input.connect(tone);
+    connectToOutput(tone);
+    tone.connect(room);
+    room.connect(wet);
+    connectToOutput(wet);
+    state.pianoOutput = input;
+  }
+  return state.pianoOutput;
+}
+
+function playPianoChord(time, notes, duration, velocity) {
+  const audio = state.audioContext;
+  const samples = state.pianoSamples?.[velocity > 0.74 ? "firm" : "soft"];
+  const volume = Number(els.pianoVolume.value) / 100;
+  if (!audio || !samples || volume === 0) {
+    return false;
+  }
+
+  const output = getPianoOutput();
+  const sampleNotes = Object.keys(samples).map(Number);
+  const releaseTime = time + duration;
+  notes.forEach((note, index) => {
+    const sampleNote = core.getNearestSampleNote(note, sampleNotes);
+    const { buffer, startOffset } = samples[sampleNote];
+    const source = audio.createBufferSource();
+    const gain = audio.createGain();
+    const start = time + index * 0.005; // fingers never land at exactly the same moment
+    const balance = index === notes.length - 1 ? 1 : 0.8; // the top note sings, the inner notes stay under it
+    source.buffer = buffer;
+    source.playbackRate.setValueAtTime(Math.pow(2, (note - sampleNote) / 12), time);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(PIANO_LEVEL * volume * velocity * balance, start + 0.004);
+    gain.gain.setTargetAtTime(0, Math.max(releaseTime, start + 0.03), 0.075); // the damper settles rather than cutting off
+    source.connect(gain);
+    gain.connect(output);
+    source.start(start, startOffset);
+    source.stop(releaseTime + 0.6);
+  });
+  return true;
+}
+
+function schedulePiano(position, time) {
+  if (!state.pianoEnabled) {
+    return;
+  }
+
+  if (position.isCountIn) {
+    getCompingHits({ ...position, barIndex: getActiveLoopRange().start }); // prepare the first chorus during the count-in
+    return;
+  }
+
+  if (shouldMuteBandSupport(position)) {
+    return;
+  }
+
+  const beatDuration = getBeatDuration();
+  const offBeat = window.FormClickWalking.offBeat(state.bpm, isStraightFeel());
+  getCompingHits(position).forEach((hit, half) => {
+    if (hit) {
+      playPianoChord(time + half * offBeat * beatDuration, hit.notes, hit.length * beatDuration, hit.velocity);
+    }
+  });
+}
+
 function scheduleBass(position, time) {
-  if (position.isCountIn || !els.rootEditEnabled.checked || shouldMuteBassSupport(position)) {
+  if (position.isCountIn && els.bassStyle.value === "walking") {
+    getWalkingEvent({ ...position, barIndex: getActiveLoopRange().start }); // prepare the first chorus during the count-in
+  }
+
+  if (position.isCountIn || !els.rootEditEnabled.checked || shouldMuteBandSupport(position)) {
     return;
   }
 
@@ -833,7 +1027,6 @@ function scheduleBass(position, time) {
     return;
   }
 
-  const hasSplitRoot = Boolean(customEntry && customEntry.length > 1);
   const bassRoot = getBassRootForPosition(position);
   if (!bassRoot) {
     return;
@@ -841,12 +1034,30 @@ function scheduleBass(position, time) {
 
   const beatDuration = getBeatDuration();
 
+  if (els.bassStyle.value === "walking") {
+    const event = getWalkingEvent(position);
+    if (event) {
+      // Keep octave changes inside the range the recorded notes cover.
+      const fit = (note) => {
+        const midiNote = note + getBassOctaveSemitones();
+        return midiNote < 24 ? midiNote + 12 : midiNote > 59 ? midiNote - 12 : midiNote;
+      };
+      const offBeat = window.FormClickWalking.offBeat(state.bpm, isStraightFeel());
+      const skip = event.skip && event.skip.chance < window.FormClickWalking.skipChance(state.bpm) ? event.skip : null;
+      playBassMidi(time, fit(event.note), beatDuration * (skip ? offBeat * 0.9 : event.length), event.velocity);
+      if (skip) {
+        playBassMidi(time + offBeat * beatDuration, fit(skip.note), beatDuration * (1 - offBeat) * 0.85, skip.velocity);
+      }
+    }
+    return;
+  }
+
   if (els.bassStyle.value === "ballad") {
-    if (position.beatInBar === 1 || (hasSplitRoot && isSecondHalfStart(position))) {
-      const firstHalfBeats = Math.floor(state.beatsPerBar / 2);
-      const noteBeats = hasSplitRoot && position.beatInBar === 1
-        ? firstHalfBeats
-        : state.beatsPerBar - position.beatInBar + 1;
+    if (isRootStart(customEntry, position.beatInBar)) {
+      let noteBeats = 1;
+      while (position.beatInBar + noteBeats <= state.beatsPerBar && !isRootStart(customEntry, position.beatInBar + noteBeats)) {
+        noteBeats += 1;
+      }
       playBassRoot(time, bassRoot, beatDuration * noteBeats * 0.96, 0.95);
     }
     return;
@@ -867,34 +1078,24 @@ function playPhraseCue(time) {
 }
 
 function playTopCue(time) {
-  playRideBell(time, 1.15);
+  // A deep bell, so the top of a chorus never sounds like the other cues.
+  playTone(time, 740, 0.9, 0.13, "triangle", "cue");
+  playTone(time, 1110, 0.7, 0.065, "sine", "cue");
+  playTone(time, 1865, 0.4, 0.032, "sine", "cue");
+}
+
+// Melody cues ring like a vibraphone, high where a phrase starts and lower where it ends.
+function playVibes(time, frequency) {
+  playTone(time, frequency, 0.8, 0.13, "sine");
+  playTone(time, frequency * 4, 0.18, 0.03, "sine");
 }
 
 function playPhraseMapCueIn(time) {
-  playTone(time, 1760, 0.09, 0.09, "triangle");
-  playTone(time + 0.015, 2348, 0.08, 0.045, "sine");
+  playVibes(time, 1175);
 }
 
 function playPhraseMapCueOut(time) {
-  playTone(time, 740, 0.11, 0.085, "triangle");
-  playTone(time + 0.012, 554, 0.09, 0.04, "sine");
-}
-
-function shouldPlayPhraseMapCue(position, cueType) {
-  if (position.isCountIn || !els.phraseMapEnabled.checked) {
-    return false;
-  }
-
-  const totalBeats = getTotalBars() * state.beatsPerBar;
-  const beatInChorus = getBeatInChorus(position);
-
-  return getCurrentPhraseMap().some((phrase) => {
-    if (cueType === "in") {
-      return phrase.cueIn && phrase.startBeat === beatInChorus;
-    }
-
-    return phrase.cueOut && (phrase.startBeat + phrase.lengthBeats) % totalBeats === beatInChorus;
-  });
+  playVibes(time, 784);
 }
 
 function scheduleVisualBeat(beatIndex, delayMs) {
@@ -918,11 +1119,7 @@ function scheduleBeat(beatIndex, time) {
   const muteClickGap = core.isClickGapBeat(beatIndex, state.beatsPerBar, Number(els.clickGaps.value));
 
   if (!muteSupport && !muteClickGap && shouldPlayMainClick(position)) {
-    if (!position.isCountIn && els.clickMode.value === "barline") {
-      playTone(time, 760, 0.075, 0.16, "triangle", "click");
-    } else {
-      playTone(time, accent ? 920 : 560, 0.045, accent ? 0.18 : 0.12, "square", "click");
-    }
+    playTone(time, accent ? 920 : 560, 0.045, accent ? 0.18 : 0.12, "square", "click");
   }
 
   if (!muteSupport && shouldPlayPhraseCue(position)) {
@@ -942,6 +1139,7 @@ function scheduleBeat(beatIndex, time) {
   }
 
   scheduleBass(position, time);
+  schedulePiano(position, time);
 
   const visualDelay = Math.max(0, (time - state.audioContext.currentTime) * 1000);
   scheduleVisualBeat(beatIndex, visualDelay);
@@ -988,9 +1186,7 @@ async function startMetronome(options = {}) {
   setRuntimeStatus("Starting");
   setAudioStatus("Connecting audio...");
   els.startStop.disabled = true;
-  els.soloResume.disabled = true;
   els.transportLabel.textContent = "Connecting...";
-  els.soloResume.textContent = "Connecting...";
 
   const countInBars = Number(els.countIn.value);
   const initialBeatIndex = Number.isFinite(options.initialBeatIndex)
@@ -1042,11 +1238,8 @@ async function startMetronome(options = {}) {
   state.timerId = startLoop(runScheduler, scheduler.lookaheadMs);
   state.audioNeedsReset = false;
   state.resumeBeatIndex = null;
-  syncSoloResume();
 
   els.startStop.disabled = false;
-  els.soloResume.disabled = false;
-  els.soloResume.textContent = "Resume audio";
   els.startStop.classList.add("is-playing");
   document.body.classList.add("is-playing");
   els.startStop.setAttribute("aria-label", "Stop metronome");
@@ -1083,13 +1276,10 @@ function stopMetronome({ preservePosition = false, resetAudio = true } = {}) {
   els.startStop.classList.remove("is-playing");
   document.body.classList.remove("is-playing");
   els.startStop.disabled = false;
-  els.soloResume.disabled = false;
-  els.soloResume.textContent = "Resume audio";
   els.startStop.setAttribute("aria-label", preservePosition ? "Resume metronome" : "Start metronome");
   els.transportLabel.textContent = preservePosition ? "Resume" : "Start";
   const countInMessage = Number(els.countIn.value) > 0 ? " after count-in" : "";
   setAudioStatus(preservePosition ? `Audio paused. Tap Resume to continue from this bar${countInMessage}.` : "");
-  syncSoloResume();
   renderPosition();
   setRuntimeStatus(preservePosition ? "Audio paused" : "Stopped");
   releaseWakeLock();
@@ -1232,20 +1422,10 @@ function getNextSectionLabel(position) {
   return `${nextSection.label} in ${barsUntilNext}`;
 }
 
-function getPracticeStatus(position) {
-  if (position.isCountIn) {
-    return "Count-in";
-  }
-
-  if (isTradingMuteBar(position)) {
-    return "Your solo";
-  }
-
-  if (els.practiceMode.value !== "normal") {
-    return "Backing";
-  }
-
-  return "Normal";
+// "Trading 8s: you" while it's your turn, "Trading 8s: band" the rest of the time.
+function getTradingLabel(position) {
+  const mode = getSelectedOptionLabel(els.practiceMode).toLowerCase();
+  return `Trading ${mode}: ${isTradingMuteBar(position) ? "you" : "band"}`;
 }
 
 function getSelectedOptionLabel(select) {
@@ -1253,7 +1433,9 @@ function getSelectedOptionLabel(select) {
 }
 
 function renderActiveSummaries() {
-  const cueLabel = els.cueInterval.value === "off"
+  const cueLabel = els.cueInterval.value === "map"
+    ? "Cue map"
+    : els.cueInterval.value === "off"
     ? "Cue off"
     : els.cueInterval.value === "chorus"
       ? "Cue chorus"
@@ -1264,12 +1446,22 @@ function renderActiveSummaries() {
   els.loopSummary.hidden = !loop.active;
   els.loopSummary.textContent = loop.active ? `Loop: ${getSelectedOptionLabel(els.sectionLoop)}` : "";
 
-  els.bassSummary.hidden = !els.rootEditEnabled.checked;
+  document.querySelectorAll("[data-bass-choice]").forEach((button) => {
+    const playing = !els.rootEditEnabled.checked ? "off" : els.bassStyle.value === "walking" ? "walking" : "roots";
+    const active = button.dataset.bassChoice === playing;
+    button.setAttribute("aria-pressed", String(active));
+  });
+  document.querySelectorAll("[data-piano-choice]").forEach((button) => {
+    button.setAttribute("aria-pressed", String((button.dataset.pianoChoice === "on") === Boolean(state.pianoEnabled)));
+  });
+  renderRootsNote();
+  els.bassSummary.hidden = true;
   els.bassSummary.textContent = els.rootEditEnabled.checked ? `Bass: ${getSelectedOptionLabel(els.bassStyle)}` : "";
 
   const tradingActive = els.practiceMode.value !== "normal";
   els.tradingSummary.hidden = !tradingActive;
-  els.tradingSummary.textContent = tradingActive ? `Trading: ${getSelectedOptionLabel(els.practiceMode)}` : "";
+  els.tradingSummary.textContent = tradingActive ? getTradingLabel(getPositionFromBeat(state.activeBeatIndex)) : "";
+  els.tradingSummary.classList.toggle("is-your-turn", tradingActive && isTradingMuteBar(getPositionFromBeat(state.activeBeatIndex)));
 
   const clickGapsActive = els.clickGaps.value !== "off";
   const clickGapSilent = core.isClickGapBeat(state.activeBeatIndex, state.beatsPerBar, Number(els.clickGaps.value))
@@ -1280,9 +1472,6 @@ function renderActiveSummaries() {
     : clickGapSilent ? "Click silent" : "Click on";
   els.clickGapSummary.classList.toggle("is-gap-silent", clickGapSilent || els.clickMode.value === "off");
 
-  const mapCount = getCurrentPhraseMap().length;
-  els.mapSummary.hidden = !els.phraseMapEnabled.checked;
-  els.mapSummary.textContent = els.phraseMapEnabled.checked ? `Map: ${mapCount}` : "";
 }
 
 function renderSectionLoopOptions() {
@@ -1307,78 +1496,343 @@ function renderSectionLoopOptions() {
   els.sectionLoop.value = hasPrevious ? previousValue : "off";
 }
 
-function closeBarRootEditor() {
+// How a chord is written on screen. "07" is how the chart file writes a diminished seventh.
+function getChordLabel(name) {
+  return name.replace("?", "").replace(/07(?=\/|$)/, "dim7").replace(/^([A-G][b#]?)0(?=\/|$)/, "$1dim").replace("m/maj7", "m(maj7)");
+}
+
+// The four chord types in the editor, and the one change each can take.
+const chordTypes = {
+  maj7: { "": "maj7", "6": "6", "9": "maj9", "#11": "maj7#11", "no 7": "" },
+  m7: { "": "m7", "6": "m6", b5: "m7b5", "9": "m9", "no 7": "m" },
+  "7": { "": "7", b9: "7b9", "#9": "7#9", "#11": "7#11", sus: "7sus" },
+  dim7: { "": "07" }
+};
+
+// Chords the four types don't cover, such as A13, keep their ending as written until a type is picked.
+function splitChord(name) {
+  const match = /^([A-G])([b#]?)(.*?)(\/[A-G][b#]?)?$/.exec(name || "");
+  if (!match) {
+    return null;
+  }
+  const [, letter, accidental, ending, slash = ""] = match;
+  const type = Object.keys(chordTypes).find((key) => Object.values(chordTypes[key]).includes(ending)) || "";
+  const extra = type ? Object.keys(chordTypes[type]).find((key) => chordTypes[type][key] === ending) : "";
+  return { letter, accidental, ending, slash, type, extra };
+}
+
+function getBarSlots(barIndex) {
+  const chords = getWalkingChords(barIndex) || [];
+  return Array.from({ length: state.beatsPerBar }, (_, beat) => chords[beat] || "");
+}
+
+function getSoundingChord(barIndex, beat) {
+  for (let bar = barIndex; bar >= 0; bar -= 1) {
+    const slots = getBarSlots(bar).slice(0, bar === barIndex ? beat + 1 : undefined);
+    const chord = slots.reverse().find(Boolean);
+    if (chord) {
+      return chord;
+    }
+  }
+  return "C?";
+}
+
+function showEditHint(message = "") {
+  const cues = state.editTab === "cues";
+  const idle = cues ? state.cueBar === null : state.selectedBarIndex === null;
+  let hint = idle ? "Tap a square to edit it." : "Pick a chord, then tap OK.";
+  if (cues && state.cueFrom !== null) {
+    hint = `Starts at bar ${Math.floor(state.cueFrom / state.beatsPerBar) + 1}. Now tap the bar where it ends.`;
+  } else if (cues) {
+    hint = idle ? "Tap the bar where a phrase starts." : "Set the exact beats, then tap OK.";
+  }
+  els.editHint.textContent = message || hint;
+  els.editBar.classList.toggle("is-waiting", !message && idle);
+  els.cueBack.hidden = !cues || (state.cueFrom === null && !state.cueUndo);
+  els.cueBack.textContent = state.cueUndo ? "Undo" : "Cancel";
+}
+
+function setEditing(on) {
+  state.isEditing = on;
+  els.editToggle.setAttribute("aria-pressed", String(on));
+  document.querySelector("#edit-toggle-label").textContent = on ? "Done" : "Edit";
+  els.editBar.hidden = !on;
+  els.editMore.hidden = !on;
+  els.formGrid.classList.toggle("is-editing", on);
+  closeBarEditor();
+  syncSavedMark();
+}
+
+function closeBarEditor() {
   state.selectedBarIndex = null;
-  els.barRootEditor.hidden = true;
+  els.barEditor.hidden = true;
+  resetCueEditor();
   renderCustomRootLabels();
+  renderPhraseMap();
+  showEditHint();
 }
 
-function openBarRootEditor(barIndex) {
-  state.selectedBarIndex = barIndex;
-  const entry = getCustomRootEntry(barIndex);
-  const fallbackPosition = getPositionFromBeat(barIndex * state.beatsPerBar);
-  const fallbackRoot = getDefaultBassRootForPosition(fallbackPosition);
-  const roots = entry || [fallbackRoot];
-
-  els.barRootEditor.hidden = false;
-  els.selectedBarTitle.textContent = `Bar ${barIndex + 1}`;
-  els.barRootPrimary.value = roots[0];
-  els.barRootSplit.checked = roots.length > 1;
-  els.barRootSecondary.value = roots[1] || roots[0];
-
-  syncSplitRootVisibility();
-  renderCustomRootLabels();
-}
-
-function syncSplitRootVisibility() {
-  els.barRootSecondaryWrap.hidden = !els.barRootSplit.checked;
-}
-
-function syncBassEditorVisibility() {
-  els.bassSettingsPanel.hidden = !els.rootEditEnabled.checked;
-  els.bassEditorHint.hidden = !els.rootEditEnabled.checked;
-
-  if (els.rootEditEnabled.checked && state.selectedBarIndex === null) {
-    openBarRootEditor(0);
+// An editor sits right under the row of squares that holds the chosen bar.
+function placeUnderRow(cell, editor) {
+  editor.remove();
+  const bars = [...cell.parentElement.children].filter((item) => item.matches(".bar-cell"));
+  const lastInRow = bars.filter((bar) => bar.offsetTop === cell.offsetTop).pop();
+  if (lastInRow === bars[bars.length - 1]) {
+    cell.closest(".section-row").after(editor);
+  } else {
+    lastInRow.after(editor);
   }
 }
 
-function saveSelectedBarRoot() {
-  if (state.selectedBarIndex === null) {
+function placeBarEditor() {
+  const cell = state.barCells[state.selectedBarIndex];
+  if (cell && !els.barEditor.hidden) {
+    placeUnderRow(cell, els.barEditor);
+  }
+}
+
+// Keep the square under the finger, then make room if the editor runs off the bottom.
+function keepInView(cell, topBefore, editor) {
+  window.scrollBy(0, cell.getBoundingClientRect().top - topBefore);
+  const below = editor.getBoundingClientRect().bottom + 12 - window.innerHeight;
+  const above = cell.getBoundingClientRect().top - document.querySelector(".status-band").getBoundingClientRect().height - 12;
+  if (above < 0 || below > 0) {
+    window.scrollBy(0, above < 0 ? above : Math.min(below, above));
+  }
+}
+
+function openBarEditor(barIndex, { beat = 0, follow = false } = {}) {
+  const cell = state.barCells[barIndex];
+  if (!state.isEditing || !cell) {
     return;
   }
-
-  const roots = [els.barRootPrimary.value];
-
-  if (els.barRootSplit.checked) {
-    roots.push(els.barRootSecondary.value);
+  const topBefore = cell.getBoundingClientRect().top;
+  state.selectedBarIndex = barIndex;
+  state.selectedBeat = Math.min(beat, state.beatsPerBar - 1);
+  els.barEditor.hidden = false;
+  placeBarEditor();
+  renderBarEditor();
+  renderCustomRootLabels();
+  showEditHint();
+  if (follow) {
+    keepInView(cell, topBefore, els.barEditor);
   }
+}
 
-  getCurrentFormCustomRoots()[String(state.selectedBarIndex)] = roots;
+function renderPicks(id, picks) {
+  const box = document.querySelector(id);
+  const focused = box.contains(document.activeElement) ? document.activeElement.dataset.pick : null;
+  box.replaceChildren(...picks.map(({ key, label, name, on, off, pick, sub }) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.pick = key;
+    button.disabled = Boolean(off);
+    button.setAttribute("aria-pressed", String(Boolean(on)));
+    if (name) {
+      button.setAttribute("aria-label", name);
+    }
+    if (sub) {
+      const small = document.createElement("small");
+      small.textContent = sub;
+      button.append(small);
+    }
+    button.append(label);
+    button.addEventListener("click", pick);
+    return button;
+  }));
+  if (focused !== null) {
+    [...box.children].find((button) => button.dataset.pick === focused)?.focus();
+  }
+}
+
+function renderBarEditor() {
+  const bar = state.selectedBarIndex;
+  const beat = state.selectedBeat;
+  const slots = getBarSlots(bar);
+  const written = splitChord(slots[beat]);
+  const base = written || splitChord(getSoundingChord(bar, beat));
+  const change = (part) => () => {
+    const next = { ...base, ...part };
+    const ending = next.type ? chordTypes[next.type][next.extra] : next.ending;
+    writeChord(next.letter + next.accidental + ending + next.slash);
+  };
+
+  document.querySelector("#bar-editor-title").textContent = `Bar ${bar + 1}`;
+  const clear = document.querySelector("#clear-beat");
+  clear.textContent = beat === 0 ? "Clear bar" : "Clear beat";
+  clear.disabled = !slots[beat];
+  document.querySelector("#pick-beat").style.setProperty("--picks", state.beatsPerBar > 4 ? 4 : state.beatsPerBar);
+  renderPicks("#pick-beat", slots.map((name, index) => ({
+    key: index,
+    sub: `Beat ${index + 1}`,
+    label: name ? getChordLabel(name) : index ? "Hold" : "None",
+    on: index === beat,
+    pick: () => {
+      state.selectedBeat = index;
+      renderBarEditor();
+    }
+  })));
+  renderPicks("#pick-letter", [..."CDEFGAB"].map((letter) => ({
+    key: letter, label: letter, on: written?.letter === letter, pick: change({ letter, accidental: "", slash: "" })
+  })));
+  renderPicks("#pick-accidental", [["b", "♭", "Flat"], ["#", "♯", "Sharp"]].map(([key, label, name]) => {
+    const on = written?.accidental === key;
+    return { key, label, name, on, pick: change({ accidental: on ? "" : key, slash: "" }) };
+  }));
+  renderPicks("#pick-type", ["maj7", "m7", "7", "dim7"].map((type) => ({
+    key: type, label: type, on: written?.type === type, pick: change({ type, extra: "" })
+  })));
+  const extras = base.type ? Object.keys(chordTypes[base.type]).filter(Boolean) : [];
+  renderPicks("#pick-extra", extras.map((extra) => {
+    const on = written?.extra === extra;
+    return { key: extra, label: extra, on, pick: change({ extra: on ? "" : extra }) };
+  }));
+  document.querySelector("#pick-extra-title").textContent = base.type ? `Change the ${base.type}` : "Change it";
+  if (!extras.length) {
+    const note = document.createElement("p");
+    note.textContent = base.type ? "Nothing to add to a dim7."
+      : base.ending === "?" ? "Pick a type first." : `Picking a type replaces ${getChordLabel(base.letter + base.accidental + base.ending)}.`;
+    document.querySelector("#pick-extra").append(note);
+  }
+}
+
+function writeChord(name) {
+  const slots = getBarSlots(state.selectedBarIndex);
+  if (!slots[0] && state.selectedBeat > 0) {
+    // The bar needs something on beat 1, so what was already sounding carries on into it.
+    slots[0] = getSoundingChord(state.selectedBarIndex, 0);
+  }
+  slots[state.selectedBeat] = name;
+  saveBarChords(slots);
+  if (!els.rootEditEnabled.checked && !state.pianoEnabled) {
+    setBassEnabled(true); // a new chord should be heard
+  }
+}
+
+function saveBarChords(slots) {
+  const bars = getCurrentFormCustomRoots();
+  const bar = state.selectedBarIndex;
+  if (slots[0]) {
+    const chords = slots.slice(1).some(Boolean) ? slots : [slots[0]];
+    bars[String(bar)] = window.FormClickLibrary.rootsFromChords(chords);
+    bars[`chords:${bar}`] = chords;
+  } else {
+    delete bars[String(bar)];
+    delete bars[`chords:${bar}`];
+  }
   if (!state.songPresetKey && !state.isCustomSong) {
     state.isCustomSong = true;
     setSongPresetDisplay(null);
   }
   renderCustomRootLabels();
+  renderBarEditor();
   renderPosition();
+  renderRootsNote();
+  showEditHint();
   syncSongEditorState("Changed");
+  syncSavedMark();
   persistAppState();
 }
 
-function clearSelectedBarRoot() {
-  if (state.selectedBarIndex === null) {
-    return;
+function openSaveDialog() {
+  syncSongEditorFromCurrent();
+  if (!state.songPresetKey && els.songEditorTitle.value === "Custom form") {
+    els.songEditorTitle.value = "";
   }
+  els.saveDialog.showModal();
+}
 
-  delete getCurrentFormCustomRoots()[String(state.selectedBarIndex)];
-  openBarRootEditor(state.selectedBarIndex);
-  renderPosition();
-  syncSongEditorState("Changed");
-  persistAppState();
+function bindBarEditor() {
+  els.editToggle.addEventListener("click", () => setEditing(!state.isEditing));
+  els.formGrid.addEventListener("click", (event) => {
+    const cell = event.target.closest(".bar-cell");
+    if (!state.isEditing || !cell) {
+      return;
+    }
+    const barIndex = Number(cell.dataset.barIndex);
+    if (state.editTab === "cues") {
+      tapCueBar(barIndex);
+    } else if (barIndex === state.selectedBarIndex) {
+      closeBarEditor();
+    } else {
+      openBarEditor(barIndex, { follow: true });
+    }
+  });
+  [["#bar-prev", -1], ["#bar-next", 1]].forEach(([id, step]) => {
+    const button = document.querySelector(id);
+    button.addEventListener("click", () => {
+      openBarEditor((state.selectedBarIndex + step + state.barCells.length) % state.barCells.length, { follow: true });
+      button.focus({ preventScroll: true });
+    });
+  });
+  document.querySelector("#clear-beat").addEventListener("click", () => {
+    const slots = getBarSlots(state.selectedBarIndex);
+    if (state.selectedBeat === 0) {
+      slots.fill("");
+    } else {
+      slots[state.selectedBeat] = "";
+    }
+    saveBarChords(slots);
+  });
+  document.querySelectorAll(".editor-ok").forEach((button) => button.addEventListener("click", closeBarEditor));
+  window.addEventListener("resize", placeBarEditor);
+}
+
+function setBassEnabled(enabled) {
+  els.rootEditEnabled.checked = enabled;
+  els.rootEditEnabled.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function renderRootsNote() {
+  const note = document.querySelector("#roots-note");
+  const preset = songPresets[state.songPresetKey];
+  const empty = !Object.keys(getCurrentFormCustomRoots()).length;
+  const wantsNotes = els.rootEditEnabled.checked || state.pianoEnabled;
+  note.textContent = preset?.note
+    || (!empty ? "" : preset ? "Root notes still to be added for this tune. The form, click and cues work now."
+      : wantsNotes ? "To hear the bass or piano, tap Edit and add some chords." : "");
+  note.hidden = !note.textContent;
+}
+
+// With a song chosen, Form names that song's layout. On Custom, the layout can be typed in.
+function renderFormSections(preset) {
+  const option = els.formPreset.querySelector('option[value="customUser"]');
+  if (option) {
+    option.textContent = preset && state.formKey === "customUser" && els.formPreset.value === "customUser"
+      ? `${getTotalBars()} bars, ${state.customForm.sections.map((section) => section.label).join("")}`
+      : "Custom form";
+  }
+  els.formSectionsWrap.hidden = Boolean(preset) || state.formKey !== "customUser";
+  if (state.customForm && document.activeElement !== els.formSections) {
+    els.formSections.value = formatSectionDefinition(state.customForm.sections);
+  }
+  showFormSectionsHint(false);
+}
+
+function showFormSectionsHint(isError) {
+  els.formSectionsHint.textContent = isError
+    ? "Use entries such as A:8, B:4, with 64 bars or fewer in total."
+    : "Type each section and its number of bars, such as A:8, B:4.";
+  els.formSectionsHint.classList.toggle("is-error", isError);
+}
+
+function applyFormSections() {
+  els.songEditorForm.value = "customUser";
+  els.songEditorSections.value = els.formSections.value;
+  showFormSectionsHint(!applySongEditorDraft());
 }
 
 function setSongPresetDisplay(preset = null) {
-  els.songPreset.value = preset ? state.songPresetKey : state.isCustomSong ? "custom" : "";
+  const bars = getTotalBars();
+  const form = getCurrentForm();
+  const formLabel = els.formPreset.value !== "customUser" && els.formPreset.selectedOptions[0]
+    ? els.formPreset.selectedOptions[0].textContent
+    : `${bars} bars, ${form.sections.map((section) => section.label).join("")}`;
+  document.querySelector("#form-eyebrow").textContent = preset ? `${formLabel} · ${preset.key}` : "Current form";
+  els.formName.textContent = preset ? preset.title : state.isCustomSong ? els.songEditorTitle.value.trim() || "Custom song" : form.name;
+  document.querySelector("#song-button-title").textContent = preset ? preset.title : els.songEditorTitle.value.trim() ? `Custom: ${els.songEditorTitle.value.trim()}` : "Custom";
+  renderFormSections(preset);
+  renderRootsNote();
   els.songKey.textContent = preset
     ? preset.key
     : state.isCustomSong ? els.songEditorKey.value.trim() || "Custom" : "None";
@@ -1395,7 +1849,7 @@ function isLocalSongKey(songKey) {
 }
 
 function refreshSongPresetMap() {
-  songPresets = { ...builtInSongPresets, ...getLocalSongs() };
+  songPresets = { ...builtInSongPresets, ...importedSongs.songs, ...getLocalSongs() };
 }
 
 function appendSongOption(parent, songKey, preset) {
@@ -1406,37 +1860,7 @@ function appendSongOption(parent, songKey, preset) {
 }
 
 function renderSongPresetOptions() {
-  const selectedValue = state.songPresetKey || (state.isCustomSong ? "custom" : "");
-  els.songPreset.innerHTML = "";
-
-  const noSongOption = document.createElement("option");
-  noSongOption.value = "";
-  noSongOption.textContent = "No song";
-  els.songPreset.append(noSongOption);
-
-  const customOption = document.createElement("option");
-  customOption.value = "custom";
-  customOption.textContent = "Custom";
-  els.songPreset.append(customOption);
-
-  const builtInGroup = document.createElement("optgroup");
-  builtInGroup.label = "Built-in songs";
-  Object.entries(builtInSongPresets).forEach(([presetKey, preset]) => appendSongOption(builtInGroup, presetKey, preset));
-  els.songPreset.append(builtInGroup);
-
-  const localSongs = getLocalSongs();
-  if (Object.keys(localSongs).length) {
-    const localGroup = document.createElement("optgroup");
-    localGroup.label = "My songs";
-    Object.entries(localSongs)
-      .sort(([, first], [, second]) => first.title.localeCompare(second.title))
-      .forEach(([songKey, preset]) => appendSongOption(localGroup, songKey, preset));
-    els.songPreset.append(localGroup);
-  }
-
-  if (selectedValue === "custom" || songPresets[selectedValue]) {
-    els.songPreset.value = selectedValue;
-  }
+  window.dispatchEvent(new Event("formclick-songs"));
 }
 
 function isSongPresetMap(value) {
@@ -1455,8 +1879,9 @@ function validateSongPresets(presets) {
       && preset.roots.length === expectedBars
       && preset.roots.every((entry) => entry === null || (Array.isArray(entry)
         && entry.length >= 1
-        && entry.length <= 2
-        && entry.every((root) => Boolean(bassRootLabels[root]))));
+        && entry.length <= 7
+        && Boolean(entry[0])
+        && entry.every((root) => root === "" || Boolean(bassRootLabels[root]))));
 
     if (!preset.title || !preset.key || !formDefinition || !rootsAreValid) {
       throw new Error(`Invalid song preset: ${presetKey}`);
@@ -1530,20 +1955,8 @@ function migrateLegacySetups() {
 }
 
 async function loadSongPresets() {
-  if (typeof window.fetch === "function") {
-    try {
-      const response = await window.fetch("songs.json", { cache: "no-store" });
-      if (!response.ok) {
-        throw new Error(`Unable to load songs.json (${response.status})`);
-      }
-
-      builtInSongPresets = validateSongPresets(await response.json());
-    } catch (error) {
-      console.warn(error);
-      builtInSongPresets = fallbackSongPresets;
-    }
-  }
-
+  builtInSongPresets = validateSongPresets(standardSongPresets);
+  importedSongs = window.FormClickLibrary.unpack(readStorage(storageKeys.imported, null)) || importedSongs;
   migrateLegacySetups();
   refreshSongPresetMap();
   renderSongPresetOptions();
@@ -1554,10 +1967,40 @@ function selectCustomSong() {
   state.isCustomSong = true;
   syncSongEditorFromCurrent({ clearTitle: true });
   setSongPresetDisplay(null);
-  els.songEditorPanel.open = true;
   syncSongEditorState("New");
   persistAppState();
   setRuntimeStatus("Custom song ready");
+}
+
+// Leaves the song and brings back the player's own form, notes and tempo as they were before it.
+function returnToCustom() {
+  const draft = readStorage(storageKeys.customDraft, null);
+  if (!draft?.formKey) {
+    clearCurrentSong();
+    return;
+  }
+
+  const current = getPracticeSnapshot();
+  applyPracticeSnapshot({
+    ...draft,
+    songPresetKey: "",
+    phraseMaps: { ...current.phraseMaps, [draft.formKey]: draft.phraseMaps?.[draft.formKey] || [] },
+    controls: {
+      ...current.controls,
+      timeSignature: draft.controls?.timeSignature,
+      bassOctave: draft.controls?.bassOctave,
+      bassEnabled: draft.controls?.bassEnabled,
+      sectionLoop: "off",
+      practiceMode: "normal"
+    }
+  });
+  els.songEditorTitle.value = "";
+  els.songEditorKey.value = "";
+  setSongPresetDisplay(null);
+  syncSongEditorState("New");
+  persistAppState();
+  restartIfPlaying();
+  setRuntimeStatus("Custom");
 }
 
 function clearCurrentSong() {
@@ -1574,6 +2017,7 @@ function clearCurrentSong() {
 
   state.customBassRoots[previousFormKey] = {};
   state.customBassRoots[state.formKey] = {};
+  state.phraseMaps[state.formKey] = [];
   if (state.formKey === "customUser" && state.customForm) {
     state.customForm = { name: "Custom form", sections: copySections(state.customForm.sections) };
     forms.customUser = state.customForm;
@@ -1581,13 +2025,10 @@ function clearCurrentSong() {
 
   state.songPresetKey = "";
   state.isCustomSong = false;
-  state.selectedPhraseId = null;
-  els.savePhrase.textContent = "Add range";
   els.rootEditEnabled.checked = false;
   renderCustomFormOption();
   setSelectValue(els.formPreset, state.formKey);
-  closeBarRootEditor();
-  syncBassEditorVisibility();
+  closeBarEditor();
   renderSectionLoopOptions();
   renderTradingModeOptions();
   renderFormGrid();
@@ -1610,10 +2051,11 @@ function applySongPreset(presetKey) {
   }
 
   const preset = songPresets[presetKey];
+  if (state.initialized && !state.songPresetKey) {
+    writeStorage(storageKeys.customDraft, getPracticeSnapshot());
+  }
   state.songPresetKey = presetKey;
   state.isCustomSong = false;
-  state.selectedPhraseId = null;
-  els.savePhrase.textContent = "Add range";
 
   const formDefinition = core.resolveSongFormDefinition(preset, forms);
   if (!formDefinition) {
@@ -1635,6 +2077,8 @@ function applySongPreset(presetKey) {
   setSelectValue(els.formPreset, preset.displayFormKey || state.formKey);
   state.customBassRoots[state.formKey] = {};
 
+  state.phraseMaps[presetKey] = (preset.cues || []).map((phrase) => ({ ...phrase }));
+
   (preset.roots || []).forEach((roots, index) => {
     if (Array.isArray(roots) && roots.length) {
       state.customBassRoots[state.formKey][String(index)] = roots;
@@ -1644,34 +2088,21 @@ function applySongPreset(presetKey) {
   setBpm(preset.bpm || 140);
   setSelectValue(els.timeSignature, preset.timeSignature || 4);
   state.beatsPerBar = Number(els.timeSignature.value);
-  setSelectValue(els.bassStyle, core.normalizeBassStyle(preset.bassStyle));
+  setSelectValue(els.bassStyle, preset.bassStyle);
   els.bassOctave.value = String(preset.bassOctave ?? 0);
   els.bassVolume.value = String(preset.bassVolume ?? 80);
   renderSectionLoopOptions();
   renderTradingModeOptions();
   renderFormGrid();
   els.rootEditEnabled.checked = true;
-  syncBassEditorVisibility();
-  openBarRootEditor(0);
+  closeBarEditor();
 
   setSongPresetDisplay(preset);
   syncSongEditorFromCurrent();
-  syncSongEditorState(isLocalSongKey(presetKey) ? "Saved" : "Built-in");
+  syncSongEditorState(isLocalSongKey(presetKey) ? "Saved" : importedSongs.songs[presetKey] ? "Imported" : "Built-in");
+  syncSavedMark();
   persistAppState();
   restartIfPlaying();
-}
-
-function handleFormGridClick(event) {
-  if (!els.rootEditEnabled.checked) {
-    return;
-  }
-
-  const cell = event.target.closest(".bar-cell");
-  if (!cell) {
-    return;
-  }
-
-  openBarRootEditor(Number(cell.dataset.barIndex));
 }
 
 function renderCustomRootLabels() {
@@ -1684,13 +2115,33 @@ function renderCustomRootLabels() {
     cell.classList.toggle("is-selected-edit", state.selectedBarIndex === barIndex);
 
     if (label) {
-      label.textContent = getRootEntryLabel(entry);
+      const slots = entry || [];
+      const chords = entry ? getWalkingChords(barIndex) : null;
+      label.classList.toggle("is-chords", Boolean(chords));
+      label.dataset.count = String(slots.length);
+      label.replaceChildren(...chords ? chords.flatMap((name, slot) => {
+        if (!name) {
+          return [];
+        }
+        const item = document.createElement("span");
+        item.dataset.slot = String(slot);
+        item.textContent = getChordLabel(name);
+        return [item];
+      }) : slots.map((root, slot) => {
+        const item = document.createElement("span");
+        item.dataset.slot = String(slot);
+        item.className = root ? "" : "is-held";
+        item.textContent = root ? getBassRootLabel(root) : "·";
+        return item;
+      }));
     }
 
-    const rootText = getRootEntryLabel(entry);
-    cell.setAttribute("aria-label", rootText ? `Bar ${barIndex + 1}, bass ${rootText}` : `Bar ${barIndex + 1}, no bass note`);
-    cell.setAttribute("aria-disabled", String(!els.rootEditEnabled.checked));
-    cell.tabIndex = els.rootEditEnabled.checked ? 0 : -1;
+    const rootText = label?.classList.contains("is-chords")
+      ? Array.from(label.children, (item) => item.textContent).join(", ")
+      : getRootEntryLabel(entry);
+    cell.setAttribute("aria-label", rootText ? `Bar ${barIndex + 1}, ${rootText}` : `Bar ${barIndex + 1}, no chord`);
+    cell.setAttribute("aria-disabled", String(!state.isEditing));
+    cell.tabIndex = state.isEditing ? 0 : -1;
   });
 }
 
@@ -1698,242 +2149,378 @@ function getCurrentPhraseMapKey() {
   return state.songPresetKey || state.formKey;
 }
 
-function getCurrentPhraseMap() {
-  const key = getCurrentPhraseMapKey();
-  if (!state.phraseMaps[key]) {
-    state.phraseMaps[key] = [];
-  }
-
-  state.phraseMaps[key].forEach((phrase, index) => {
-    if (!phrase.id) {
-      phrase.id = `phrase-${Date.now()}-${index}`;
-    }
-  });
-
-  return state.phraseMaps[key];
-}
-
 function getBeatInChorus(position) {
   return position.barIndex * state.beatsPerBar + position.beatInBar - 1;
 }
 
-function clampPhraseRange(startBeat, lengthBeats) {
-  return core.clampPhraseRange(startBeat, lengthBeats, getTotalBars() * state.beatsPerBar);
+const cueColours = [["#2f5688", "#8fc0ff"], ["#5b468f", "#c9b2ff"]];
+
+// Phrases for the song on screen, in beats from the top of the chorus: [{ start, end }], where end is the beat after the last.
+// They are stored with the time signature they were made in, so a change of time keeps them on the same bars.
+function getCuePhrases(stored = state.phraseMaps[getCurrentPhraseMapKey()]) {
+  const per = state.beatsPerBar;
+  const total = getTotalBars() * per;
+  return (stored || []).map((phrase) => {
+    const was = phrase.beats || 4;
+    const last = phrase.startBeat + phrase.lengthBeats - 1;
+    const start = Math.floor(phrase.startBeat / was) * per + Math.min(phrase.startBeat % was, per - 1);
+    const lastBeat = last % was === was - 1 ? per - 1 : Math.min(last % was, per - 1);
+    return { start, end: Math.min(total, Math.max(start, Math.floor(last / was) * per + lastBeat) + 1) };
+  }).filter((phrase) => phrase.start < total).sort((a, b) => a.start - b.start)
+    .map((phrase, index, all) => ({ ...phrase, end: Math.min(phrase.end, all[index + 1]?.start ?? total) }))
+    .filter((phrase) => phrase.end > phrase.start);
 }
 
-function renderPhraseBeatOptions() {
-  const previousStart = Number(els.phraseStartBeat.value) || 1;
-  const previousEnd = Number(els.phraseEndBeat.value) || state.beatsPerBar;
-  els.phraseStartBeat.innerHTML = "";
-  els.phraseEndBeat.innerHTML = "";
-
-  for (let beat = 1; beat <= state.beatsPerBar; beat += 1) {
-    const startOption = document.createElement("option");
-    startOption.value = String(beat);
-    startOption.textContent = String(beat);
-    els.phraseStartBeat.append(startOption);
-
-    const endOption = startOption.cloneNode(true);
-    els.phraseEndBeat.append(endOption);
-  }
-
-  els.phraseStartBeat.value = String(Math.min(previousStart, state.beatsPerBar));
-  els.phraseEndBeat.value = String(Math.min(previousEnd, state.beatsPerBar));
+function setCuePhrases(phrases) {
+  state.phraseMaps[getCurrentPhraseMapKey()] = phrases.map(({ start, end }, index) => ({
+    id: `phrase-${start}`,
+    label: `Phrase ${index + 1}`,
+    startBeat: start,
+    lengthBeats: end - start,
+    beats: state.beatsPerBar,
+    color: index % 2 ? "purple" : "blue",
+    cueIn: true,
+    cueOut: true
+  }));
+  persistAppState();
 }
 
-function syncPhraseMapInputs() {
-  const totalBars = getTotalBars();
-
-  els.phraseStartBar.max = String(totalBars);
-  els.phraseStartBar.value = String(Math.min(Math.max(1, Number(els.phraseStartBar.value) || 1), totalBars));
-  els.phraseEndBar.max = String(totalBars);
-  els.phraseEndBar.value = String(Math.min(Math.max(1, Number(els.phraseEndBar.value) || 1), totalBars));
-  renderPhraseBeatOptions();
+// A new phrase takes over the beats it covers.
+function placePhrase(phrases, start, end) {
+  return phrases.flatMap((phrase) => {
+    if (phrase.end <= start || phrase.start >= end) {
+      return [phrase];
+    }
+    return [{ start: phrase.start, end: start }, { start: end, end: phrase.end }]
+      .filter((part) => part.end > part.start).slice(0, 1);
+  }).concat({ start, end }).sort((a, b) => a.start - b.start);
 }
 
-function getSelectedPhraseColor() {
-  return els.phraseColors.find((input) => input.checked)?.value || "blue";
-}
-
-function getPhrasePositionLabel(beatIndex, isEnd = false) {
-  const adjustedBeat = isEnd ? Math.max(0, beatIndex - 1) : beatIndex;
-  const bar = Math.floor(adjustedBeat / state.beatsPerBar) + 1;
-  const beat = adjustedBeat % state.beatsPerBar + 1;
-  return `${bar}.${beat}`;
-}
-
-function renderPhraseRanges() {
-  const phrases = getCurrentPhraseMap();
-  els.phraseRanges.innerHTML = "";
-
+// Adds a phrase between any two beats, however they were picked.
+function addCuePhrase(start, end) {
+  const phrases = getCuePhrases();
   if (!phrases.length) {
-    const empty = document.createElement("p");
-    empty.className = "empty-state";
-    empty.textContent = "No mapped ranges";
-    els.phraseRanges.append(empty);
-    return;
+    state.useMap = true;
   }
-
-  phrases.forEach((phrase, index) => {
-    const row = document.createElement("div");
-    row.className = "phrase-range-row";
-    row.dataset.phraseId = phrase.id;
-
-    const marker = document.createElement("span");
-    marker.className = `range-marker is-${phrase.color}`;
-    marker.setAttribute("aria-hidden", "true");
-
-    const label = document.createElement("strong");
-    label.textContent = `${index + 1}. ${getPhrasePositionLabel(phrase.startBeat)}-${getPhrasePositionLabel(phrase.startBeat + phrase.lengthBeats, true)}`;
-
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "icon-button range-action";
-    edit.dataset.action = "edit";
-    edit.setAttribute("aria-label", `Edit phrase range ${index + 1}`);
-    edit.textContent = "Edit";
-
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "icon-button range-action danger-button";
-    remove.dataset.action = "delete";
-    remove.setAttribute("aria-label", `Delete phrase range ${index + 1}`);
-    remove.textContent = "Delete";
-
-    row.append(marker, label, edit, remove);
-    els.phraseRanges.append(row);
-  });
+  setCuePhrases(placePhrase(phrases, start, end));
+  state.cueStart = start;
 }
 
-function renderPhraseMapStatus() {
-  const phraseCount = getCurrentPhraseMap().length;
-  if (!els.phraseMapEnabled.checked) {
-    els.phraseMapStatus.textContent = "Off";
+function shouldPlayPhraseMapCue(position, cueType) {
+  if (position.isCountIn || els.cueInterval.value !== "map") {
+    return false;
+  }
+  const beat = getBeatInChorus(position);
+  return getCuePhrases().some(({ start, end }) => (
+    cueType === "in" ? start === beat : end - 1 === beat && end - start > 1
+  ));
+}
+
+async function previewCue(play) {
+  try {
+    const audio = state.audioContext && state.audioContext.state !== "closed" ? state.audioContext : createAudioContext();
+    if (!state.isPlaying) {
+      state.audioNeedsReset = true;
+    }
+    if (await resumeAudioContext(audio, 600) && audio === state.audioContext) {
+      play(audio.currentTime + 0.02);
+    }
+  } catch (error) {
+    console.warn("Unable to preview the cue", error);
+  }
+}
+
+function getPhrasesInBar(barIndex) {
+  const first = barIndex * state.beatsPerBar;
+  return getCuePhrases().filter((phrase) => phrase.start < first + state.beatsPerBar && phrase.end > first);
+}
+
+function resetCueEditor() {
+  state.cueBar = null;
+  state.cueStart = null;
+  state.cueFrom = null;
+  state.cueUndo = null;
+  els.cueEditor.hidden = true;
+}
+
+function selectPhrase(start, barIndex) {
+  state.cueStart = start;
+  state.cueBar = barIndex;
+  state.cueFrom = null;
+  state.cueUndo = null;
+}
+
+function tapCueBar(barIndex) {
+  const cell = state.barCells[barIndex];
+  const topBefore = cell.getBoundingClientRect().top;
+  const first = barIndex * state.beatsPerBar;
+  const inBar = getPhrasesInBar(barIndex);
+
+  if (state.cueFrom !== null) {
+    const fromBarEnd = (Math.floor(state.cueFrom / state.beatsPerBar) + 1) * state.beatsPerBar;
+    const start = Math.min(state.cueFrom, first);
+    previewCue(playPhraseMapCueOut);
+    addCuePhrase(start, Math.max(fromBarEnd, first + state.beatsPerBar));
+    selectPhrase(start, barIndex);
+  } else if (state.cueBar === barIndex) {
+    resetCueEditor();
+  } else if (inBar.length) {
+    selectPhrase(inBar[inBar.length - 1].start, barIndex);
+  } else {
+    startPhrase(first);
+  }
+  renderPhraseMap();
+  if (state.cueBar !== null) {
+    keepInView(cell, topBefore, els.cueEditor);
+  }
+}
+
+function startPhrase(beat) {
+  resetCueEditor();
+  state.cueFrom = beat;
+  previewCue(playPhraseMapCueIn);
+}
+
+function movePhrase(phrase, start, end) {
+  setCuePhrases(placePhrase(getCuePhrases().filter((item) => item.start !== phrase.start), start, end));
+  const cell = state.barCells[state.cueBar];
+  const topBefore = cell.getBoundingClientRect().top;
+  selectPhrase(start, state.cueBar);
+  renderPhraseMap();
+  keepInView(cell, topBefore, els.cueEditor);
+}
+
+function stepPhrase(step) {
+  const phrases = getCuePhrases();
+  const index = phrases.findIndex((phrase) => phrase.start === state.cueStart);
+  const next = phrases[(index + step + phrases.length) % phrases.length];
+  const barIndex = Math.floor(next.start / state.beatsPerBar);
+  const cell = state.barCells[barIndex];
+  const topBefore = cell.getBoundingClientRect().top;
+  selectPhrase(next.start, barIndex);
+  renderPhraseMap();
+  keepInView(cell, topBefore, els.cueEditor);
+}
+
+function removePhrases(keep, message) {
+  const before = getCuePhrases();
+  setCuePhrases(before.filter(keep));
+  resetCueEditor();
+  state.cueUndo = before;
+  renderPhraseMap();
+  showEditHint(message);
+}
+
+function renderCueEditor() {
+  const phrases = getCuePhrases();
+  const phrase = phrases.find((item) => item.start === state.cueStart);
+  if (state.cueBar === null || !phrase || !state.barCells[state.cueBar]) {
+    state.cueBar = null;
+    state.cueStart = null;
+    els.cueEditor.hidden = true;
     return;
   }
 
-  els.phraseMapStatus.textContent = phraseCount === 1 ? "1 range" : `${phraseCount} ranges`;
+  const per = state.beatsPerBar;
+  const startBar = Math.floor(phrase.start / per);
+  const endBar = Math.floor((phrase.end - 1) / per);
+  const beats = Array.from({ length: per }, (_, beat) => beat);
+  els.cueEditor.hidden = false;
+  placeUnderRow(state.barCells[state.cueBar], els.cueEditor);
+  document.querySelector("#cue-editor-title").textContent = startBar === endBar
+    ? `Bar ${startBar + 1}` : `Bars ${startBar + 1} to ${endBar + 1}`;
+  document.querySelector("#cue-start-title").textContent = `Starts in bar ${startBar + 1} on beat`;
+  document.querySelector("#cue-end-title").textContent = `Ends in bar ${endBar + 1} on beat`;
+  document.querySelector("#cue-prev").disabled = phrases.length < 2;
+  document.querySelector("#cue-next").disabled = phrases.length < 2;
+  ["#pick-cue-start", "#pick-cue-end"].forEach((id) => document.querySelector(id).style.setProperty("--picks", per));
+  renderPicks("#pick-cue-start", beats.map((beat) => ({
+    key: beat, label: String(beat + 1), on: phrase.start === startBar * per + beat, off: startBar * per + beat >= phrase.end,
+    pick: () => {
+      previewCue(playPhraseMapCueIn);
+      movePhrase(phrase, startBar * per + beat, phrase.end);
+    }
+  })));
+  renderPicks("#pick-cue-end", beats.map((beat) => ({
+    key: beat, label: String(beat + 1), on: phrase.end - 1 === endBar * per + beat, off: endBar * per + beat < phrase.start,
+    pick: () => {
+      previewCue(playPhraseMapCueOut);
+      movePhrase(phrase, phrase.start, endBar * per + beat + 1);
+    }
+  })));
+
+  // Beats left over in this bar can start another phrase.
+  const barEnd = (state.cueBar + 1) * per;
+  const free = Math.max(...getPhrasesInBar(state.cueBar).map((item) => item.end));
+  const add = document.querySelector("#cue-add");
+  add.hidden = free >= barEnd;
+  add.dataset.beat = String(free);
+  add.textContent = `New phrase from beat ${(free % per) + 1}`;
+}
+
+// The colour fills the beats. The brighter cue marks stay in the top of the square, clear of the chord names.
+function paintCueBar(barIndex, phrases) {
+  const per = state.beatsPerBar;
+  const fills = [];
+  const marks = [];
+  const add = (list, from, to, colour) => {
+    const last = list.length ? list[list.length - 1].to : 0;
+    if (from > last) {
+      list.push({ from: last, to: from, colour: "transparent" });
+    }
+    if (to > Math.max(from, last)) {
+      list.push({ from: Math.max(from, last), to, colour });
+    }
+  };
+  const inBar = (beat) => ((beat - barIndex * per) / per) * 100;
+  const edges = [];
+  phrases.forEach((phrase, index) => {
+    const start = Math.max(0, inBar(phrase.start));
+    const end = Math.min(100, inBar(phrase.end));
+    if (end <= 0 || start >= 100) {
+      return;
+    }
+    const [fill, edge] = cueColours[index % 2];
+    add(fills, start, end, fill);
+    if (inBar(phrase.start) >= 0) {
+      edges.push({ at: start, edge });
+    }
+    if (!phrase.waiting && inBar(phrase.end) <= 100) {
+      edges.push({ at: end - 6, edge });
+    }
+  });
+  if (!fills.length) {
+    return "";
+  }
+  edges.sort((a, b) => a.at - b.at).forEach(({ at, edge }) => add(marks, at, at + 6, edge));
+  const draw = (list) => {
+    add(list, 100, 100.1, "");
+    if (list[list.length - 1].to < 100) {
+      list.push({ from: list[list.length - 1].to, to: 100, colour: "transparent" });
+    }
+    return `linear-gradient(90deg, ${list.filter((part) => part.colour).map((part) => `${part.colour} ${part.from}% ${part.to}%`).join(", ")})`;
+  };
+  return `${marks.length ? `${draw(marks)} top / 100% 42% no-repeat, ` : ""}${draw(fills)}`;
+}
+
+// "Melody map" is one of the Cues choices, offered when the song has cues and picked for you until you choose another.
+function syncCueMenu() {
+  const hasMap = getCuePhrases().length > 0;
+  let option = els.cueInterval.querySelector('option[value="map"]');
+  if (hasMap && !option) {
+    option = document.createElement("option");
+    option.value = "map";
+    option.textContent = "Melody map";
+    els.cueInterval.append(option);
+  } else if (!hasMap && option) {
+    option.remove();
+  }
+  els.cueInterval.value = hasMap && state.useMap ? "map" : state.cueAlone;
+  const note = document.querySelector("#cue-note");
+  note.hidden = !(hasMap && !state.useMap && state.editTab === "cues");
+  note.textContent = note.hidden ? "" : "This map is silent for now. Choose Melody map under Cues to hear it.";
+  renderActiveSummaries();
+}
+
+// Chords and cues are only kept with a song when it's saved, so say when the screen differs from the saved song.
+function hasUnsavedChanges() {
+  const form = state.formKey;
+  const song = songPresets[state.songPresetKey];
+  if (!song) {
+    return Object.keys(getCurrentFormCustomRoots()).length > 0 || getCuePhrases().length > 0;
+  }
+  const chords = () => state.barCells.map((_, bar) => (getWalkingChords(bar) || []).join(",").replace(/,+$/, "")).join("|");
+  const cues = (list) => list.map(({ start, end }) => `${start}-${end}`).join();
+  const shown = chords();
+  const edited = state.customBassRoots[form];
+  state.customBassRoots[form] = Object.fromEntries((song.roots || []).flatMap((roots, bar) => (
+    Array.isArray(roots) && roots.length ? [[String(bar), roots]] : []
+  )));
+  const saved = chords();
+  state.customBassRoots[form] = edited;
+  return shown !== saved || cues(getCuePhrases()) !== cues(getCuePhrases(song.cues || []));
+}
+
+function syncSavedMark() {
+  const unsaved = hasUnsavedChanges();
+  document.querySelector("#unsaved-mark").hidden = !unsaved;
+  document.querySelector("#unsaved-chip").hidden = !unsaved || state.isEditing;
 }
 
 function renderPhraseMap() {
-  document.querySelectorAll(".phrase-map-fill").forEach((fill) => fill.remove());
-  syncPhraseMapInputs();
-  renderPhraseMapStatus();
-
-  renderPhraseRanges();
-  renderActiveSummaries();
-
-  if (!els.phraseMapEnabled.checked) {
-    return;
+  const per = state.beatsPerBar;
+  let phrases = getCuePhrases();
+  const waitingBar = state.cueFrom === null ? null : Math.floor(state.cueFrom / per);
+  if (waitingBar !== null) {
+    phrases = placePhrase(phrases, state.cueFrom, (waitingBar + 1) * per)
+      .map((phrase) => ({ ...phrase, waiting: phrase.start === state.cueFrom }));
   }
-
-  const phrases = getCurrentPhraseMap();
-  state.barCells.forEach((cell) => {
-    const barIndex = Number(cell.dataset.barIndex);
-    const barStartBeat = barIndex * state.beatsPerBar;
-    const barEndBeat = barStartBeat + state.beatsPerBar;
-
-    phrases.forEach((phrase) => {
-      const phraseEndBeat = phrase.startBeat + phrase.lengthBeats;
-      const visibleStartBeat = Math.max(barStartBeat, phrase.startBeat);
-      const visibleEndBeat = Math.min(barEndBeat, phraseEndBeat);
-
-      if (visibleStartBeat >= visibleEndBeat) {
-        return;
-      }
-
+  state.barCells.forEach((cell, barIndex) => {
+    cell.querySelector(".phrase-map-fill")?.remove();
+    const background = paintCueBar(barIndex, phrases);
+    cell.classList.toggle("has-cue", Boolean(background));
+    cell.classList.toggle("is-cue-pick", state.cueBar === barIndex || waitingBar === barIndex);
+    if (background) {
       const fill = document.createElement("span");
-      fill.className = `phrase-map-fill is-${phrase.color}`;
-      fill.classList.toggle("is-range-start", visibleStartBeat === phrase.startBeat);
-      fill.classList.toggle("is-range-end", visibleEndBeat === phraseEndBeat);
-      fill.style.setProperty("--phrase-left", `${((visibleStartBeat - barStartBeat) / state.beatsPerBar) * 100}%`);
-      fill.style.setProperty("--phrase-width", `${((visibleEndBeat - visibleStartBeat) / state.beatsPerBar) * 100}%`);
-      fill.title = phrase.label;
+      fill.className = "phrase-map-fill";
+      fill.style.background = background;
       cell.prepend(fill);
-    });
+      const number = phrases.findIndex((phrase) => phrase.start < (barIndex + 1) * per && phrase.end > barIndex * per) + 1;
+      cell.setAttribute("aria-description", `Phrase ${number}`);
+    } else {
+      cell.removeAttribute("aria-description");
+    }
   });
-}
-
-function savePhraseMapRange() {
-  const startBar = Number(els.phraseStartBar.value) || 1;
-  const startBeat = Number(els.phraseStartBeat.value) || 1;
-  const endBar = Number(els.phraseEndBar.value) || startBar;
-  const endBeat = Number(els.phraseEndBeat.value) || state.beatsPerBar;
-  const startBeatIndex = (startBar - 1) * state.beatsPerBar + startBeat - 1;
-  const endBeatIndex = (endBar - 1) * state.beatsPerBar + endBeat;
-  const phrase = clampPhraseRange(startBeatIndex, Math.max(1, endBeatIndex - startBeatIndex));
-  const phrases = getCurrentPhraseMap();
-  const existing = phrases.find((item) => item.id === state.selectedPhraseId);
-  const nextPhrase = {
-    id: existing?.id || `phrase-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    label: existing?.label || `Phrase ${phrases.length + 1}`,
-    startBeat: phrase.startBeat,
-    lengthBeats: phrase.lengthBeats,
-    color: getSelectedPhraseColor(),
-    cueIn: els.phraseCueIn.checked,
-    cueOut: els.phraseCueOut.checked
-  };
-
-  if (existing) {
-    Object.assign(existing, nextPhrase);
-  } else {
-    phrases.push(nextPhrase);
+  els.clearCues.disabled = !getCuePhrases().length;
+  syncCueMenu();
+  syncSavedMark();
+  renderCueEditor();
+  if (state.isEditing && state.editTab === "cues") {
+    showEditHint();
   }
-
-  state.selectedPhraseId = null;
-  els.phraseMapEnabled.checked = true;
-  els.savePhrase.textContent = "Add range";
-  renderPhraseMap();
-  persistAppState();
 }
 
-function clearPhraseMapRanges() {
-  state.phraseMaps[getCurrentPhraseMapKey()] = [];
-  state.selectedPhraseId = null;
-  els.savePhrase.textContent = "Add range";
-  renderPhraseMap();
-  persistAppState();
-}
-
-function editPhraseRange(phraseId) {
-  const phrase = getCurrentPhraseMap().find((item) => item.id === phraseId);
-  if (!phrase) {
-    return;
-  }
-
-  state.selectedPhraseId = phraseId;
-  const endBeatIndex = phrase.startBeat + phrase.lengthBeats;
-  els.phraseStartBar.value = String(Math.floor(phrase.startBeat / state.beatsPerBar) + 1);
-  els.phraseStartBeat.value = String(phrase.startBeat % state.beatsPerBar + 1);
-  els.phraseEndBar.value = String(Math.floor(Math.max(0, endBeatIndex - 1) / state.beatsPerBar) + 1);
-  els.phraseEndBeat.value = String((Math.max(0, endBeatIndex - 1) % state.beatsPerBar) + 1);
-  els.phraseColors.forEach((input) => {
-    input.checked = input.value === phrase.color;
+function setEditTab(tab) {
+  state.editTab = tab;
+  const cues = tab === "cues";
+  document.querySelectorAll("[data-edit-tab]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.editTab === tab));
   });
-  els.phraseCueIn.checked = phrase.cueIn;
-  els.phraseCueOut.checked = phrase.cueOut;
-  els.savePhrase.textContent = "Update range";
+  els.formGrid.classList.toggle("is-cues", cues);
+  els.playCues.hidden = !cues;
+  els.clearCues.hidden = !cues;
+  document.querySelector("#chord-more").hidden = cues;
+  closeBarEditor();
 }
 
-function handlePhraseRangeClick(event) {
-  const button = event.target.closest("button[data-action]");
-  const row = event.target.closest(".phrase-range-row");
-  if (!button || !row) {
-    return;
-  }
-
-  if (button.dataset.action === "edit") {
-    editPhraseRange(row.dataset.phraseId);
-    return;
-  }
-
-  state.phraseMaps[getCurrentPhraseMapKey()] = getCurrentPhraseMap().filter((phrase) => phrase.id !== row.dataset.phraseId);
-  if (state.selectedPhraseId === row.dataset.phraseId) {
-    state.selectedPhraseId = null;
-    els.savePhrase.textContent = "Add range";
-  }
-  renderPhraseMap();
-  persistAppState();
+function bindCueEditor() {
+  document.querySelectorAll("[data-edit-tab]").forEach((button) => {
+    button.addEventListener("click", () => setEditTab(button.dataset.editTab));
+  });
+  els.mapBell.addEventListener("change", persistAppState);
+  document.querySelector("#cue-remove").addEventListener("click", () => {
+    removePhrases((phrase) => phrase.start !== state.cueStart, "Phrase removed.");
+  });
+  els.clearCues.addEventListener("click", () => removePhrases(() => false, "All cues cleared."));
+  document.querySelector("#cue-prev").addEventListener("click", () => stepPhrase(-1));
+  document.querySelector("#cue-next").addEventListener("click", () => stepPhrase(1));
+  document.querySelector("#cue-add").addEventListener("click", (event) => {
+    startPhrase(Number(event.currentTarget.dataset.beat));
+    renderPhraseMap();
+  });
+  els.cueBack.addEventListener("click", () => {
+    const undo = state.cueUndo;
+    if (undo) {
+      setCuePhrases(undo);
+    }
+    resetCueEditor();
+    renderPhraseMap();
+  });
+  window.addEventListener("resize", () => {
+    if (state.cueBar !== null) {
+      placeUnderRow(state.barCells[state.cueBar], els.cueEditor);
+    }
+  });
 }
 
 function renderFormGrid() {
@@ -1941,7 +2528,7 @@ function renderFormGrid() {
   let barNumber = 1;
 
   els.formGrid.innerHTML = "";
-  els.formName.textContent = form.name;
+  els.formName.textContent = songPresets[state.songPresetKey]?.title || form.name;
   state.barCells = [];
   state.currentBarCell = null;
   state.lastTradingVisualKey = "";
@@ -1956,7 +2543,7 @@ function renderFormGrid() {
 
     const bars = document.createElement("div");
     bars.className = "bar-row";
-    bars.style.setProperty("--bar-count", section.bars);
+    bars.style.setProperty("--bar-count", Math.min(8, section.bars));
 
     for (let index = 0; index < section.bars; index += 1) {
       const cell = document.createElement("button");
@@ -1974,7 +2561,7 @@ function renderFormGrid() {
 
       cell.append(number, rootLabel);
 
-      if (index === 0 || index === 4) {
+      if (index % 4 === 0) {
         cell.classList.add("phrase-start");
       }
 
@@ -2029,7 +2616,6 @@ function renderPosition() {
   els.currentChorus.textContent = String(position.chorus);
   els.nextSection.textContent = getNextSectionLabel(position);
   els.phraseStatus.textContent = `Phrase ${phraseIndex} of ${phraseCount}`;
-  els.practiceStatus.textContent = getPracticeStatus(position);
   document.body.dataset.tradeTurn = isTradingMuteBar(position) ? "you" : "backing";
 
   if (state.currentBarCell) {
@@ -2039,6 +2625,13 @@ function renderPosition() {
   state.currentBarCell = position.isCountIn ? null : state.barCells[position.barIndex] || null;
   if (state.currentBarCell) {
     state.currentBarCell.classList.add("is-current");
+    const entry = getCustomRootEntry(position.barIndex);
+    const items = [...state.currentBarCell.querySelectorAll("[data-slot]")];
+    const showsChords = Boolean(state.currentBarCell.querySelector(".is-chords"));
+    const sounding = items.length < 2 || !entry ? -1
+      : showsChords ? items.filter((item) => Number(item.dataset.slot) < position.beatInBar).length - 1
+        : getRootSlotIndex(entry, position.beatInBar);
+    items.forEach((item, index) => item.classList.toggle("is-sounding", index === sounding));
   }
 
   renderTradingOverlay(position);
@@ -2131,8 +2724,9 @@ function renderSongEditorFormOptions() {
 
 function syncSongEditorState(status) {
   const isSavedSong = isLocalSongKey(state.songPresetKey);
-  els.deleteSong.disabled = !isSavedSong;
+  els.deleteSong.hidden = !isSavedSong;
   els.saveSong.textContent = isSavedSong ? "Update song" : "Save song";
+  els.openSave.textContent = els.saveSong.textContent;
   els.songEditorStatus.textContent = status || (isSavedSong ? "Saved" : state.songPresetKey ? "Built-in" : "New");
 }
 
@@ -2186,8 +2780,6 @@ function applySongEditorDraft(options = {}) {
   state.songPresetKey = "";
   state.isCustomSong = true;
   state.selectedBarIndex = null;
-  state.selectedPhraseId = null;
-  els.savePhrase.textContent = "Add range";
 
   if (previousFormKey !== formValue) {
     state.customBassRoots[formValue] = {};
@@ -2213,13 +2805,10 @@ function applySongEditorDraft(options = {}) {
   setSelectValue(els.formPreset, state.formKey);
   setSongPresetDisplay(null);
   els.songKey.textContent = els.songEditorKey.value.trim() || "Custom";
-  closeBarRootEditor();
+  closeBarEditor();
   renderSectionLoopOptions();
   renderTradingModeOptions();
   renderFormGrid();
-  if (els.rootEditEnabled.checked) {
-    openBarRootEditor(0);
-  }
   renderSongEditorFormOptions();
   syncSongEditorState(options.status || "In use");
   persistAppState();
@@ -2247,7 +2836,11 @@ function createLocalSongRecord(title, key) {
     bassStyle: els.bassStyle.value,
     bassVolume: Number(els.bassVolume.value),
     bassOctave: Number(els.bassOctave.value),
-    roots: getCurrentSongRoots()
+    feel: isStraightFeel() ? "straight" : undefined,
+    roots: getCurrentSongRoots(),
+    chords: songPresets[state.songPresetKey]?.chords || Object.keys(getCurrentFormCustomRoots()).some((key) => key.startsWith("chords:"))
+      ? getCurrentSongRoots().map((_, index) => getWalkingChords(index))
+      : undefined
   };
 }
 
@@ -2259,6 +2852,10 @@ function saveLocalSong() {
   }
 
   const selectedLocalKey = isLocalSongKey(state.songPresetKey) ? state.songPresetKey : "";
+  const phrases = getCuePhrases();
+  const hasChords = songPresets[state.songPresetKey]?.chords
+    || Object.keys(getCurrentFormCustomRoots()).some((key) => key.startsWith("chords:"));
+  const chords = hasChords ? getCurrentSongRoots().map((_, index) => getWalkingChords(index)) : undefined;
   if (!applySongEditorDraft({ announce: false, status: "Saving" })) {
     return;
   }
@@ -2266,15 +2863,21 @@ function saveLocalSong() {
   const localSongs = getLocalSongs();
   const songKey = selectedLocalKey || `local-${Date.now()}`;
   localSongs[songKey] = createLocalSongRecord(title, els.songEditorKey.value.trim());
+  localSongs[songKey].chords = chords;
+  state.songPresetKey = songKey;
+  setCuePhrases(phrases);
+  localSongs[songKey].cues = state.phraseMaps[songKey].map((phrase) => ({ ...phrase }));
   writeStorage(storageKeys.localSongs, localSongs);
   refreshSongPresetMap();
-  state.songPresetKey = songKey;
   state.isCustomSong = false;
   renderSongPresetOptions();
   setSongPresetDisplay(songPresets[songKey]);
   syncSongEditorFromCurrent();
   syncSongEditorState("Saved");
+  syncSavedMark();
   persistAppState();
+  els.saveDialog.close();
+  showEditHint(`Saved as ${title}.`);
   setRuntimeStatus(`Saved song ${title}`);
 }
 
@@ -2289,8 +2892,13 @@ function deleteLocalSong() {
   delete localSongs[songKey];
   writeStorage(storageKeys.localSongs, localSongs);
   refreshSongPresetMap();
+  const phrases = getCuePhrases();
+  delete state.phraseMaps[songKey];
   state.songPresetKey = "";
   state.isCustomSong = true;
+  setCuePhrases(phrases);
+  resetCueEditor();
+  renderPhraseMap();
   renderSongPresetOptions();
   setSongPresetDisplay(null);
   els.songKey.textContent = els.songEditorKey.value.trim() || "Custom";
@@ -2316,19 +2924,21 @@ function getPracticeSnapshot() {
       timeSignature: els.timeSignature.value,
       clickMode: els.clickMode.value,
       countIn: els.countIn.value,
-      cueInterval: els.cueInterval.value,
-      chorusCue: els.chorusCue.checked,
+      cueInterval: state.cueAlone,
+      cueUseMap: state.useMap,
       clickVolume: els.clickVolume.value,
       cueVolume: els.cueVolume.value,
       bassStyle: els.bassStyle.value,
       bassVolume: els.bassVolume.value,
+      pianoEnabled: Boolean(state.pianoEnabled),
+      pianoVolume: els.pianoVolume.value,
+      pianoStyle: state.pianoStyle === "held" ? "held" : "auto",
       bassOctave: els.bassOctave.value,
       bassEnabled: els.rootEditEnabled.checked,
       practiceMode: els.practiceMode.value,
       clickGaps: els.clickGaps.value,
-      tradingBass: els.tradingBass.value,
       sectionLoop: els.sectionLoop.value,
-      phraseMapEnabled: els.phraseMapEnabled.checked
+      mapBell: els.mapBell.checked
     }
   };
 }
@@ -2399,24 +3009,28 @@ function applyPracticeSnapshot(snapshot) {
   renderTradingModeOptions();
   setSelectValue(els.practiceMode, snapshot.controls?.practiceMode);
   setSelectValue(els.clickGaps, snapshot.controls?.clickGaps ?? "off");
-  setSelectValue(els.tradingBass, snapshot.controls?.tradingBass);
-  setSelectValue(els.clickMode, snapshot.controls?.clickMode);
+  setSelectValue(els.clickMode, snapshot.controls?.clickMode === "barline" ? "beatOne" : snapshot.controls?.clickMode);
   setSelectValue(els.countIn, snapshot.controls?.countIn);
-  setSelectValue(els.cueInterval, snapshot.controls?.cueInterval);
-  setSelectValue(els.bassStyle, core.normalizeBassStyle(snapshot.controls?.bassStyle));
+  // Settings saved before the menu was shortened move to the nearest choice that's left.
+  const savedCue = snapshot.controls?.cueInterval;
+  const movedCue = { 12: "chorus", 32: "chorus", off: snapshot.controls?.chorusCue ? "chorus" : "off" }[savedCue];
+  setSelectValue(els.cueInterval, movedCue || savedCue || state.cueAlone);
+  state.cueAlone = els.cueInterval.value;
+  // Before v3 the phrase map had its own switch. If it was off, the regular cues keep playing.
+  const mapWasOff = snapshot.controls?.phraseMapEnabled === false && state.phraseMaps[nextFormKey]?.length > 0;
+  state.useMap = snapshot.controls?.cueUseMap ?? !mapWasOff;
+  setSelectValue(els.bassStyle, snapshot.controls?.bassStyle);
   setSelectValue(els.bassOctave, snapshot.controls?.bassOctave);
-  els.chorusCue.checked = snapshot.controls?.chorusCue ?? true;
   els.rootEditEnabled.checked = snapshot.controls?.bassEnabled ?? false;
-  els.phraseMapEnabled.checked = snapshot.controls?.phraseMapEnabled ?? false;
+  els.mapBell.checked = snapshot.controls?.mapBell ?? true;
   els.clickVolume.value = snapshot.controls?.clickVolume ?? 70;
   els.cueVolume.value = snapshot.controls?.cueVolume ?? 85;
   els.bassVolume.value = snapshot.controls?.bassVolume ?? 80;
+  els.pianoVolume.value = snapshot.controls?.pianoVolume ?? 65;
+  state.pianoEnabled = snapshot.controls?.pianoEnabled ?? false;
+  state.pianoStyle = snapshot.controls?.pianoStyle === "held" ? "held" : "auto";
 
   renderFormGrid();
-  syncBassEditorVisibility();
-  if (els.rootEditEnabled.checked) {
-    openBarRootEditor(0);
-  }
   setSongPresetDisplay(songPresets[state.songPresetKey] || null);
   syncSongEditorFromCurrent();
   renderPosition();
@@ -2451,23 +3065,6 @@ async function releaseWakeLock() {
   state.wakeLock = null;
 }
 
-async function toggleSoloView() {
-  const entering = !document.body.classList.contains("solo-view");
-  document.body.classList.toggle("solo-view", entering);
-  els.soloToggle.textContent = entering ? "Exit solo" : "Solo view";
-  syncSoloResume();
-
-  try {
-    if (entering && document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      await document.documentElement.requestFullscreen();
-    } else if (!entering && document.fullscreenElement && document.exitFullscreen) {
-      await document.exitFullscreen();
-    }
-  } catch (error) {
-    setRuntimeStatus(entering ? "Solo view active" : "Solo view closed");
-  }
-}
-
 function bindEvents() {
   els.startStop.addEventListener("click", () => {
     if (state.isPlaying) {
@@ -2476,7 +3073,6 @@ function bindEvents() {
       startMetronome().catch(handleStartError);
     }
   });
-  els.soloResume.addEventListener("click", () => startMetronome().catch(handleStartError));
 
   els.bpm.addEventListener("input", handleBpmInput);
   els.bpm.addEventListener("blur", commitBpmInput);
@@ -2487,29 +3083,13 @@ function bindEvents() {
   els.bpmUp.addEventListener("click", () => changeBpm(1));
   els.bpmUpTen.addEventListener("click", () => changeBpm(10));
   els.tapTempo.addEventListener("click", handleTapTempo);
-  els.formGrid.addEventListener("click", handleFormGridClick);
   els.rootEditEnabled.addEventListener("change", () => {
-    syncBassEditorVisibility();
-
-    if (!els.rootEditEnabled.checked) {
-      closeBarRootEditor();
-    }
 
     renderCustomRootLabels();
     renderActiveSummaries();
+    persistAppState();
   });
-  els.barRootPrimary.addEventListener("change", saveSelectedBarRoot);
-  els.barRootSplit.addEventListener("change", () => {
-    syncSplitRootVisibility();
-    saveSelectedBarRoot();
-  });
-  els.barRootSecondary.addEventListener("change", saveSelectedBarRoot);
-  els.saveBarRoot.addEventListener("click", saveSelectedBarRoot);
-  els.clearBarRoot.addEventListener("click", clearSelectedBarRoot);
-  els.phraseMapEnabled.addEventListener("change", renderPhraseMap);
-  els.savePhrase.addEventListener("click", savePhraseMapRange);
-  els.clearPhrases.addEventListener("click", clearPhraseMapRanges);
-  els.phraseRanges.addEventListener("click", handlePhraseRangeClick);
+  bindCueEditor();
   els.useSongDraft.addEventListener("click", () => applySongEditorDraft());
   els.songEditorForm.addEventListener("change", () => {
     syncSongEditorCustomFields();
@@ -2518,13 +3098,54 @@ function bindEvents() {
   [els.songEditorTitle, els.songEditorKey, els.songEditorSections].forEach((control) => {
     control.addEventListener("input", markSongEditorChanged);
   });
+  // Handled here rather than as a form submit, which some embedded pages block.
   els.saveSong.addEventListener("click", saveLocalSong);
+  [els.songEditorTitle, els.songEditorKey].forEach((input) => input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveLocalSong();
+    }
+  }));
+  els.openSave.addEventListener("click", openSaveDialog);
+  document.querySelector("#save-cancel").addEventListener("click", () => els.saveDialog.close());
+  bindBarEditor();
   els.deleteSong.addEventListener("click", deleteLocalSong);
   els.clearCurrentSong.addEventListener("click", clearCurrentSong);
-  els.soloToggle.addEventListener("click", () => toggleSoloView());
+  els.formSections.addEventListener("change", applyFormSections);
+  els.formSections.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      els.formSections.blur();
+    }
+  });
 
-  els.songPreset.addEventListener("change", () => {
-    applySongPreset(els.songPreset.value);
+  els.bassStyle.addEventListener("change", () => {
+    renderCustomRootLabels();
+    renderPosition();
+  });
+  document.querySelectorAll("[data-bass-choice]").forEach((button) => button.addEventListener("click", () => {
+    if (button.dataset.bassChoice === "off") {
+      setBassEnabled(false);
+      return;
+    }
+    if (els.bassStyle.value !== "walking") {
+      state.lastRootStyle = els.bassStyle.value;
+    }
+    els.bassStyle.value = button.dataset.bassChoice === "walking" ? "walking" : state.lastRootStyle || "ballad";
+    if (!els.rootEditEnabled.checked) {
+      setBassEnabled(true);
+    }
+    els.bassStyle.dispatchEvent(new Event("change"));
+    renderActiveSummaries();
+  }));
+  document.querySelectorAll("[data-piano-choice]").forEach((button) => button.addEventListener("click", () => {
+    state.pianoEnabled = button.dataset.pianoChoice === "on";
+    renderCustomRootLabels();
+    renderPosition();
+    renderActiveSummaries();
+    persistAppState();
+  }));
+  document.querySelector("#song-preset").addEventListener("change", (event) => {
+    applySongPreset(event.target.value);
   });
 
   els.formPreset.addEventListener("change", () => {
@@ -2532,8 +3153,6 @@ function bindEvents() {
     state.formKey = els.formPreset.value;
     state.songPresetKey = "";
     state.isCustomSong = false;
-    state.selectedPhraseId = null;
-    els.savePhrase.textContent = "Add range";
 
     if (state.formKey === "customUser") {
       if (previousFormKey !== "customUser") {
@@ -2547,20 +3166,16 @@ function bindEvents() {
         sections
       };
       forms.customUser = state.customForm;
-      els.songEditorPanel.open = true;
     } else {
       state.customForm = null;
       delete forms.customUser;
     }
 
     setSongPresetDisplay(null);
-    closeBarRootEditor();
+    closeBarEditor();
     renderSectionLoopOptions();
     renderTradingModeOptions();
     renderFormGrid();
-    if (els.rootEditEnabled.checked) {
-      openBarRootEditor(0);
-    }
     syncSongEditorFromCurrent({ clearTitle: true });
     syncSongEditorState("Changed");
     restartIfPlaying();
@@ -2568,12 +3183,34 @@ function bindEvents() {
 
   els.timeSignature.addEventListener("change", () => {
     state.beatsPerBar = Number(els.timeSignature.value);
+    renderCustomRootLabels();
+    if (state.selectedBarIndex !== null) {
+      openBarEditor(state.selectedBarIndex);
+    }
     renderPhraseMap();
     markSongEditorChanged();
     restartIfPlaying();
   });
 
-  [els.practiceMode, els.sectionLoop, els.tradingBass, els.clickGaps].forEach((control) => {
+  // Trading starts with the whole band. After that, the Bass and Piano switches are left as the player sets them.
+  let wasTrading = false;
+  els.practiceMode.addEventListener("change", () => {
+    const isTrading = els.practiceMode.value !== "normal";
+    if (isTrading && !wasTrading) {
+      state.pianoEnabled = true;
+      if (!els.rootEditEnabled.checked) {
+        setBassEnabled(true);
+      }
+      renderCustomRootLabels();
+      renderRootsNote();
+    }
+    wasTrading = isTrading;
+    renderActiveSummaries();
+  });
+  els.practiceMode.addEventListener("focus", () => {
+    wasTrading = els.practiceMode.value !== "normal"; // loading a song can switch trading off
+  });
+  [els.practiceMode, els.sectionLoop, els.clickGaps].forEach((control) => {
     control.addEventListener("change", () => {
       state.lastTradingVisualKey = "";
       renderPosition();
@@ -2581,7 +3218,15 @@ function bindEvents() {
     });
   });
 
-  [els.clickMode, els.countIn, els.cueInterval, els.chorusCue, els.bassStyle, els.bassOctave, els.clickVolume, els.cueVolume, els.bassVolume].forEach((control) => {
+  els.cueInterval.addEventListener("change", () => {
+    const picked = els.cueInterval.value;
+    state.useMap = picked === "map";
+    if (picked !== "map") {
+      state.cueAlone = picked;
+    }
+    syncCueMenu();
+  });
+  [els.clickMode, els.countIn, els.cueInterval, els.bassStyle, els.bassOctave, els.clickVolume, els.cueVolume, els.bassVolume, els.pianoVolume].forEach((control) => {
     control.addEventListener("change", () => {
       renderActiveSummaries();
       if ([els.bassStyle, els.bassOctave, els.bassVolume].includes(control)) {
@@ -2601,27 +3246,29 @@ function bindEvents() {
 
   window.addEventListener("pagehide", pauseForAudioInterruption);
 
-  document.addEventListener("fullscreenchange", () => {
-    if (!document.fullscreenElement && document.body.classList.contains("solo-view")) {
-      document.body.classList.remove("solo-view");
-      els.soloToggle.textContent = "Solo view";
-      syncSoloResume();
-    }
-  });
-
   document.querySelector(".app-shell").addEventListener("change", persistAppState);
 }
 
 async function init() {
   setRuntimeStatus("Ready");
   loadBassSamples();
+  loadPianoSamples();
   await loadSongPresets();
   setBpm(state.bpm);
   const restored = applyPracticeSnapshot(readStorage(storageKeys.current, null));
+  const olderSongs = getLocalSongs();
+  const missing = Object.keys(olderSongs).filter((songKey) => !olderSongs[songKey].cues);
+  if (missing.length) {
+    missing.forEach((songKey) => {
+      olderSongs[songKey].cues = (state.phraseMaps[songKey] || []).map((phrase) => ({ ...phrase }));
+    });
+    writeStorage(storageKeys.localSongs, olderSongs);
+    refreshSongPresetMap();
+    renderPhraseMap();
+  }
 
   if (!restored) {
     setSongPresetDisplay(null);
-    syncBassEditorVisibility();
     renderSectionLoopOptions();
     renderTradingModeOptions();
     renderFormGrid();
@@ -2641,6 +3288,8 @@ async function init() {
   });
   state.initialized = true;
   persistAppState();
+
+  window.dispatchEvent(new Event("formclick-songs"));
 
   if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js").catch((error) => {
