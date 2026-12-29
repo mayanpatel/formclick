@@ -1,0 +1,315 @@
+// The player bar and its Tempo, Set up and Mixer shelves. It sits on top of app.js, which does the timing and sound.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const said = (select) => select.options[select.selectedIndex]?.textContent || "";
+  const phone = window.matchMedia("(max-width: 560px)");
+  const narrow = window.matchMedia("(max-width: 720px)"); // also an iPad sharing its screen with another app
+  const paint = {};
+
+  // Show each menu's choice beside its name, however the choice was made.
+  function follow(control, render) {
+    const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), "value");
+    Object.defineProperty(control, "value", {
+      configurable: true,
+      get() { return own.get.call(this); },
+      set(next) { own.set.call(this, next); render(); }
+    });
+    control.addEventListener("input", render);
+    control.addEventListener("change", render);
+    render();
+  }
+
+  document.querySelectorAll("[data-said]").forEach((node) => {
+    const select = $(node.dataset.said);
+    paint[select.id] = () => {
+      const text = said(select);
+      if (node.firstChild.textContent !== text) node.firstChild.textContent = text;
+      paintPractice();
+    };
+    follow(select, paint[select.id]);
+    new MutationObserver(paint[select.id]).observe(select, { childList: true, subtree: true, characterData: true });
+  });
+  document.querySelectorAll(".level output").forEach((node) => {
+    const range = node.parentElement.querySelector("input");
+    follow(range, () => { node.textContent = range.value; });
+  });
+  document.querySelectorAll("[data-bpm]").forEach((node) => follow($("bpm-range"), () => { node.textContent = $("bpm-range").value; }));
+
+  function practiceOn() {
+    return [["click-gaps", "Gaps"], ["section-loop", "Loop"], ["practice-mode", "Trading"]]
+      .map(([id, name]) => ({ select: $(id), name }))
+      .filter(({ select }) => select.selectedIndex > 0)
+      .map(({ select, name }) => ({ select, text: `${name} ${said(select).replace(/ \(.*\)$/, "").replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}` }));
+  }
+
+  function paintPractice() {
+    const on = practiceOn();
+    ["click-gaps", "section-loop", "practice-mode"].forEach((id) => $(id).closest(".chip").classList.toggle("is-on", $(id).selectedIndex > 0));
+    const label = $("practice-said");
+    if (label) {
+      const text = on.length === 0 ? "Off" : on.length === 1 ? on[0].text : `${on.length} on`;
+      label.textContent = text;
+      label.closest(".fold").classList.toggle("is-on", on.length > 0);
+      label.closest(".fold").classList.toggle("is-long", text.length > 11);
+    }
+    const pills = $("pills");
+    const key = on.map(({ text }) => text).join("|");
+    if (!pills || pills.dataset.key === key) return;
+    pills.dataset.key = key;
+    pills.hidden = on.length === 0;
+    pills.replaceChildren(...on.map(({ select, text }) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "pill";
+      button.setAttribute("aria-label", `${text}, turn off`);
+      button.innerHTML = '<span></span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2.500 2.500l7 7M9.500 2.500l-7 7"/></svg>';
+      button.firstChild.textContent = text;
+      button.addEventListener("click", () => {
+        select.value = select.options[0].value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      return button;
+    }));
+  }
+
+  // One panel open at a time. Swapping panels is instant, opening and closing is not.
+  const folds = [...document.querySelectorAll("[data-fold]")];
+  const shelfKey = "formclick-shelf-v1";
+  folds.forEach((fold) => fold.addEventListener("click", () => {
+    const opening = fold.getAttribute("aria-expanded") !== "true";
+    writeStorage(shelfKey, opening ? fold.dataset.fold : "");
+    folds.forEach((other) => {
+      const open = opening && other === fold;
+      other.setAttribute("aria-expanded", String(open));
+      $(other.getAttribute("aria-controls")).dataset.open = open ? "true" : opening ? "gone" : "false";
+    });
+  }));
+
+  // A shelf left open is still open next time.
+  const lastShelf = folds.find((fold) => fold.dataset.fold === readStorage(shelfKey, ""));
+  if (lastShelf) {
+    const panel = $(lastShelf.getAttribute("aria-controls"));
+    panel.style.transition = "none";
+    lastShelf.setAttribute("aria-expanded", "true");
+    panel.dataset.open = "true";
+    window.setTimeout(() => { panel.style.transition = ""; }, 100);
+  }
+
+  // Whole or quarter notes only matters while the bass plays roots.
+  const rootLength = $("root-length");
+  function paintBass() {
+    if (!rootLength) return;
+    if (els.bassStyle.value !== "walking" && rootLength.value !== els.bassStyle.value) rootLength.value = els.bassStyle.value;
+    $("root-length-chip").hidden = !els.rootEditEnabled.checked || els.bassStyle.value === "walking";
+    // With the bass off, a faint outline shows which line comes back.
+    document.querySelectorAll("[data-bass-choice]").forEach((button) => {
+      button.classList.toggle("is-kept", !els.rootEditEnabled.checked && (button.dataset.bassChoice === "walking") === (els.bassStyle.value === "walking"));
+    });
+  }
+
+  // The mixer: a sound at zero is off, and comes back at the level it had before.
+  let keeping = false; // true while a song is being loaded
+  const levelsKey = "formclick-levels-v1";
+  const levels = { "mixer-bass-volume": 80, "piano-volume": 65, "click-volume": 70, "cue-volume": 85, ...readStorage(levelsKey, {}) };
+  const sounds = [...document.querySelectorAll("[data-sound]")].map((row) => ({ row, name: row.dataset.sound, range: row.querySelector("input"), mute: row.querySelector(".mute"), label: row.querySelector(".sound-name"), out: row.querySelector("output") }));
+  const players = {
+    Bass: { on: () => els.rootEditEnabled.checked, set: (on) => { setBassEnabled(on); els.bassStyle.dispatchEvent(new Event("change")); } },
+    Piano: {
+      on: () => Boolean(state.pianoEnabled),
+      set: (on) => {
+        state.pianoEnabled = on;
+        renderCustomRootLabels();
+        renderPosition();
+        renderActiveSummaries();
+      }
+    }
+  };
+
+  function keepLevel({ range }) {
+    const level = Number(range.value);
+    if (!level || levels[range.id] === level) return;
+    levels[range.id] = level;
+    writeStorage(levelsKey, levels);
+  }
+
+  // Loading a song or starting trading can switch a player on or off. The bar follows.
+  function matchLevels() {
+    if (keeping) return;
+    sounds.forEach((sound) => {
+      const player = players[sound.name];
+      if (!player) return;
+      if (player.on() && sound.range.value === "0") sound.range.value = String(levels[sound.range.id]);
+      else if (!player.on() && sound.range.value !== "0") {
+        keepLevel(sound);
+        sound.range.value = "0";
+      }
+    });
+  }
+
+  function bassTouched() {
+    if (levels.bassTouched) return;
+    levels.bassTouched = true;
+    writeStorage(levelsKey, levels);
+  }
+  document.querySelectorAll("[data-bass-choice]").forEach((button) => button.addEventListener("click", bassTouched));
+
+  function movedTo(sound) {
+    if (sound.name === "Bass") bassTouched();
+    const on = sound.range.value !== "0";
+    const player = players[sound.name];
+    if (player && player.on() !== on) player.set(on);
+  }
+
+  sounds.forEach((sound) => {
+    const { range, mute, label, out, row, name } = sound;
+    range.addEventListener("input", () => movedTo(sound));
+    range.addEventListener("pointerdown", () => keepLevel(sound));
+    range.addEventListener("focus", () => keepLevel(sound));
+    follow(range, () => {
+      const off = range.value === "0";
+      out.textContent = range.value;
+      label.textContent = off ? `${name} off` : name;
+      range.setAttribute("aria-valuetext", off ? "Off" : range.value);
+      mute.setAttribute("aria-pressed", String(off));
+      row.classList.toggle("is-off", off);
+    });
+    mute.addEventListener("click", () => {
+      keepLevel(sound);
+      range.value = range.value === "0" ? String(levels[range.id]) : "0";
+      movedTo(sound);
+      range.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
+
+  const pianoStyles = [...document.querySelectorAll("[data-piano-style]")];
+  function paintPiano() {
+    const style = state.pianoStyle === "held" ? "held" : "auto";
+    pianoStyles.forEach((button) => {
+      const chosen = button.dataset.pianoStyle === style;
+      button.setAttribute("aria-pressed", String(chosen && Boolean(state.pianoEnabled)));
+      button.classList.toggle("is-kept", chosen && !state.pianoEnabled);
+    });
+  }
+  pianoStyles.forEach((button) => button.addEventListener("click", () => {
+    state.pianoStyle = button.dataset.pianoStyle;
+    if (!state.pianoEnabled) players.Piano.set(true);
+    paintPiano();
+    persistAppState();
+  }));
+
+  function paintMixer() {
+    if (!sounds.length) return;
+    matchLevels();
+    paintBass();
+    paintPiano();
+  }
+  rootLength?.addEventListener("change", () => {
+    state.lastRootStyle = rootLength.value;
+    els.bassStyle.value = rootLength.value;
+    els.bassStyle.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  function paintTitle() {
+    const title = $("song-button-title").textContent;
+    $("song-button").classList.toggle("is-long", title.length > 18);
+    const key = songPresets[state.songPresetKey]?.key || "";
+    if ($("tune-key")) $("tune-key").textContent = key;
+    paint["form-preset"]();
+    paintWhere();
+  }
+
+  function paintWhere() {
+    const position = getPositionFromBeat(state.activeBeatIndex);
+    const live = state.isPlaying || state.resumeBeatIndex !== null;
+    const strip = $("beat-strip");
+    if (strip.children.length !== state.beatsPerBar) {
+      strip.replaceChildren(...Array.from({ length: state.beatsPerBar }, () => document.createElement("span")));
+    }
+    const now = !live ? -1 : (position.isCountIn ? position.countInBeat : position.beatInBar) - 1;
+    [...strip.children].forEach((node, index) => node.classList.toggle("is-now", index === now % state.beatsPerBar));
+    const key = songPresets[state.songPresetKey]?.key;
+    const lead = $("where-now");
+    const rest = $("where-next");
+    // Unsaved changes are mentioned here so the chart keeps the space.
+    const unsaved = !live && !state.isEditing && !$("unsaved-mark").hidden;
+    lead.textContent = !live ? (unsaved ? "Not saved" : "") : position.isCountIn ? `Count-in ${position.countInBeat}` : `${position.section.label}, bar ${position.barIndex + 1}`;
+    rest.textContent = !live
+      ? [said($("form-preset")), said($("time-signature")), unsaved ? "" : key].filter(Boolean).join(", ")
+      : position.isCountIn ? "" : `Chorus ${position.chorus}, next ${getNextSectionLabel(position)}`;
+  }
+
+  const wrap = (name, after) => {
+    const base = window[name];
+    window[name] = function (...args) {
+      const result = base.apply(this, args);
+      after();
+      return result;
+    };
+  };
+  // The mixer belongs to the player, so changing songs leaves it alone.
+  // Until the bass has been used once, a first song still switches it on.
+  const keepMixer = (name) => {
+    const base = window[name];
+    window[name] = function (...args) {
+      if (keeping || !sounds.length || !state.initialized) return base.apply(this, args);
+      keeping = true;
+      const menus = [els.bassStyle, els.bassOctave];
+      const before = { on: els.rootEditEnabled.checked, piano: state.pianoEnabled, pianoStyle: state.pianoStyle, roots: state.lastRootStyle, values: [...menus, ...sounds.map(({ range }) => range)].map((control) => [control, control.value]) };
+      try {
+        return base.apply(this, args);
+      } finally {
+        if (before.on || levels.bassTouched) {
+          before.values.forEach(([control, value]) => { control.value = value; });
+          els.rootEditEnabled.checked = before.on;
+          state.lastRootStyle = before.roots;
+        }
+        state.pianoEnabled = before.piano;
+        state.pianoStyle = before.pianoStyle;
+        keeping = false;
+        renderCustomRootLabels();
+        renderActiveSummaries();
+        persistAppState();
+      }
+    };
+  };
+  ["applySongPreset", "clearCurrentSong", "returnToCustom"].forEach(keepMixer);
+  const markLongLabels = () => document.querySelectorAll(".section-label").forEach((label) => label.classList.toggle("is-long", label.textContent.length > 2));
+  // A dot marks each bar where the regular cue sounds. The melody map has its own colours,
+  // and a cue on every bar needs no marks.
+  function paintCueDots() {
+    const quiet = ["off", "map", "1"].includes(els.cueInterval.value) || els.cueVolume.value === "0";
+    state.barCells.forEach((cell, barIndex) => {
+      const position = { barIndex, beatInBar: 1, isCountIn: false };
+      cell.classList.toggle("has-dot", !quiet && (shouldPlayTopCue(position) || shouldPlayPhraseCue(position)));
+    });
+  }
+  wrap("renderFormGrid", () => { markLongLabels(); paintCueDots(); });
+  follow(els.cueInterval, paintCueDots);
+  follow(els.cueVolume, paintCueDots);
+  markLongLabels();
+  wrap("syncSavedMark", paintWhere);
+  wrap("renderPosition", paintWhere);
+  wrap("setSongPresetDisplay", () => { paintTitle(); paintMixer(); });
+  wrap("renderActiveSummaries", paintMixer);
+  paintMixer();
+  $("time-signature").addEventListener("change", paintWhere);
+
+  // On a phone, only the part that moves with the music stays in view while playing.
+  function place() {
+    const buttons = document.querySelector(".bar-buttons");
+    if (narrow.matches) document.querySelector(".control-layout").prepend(buttons);
+    else $("beat-strip").before(buttons);
+    buttons.append(els.editToggle);
+  }
+  // On a phone an open shelf would push the chart being edited off the screen.
+  els.editToggle.addEventListener("click", () => {
+    const open = folds.find((fold) => fold.getAttribute("aria-expanded") === "true");
+    if (phone.matches && state.isEditing && open) open.click();
+  });
+  phone.addEventListener("change", () => { place(); paintWhere(); });
+  window.addEventListener("resize", place);
+  window.addEventListener("formclick-songs", () => { paintTitle(); place(); });
+  $("start-stop").addEventListener("click", place);
+  paintTitle();
+  place();
+})();

@@ -1006,22 +1006,6 @@ input[type="number"]:hover {
   border-color: #596158;
 }
 
-body.solo-view .control-layout,
-body.solo-view .form-stage > .practice-tools-panel,
-body.solo-view .form-stage > .phrase-map-panel,
-body.solo-view .form-stage > .session-setup-section {
-  display: none;
-}
-
-body.solo-view .app-shell {
-  width: min(1440px, calc(100% - 24px));
-  padding-top: 12px;
-}
-
-body.solo-view .form-stage {
-  min-height: calc(100vh - 132px);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .bar-cell,
   .status-band,
@@ -1310,3 +1294,14 @@ body.solo-view .form-stage {
   #bpm-up { grid-area: 2 / 3; }
   #bpm-up-ten { grid-area: 2 / 4; }
 }
+
+.credits {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.credits a {
+  color: inherit;
+}
+
