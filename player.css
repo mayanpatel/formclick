@@ -283,3 +283,23 @@
 /* On the Home Screen the page runs under the clock, so the player bar stops just below it */
 .player.is-playing .status-band { top: env(safe-area-inset-top); }
 .player.is-playing::before { content: ""; position: fixed; z-index: 21; inset: 0 0 auto; height: env(safe-area-inset-top); background: #191b1a; }
+
+/* An iPad held sideways (and other wide screens): the chart takes all the room left under the player bar */
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
+  .page .app-shell { display: flex; width: calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); min-height: 100dvh; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+  .page .app-shell > :is(.status-band, .control-layout, .credits) { flex: none; }
+  .page .form-stage { display: flex; flex: 1 0 auto; flex-direction: column; margin-top: 16px; }
+  .page .form-stage > * { flex: none; }
+  .page .form-stage > .form-grid { display: flex; flex: 1 0 auto; flex-direction: column; gap: 8px; }
+  /* Rows share the height. A short form stops growing before its bars turn into towers. */
+  .page .form-grid > .section-row { flex: 1 0 auto; max-height: 190px; }
+  .page .form-grid > :not(.section-row) { flex: none; }
+  /* The chord sits in the middle of its bar, with the bar number above it */
+  .page .form-grid .bar-cell { grid-template-rows: auto minmax(0, 1fr); }
+  .page .bar-root-label { align-self: center; }
+  .page .bar-root-label.is-chords { align-content: center; }
+  .page .bar-number { font-size: clamp(0.8125rem, 1.9vh, 1rem); }
+  .page .bar-root-label, .page .bar-root-label.is-chords { font-size: clamp(0.9375rem, min(3.6vh, 2.1vw), 1.875rem); }
+  .page .section-label { font-size: clamp(1.125rem, 2.8vh, 1.5rem); }
+  .player .credits { margin: 4px 0 0; }
+}

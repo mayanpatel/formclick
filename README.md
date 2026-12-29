@@ -2,7 +2,7 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v3.1
+## Current Milestone: v3.2
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords.
 
@@ -80,6 +80,10 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.2: Bigger chart in landscape
+
+- On a wide screen held sideways, such as an iPad, the chart uses the full width and the height left under the player bar, with larger chord names.
 
 ### v3.1: Tour
 
