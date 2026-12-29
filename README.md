@@ -2,7 +2,7 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v3.4
+## Current Milestone: v3.5
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords.
 
@@ -15,7 +15,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
 - **Practice tools:** click gaps, section loop, and trading. The band drops out for your turns.
-- **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem, and it points at each real control until you change it, then suggests which help to take away.
+- **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, phrasing and timing, the melody map or trading), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
 ## Run
@@ -80,6 +80,10 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.5: Four-path tour
+
+- The tour now has four paths, each showing two features in one run. The separate "This feels easy" stage is gone.
 
 ### v3.4: Upright iPad
 
