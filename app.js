@@ -200,6 +200,7 @@ const els = {
   bassStyle: document.querySelector("#bass-style"),
   bassVolume: document.querySelector("#mixer-bass-volume"),
   pianoVolume: document.querySelector("#piano-volume"),
+  drumsVolume: document.querySelector("#drums-volume"),
   bassOctave: document.querySelector("#bass-octave"),
   rootEditEnabled: document.querySelector("#root-edit-enabled"),
   currentSection: document.querySelector("#current-section"),
@@ -496,7 +497,7 @@ function shouldMuteClickSupport(position) {
   return isTradingMuteBar(position);
 }
 
-// Bass and piano both stop for your turn. Their own switches decide who plays the rest.
+// Bass, piano and drums all stop for your turn. Their own switches decide who plays the rest.
 function shouldMuteBandSupport(position) {
   return isTradingMuteBar(position);
 }
@@ -743,6 +744,28 @@ async function loadPianoSamples() {
     state.pianoSamples = samples;
   } catch (error) {
     console.warn("Piano samples unavailable", error);
+  }
+}
+
+async function loadDrumSamples() {
+  const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const sources = window.FormClickDrumSamples;
+  if (!OfflineContext || !sources) {
+    return;
+  }
+
+  try {
+    const audio = new OfflineContext(1, 1, 44100);
+    const samples = {};
+    await Promise.all(Object.entries(sources).map(async ([drum, hits]) => {
+      samples[drum] = await Promise.all(hits.map(async ({ v, gain, data }) => {
+        const buffer = await decodeAudio(audio, data);
+        return { v, gain, buffer, startOffset: findSampleStart(buffer) };
+      }));
+    }));
+    state.drumSamples = samples;
+  } catch (error) {
+    console.warn("Drum samples unavailable", error);
   }
 }
 
@@ -1013,6 +1036,71 @@ function schedulePiano(position, time) {
   });
 }
 
+const DRUM_LEVEL = 1.6;
+
+// The drummer follows the form, so it plays even when a song has no chords yet.
+function getDrumHits(position) {
+  const loop = getActiveLoopRange();
+  const sections = getCurrentForm().sections;
+  const sectionBars = loop.active ? [loop.bars] : sections.map((section) => section.bars);
+  let piano = null;
+  if (state.pianoEnabled) {
+    getCompingHits(position);
+    piano = state.compingHits;
+  }
+  const options = { feel: window.FormClickComping.tempoFeel(state.bpm), even: isStraightFeel() };
+  const key = JSON.stringify([sectionBars, state.beatsPerBar, position.chorus, options, piano ? state.compingKey : ""]);
+  if (state.drumsKey !== key) {
+    state.drumsKey = key;
+    state.drumHits = window.FormClickDrumming.buildDrums(sectionBars, state.beatsPerBar, position.chorus, { ...options, piano });
+  }
+  return state.drumHits[(position.barIndex - loop.start) * state.beatsPerBar + position.beatInBar - 1] || [];
+}
+
+function playDrum(time, drum, velocity) {
+  const audio = state.audioContext;
+  const samples = state.drumSamples?.[drum];
+  const volume = Number(els.drumsVolume.value) / 100;
+  if (!audio || !samples || volume === 0) {
+    return;
+  }
+
+  state.lastDrumSample = state.lastDrumSample || {};
+  const { index, gain: level } = window.FormClickDrumming.chooseSample(samples, velocity, Math.random, state.lastDrumSample[drum]);
+  state.lastDrumSample[drum] = index;
+  const source = audio.createBufferSource();
+  const gain = audio.createGain();
+  source.buffer = samples[index].buffer;
+  gain.gain.value = DRUM_LEVEL * volume * level;
+  source.connect(gain);
+  connectToOutput(gain);
+  source.start(time, samples[index].startOffset);
+}
+
+function scheduleDrums(position, time) {
+  if (!state.drumsEnabled) {
+    return;
+  }
+
+  if (position.isCountIn) {
+    getDrumHits({ ...position, barIndex: getActiveLoopRange().start }); // prepare the first chorus during the count-in
+    return;
+  }
+
+  if (shouldMuteBandSupport(position)) {
+    return;
+  }
+
+  const beatDuration = getBeatDuration();
+  const offBeat = window.FormClickWalking.offBeat(state.bpm, isStraightFeel());
+  getDrumHits(position).forEach(({ drum, at, velocity }) => {
+    const place = at === 0.5 ? offBeat : at;
+    // The ride stays right on the beat. The snare sits a touch behind it, as a drummer's left hand does.
+    const late = drum === "snare" || drum === "cross" ? 0.004 + Math.random() * 0.005 : Math.random() * 0.003;
+    playDrum(time + place * beatDuration + late, drum, velocity);
+  });
+}
+
 function scheduleBass(position, time) {
   if (position.isCountIn && els.bassStyle.value === "walking") {
     getWalkingEvent({ ...position, barIndex: getActiveLoopRange().start }); // prepare the first chorus during the count-in
@@ -1140,6 +1228,7 @@ function scheduleBeat(beatIndex, time) {
 
   scheduleBass(position, time);
   schedulePiano(position, time);
+  scheduleDrums(position, time);
 
   const visualDelay = Math.max(0, (time - state.audioContext.currentTime) * 1000);
   scheduleVisualBeat(beatIndex, visualDelay);
@@ -2933,6 +3022,8 @@ function getPracticeSnapshot() {
       pianoEnabled: Boolean(state.pianoEnabled),
       pianoVolume: els.pianoVolume.value,
       pianoStyle: state.pianoStyle === "held" ? "held" : "auto",
+      drumsEnabled: Boolean(state.drumsEnabled),
+      drumsVolume: els.drumsVolume.value,
       bassOctave: els.bassOctave.value,
       bassEnabled: els.rootEditEnabled.checked,
       practiceMode: els.practiceMode.value,
@@ -3029,6 +3120,8 @@ function applyPracticeSnapshot(snapshot) {
   els.pianoVolume.value = snapshot.controls?.pianoVolume ?? 65;
   state.pianoEnabled = snapshot.controls?.pianoEnabled ?? false;
   state.pianoStyle = snapshot.controls?.pianoStyle === "held" ? "held" : "auto";
+  els.drumsVolume.value = snapshot.controls?.drumsVolume ?? 70;
+  state.drumsEnabled = snapshot.controls?.drumsEnabled ?? false;
 
   renderFormGrid();
   setSongPresetDisplay(songPresets[state.songPresetKey] || null);
@@ -3226,7 +3319,7 @@ function bindEvents() {
     }
     syncCueMenu();
   });
-  [els.clickMode, els.countIn, els.cueInterval, els.bassStyle, els.bassOctave, els.clickVolume, els.cueVolume, els.bassVolume, els.pianoVolume].forEach((control) => {
+  [els.clickMode, els.countIn, els.cueInterval, els.bassStyle, els.bassOctave, els.clickVolume, els.cueVolume, els.bassVolume, els.pianoVolume, els.drumsVolume].forEach((control) => {
     control.addEventListener("change", () => {
       renderActiveSummaries();
       if ([els.bassStyle, els.bassOctave, els.bassVolume].includes(control)) {
@@ -3253,6 +3346,7 @@ async function init() {
   setRuntimeStatus("Ready");
   loadBassSamples();
   loadPianoSamples();
+  loadDrumSamples();
   await loadSongPresets();
   setBpm(state.bpm);
   const restored = applyPracticeSnapshot(readStorage(storageKeys.current, null));
