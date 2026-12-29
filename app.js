@@ -3256,6 +3256,7 @@ async function init() {
   await loadSongPresets();
   setBpm(state.bpm);
   const restored = applyPracticeSnapshot(readStorage(storageKeys.current, null));
+  state.restored = restored;
   const olderSongs = getLocalSongs();
   const missing = Object.keys(olderSongs).filter((songKey) => !olderSongs[songKey].cues);
   if (missing.length) {

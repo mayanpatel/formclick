@@ -22,8 +22,9 @@ idSelectors.forEach((id) => {
 
 const styles = Array.from(html.matchAll(/href="([^"?]+\.css)/g), (match) => fs.readFileSync(path.join(root, match[1]), "utf8")).join("\n");
 const player = fs.readFileSync(path.join(root, "player.js"), "utf8");
+const tour = fs.readFileSync(path.join(root, "tour.js"), "utf8");
 const libraryUi = fs.readFileSync(path.join(root, "library-ui.js"), "utf8");
-[...Array.from(player.matchAll(/\$\("([\w-]+)"\)/g)), ...Array.from(libraryUi.matchAll(/\$\("([\w-]+)"\)/g))]
+[...Array.from(player.matchAll(/\$\("([\w-]+)"\)/g)), ...Array.from(libraryUi.matchAll(/\$\("([\w-]+)"\)/g)), ...Array.from(tour.matchAll(/(?:\$|menu)\("([\w-]+)"/g))]
   .map((match) => match[1])
   .filter((id) => id !== "tune-key" && id !== "practice-said")
   .forEach((id) => assert.ok(ids.includes(id), `Missing HTML element for #${id}`));

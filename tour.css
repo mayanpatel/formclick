@@ -1,0 +1,95 @@
+/* The onboarding tour: an opening list of practice problems, then a pointer that moves between the real controls. */
+.player .credits { display: flex; gap: 20px; }
+.page .tour-link { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 3px; }
+body.tour-on { padding-bottom: 260px; }
+
+/* The song list can scroll clear of the card */
+body.tour-on #library-list { padding-bottom: 200px; }
+.is-whole .tour-hand, .is-whole .tour-ring::after { display: none; }
+.tour-layer.is-asking { background: rgba(8, 9, 8, 0.7); pointer-events: auto; }
+.is-asking .tour-actions { display: grid; }
+.is-asking .tour-actions .tour-button:not(.is-plain) { background: #3a3f39; }
+
+/* Opening list */
+.tour-menu { width: min(620px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: #191b1a; color: var(--text); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6); }
+.tour-menu[open] { display: flex; flex-direction: column; }
+.tour-menu::backdrop { background: rgba(0, 0, 0, 0.72); }
+.tour-head { padding: 24px 28px 8px; }
+.tour-head h2 { margin: 0; outline: none; font-size: 1.75rem; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.tour-head p { margin: 10px 0 0; color: var(--muted); text-wrap: pretty; }
+.tour-list { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px; }
+.tour-end { margin: 0; padding: 4px 12px; color: var(--muted); font-size: 0.8125rem; }
+.page .tour-pick { display: grid; grid-template-columns: 128px minmax(0, 1fr); width: 100%; min-height: 60px; gap: 18px; align-items: center; padding: 8px 12px; border: 0; background: transparent; color: var(--text); text-align: start; }
+.tour-pick strong { display: block; font-size: 1.0625rem; font-weight: 600; line-height: 1.3; }
+.tour-pick .tour-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 0.875rem; line-height: 1.4; }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 28px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
+.page .tour-button { min-height: 44px; padding: 0 16px; border: 0; background: var(--soft); color: var(--text); font-size: 0.9375rem; font-weight: 500; white-space: nowrap; }
+.page .tour-button.is-main { background: var(--gold); color: #15120a; font-weight: 600; }
+.page .tour-button.is-plain { padding: 0 8px; background: transparent; color: var(--muted); }
+@media (hover: hover) { .page .tour-pick:hover { background: #242724; } }
+
+/* Eight bars that act out each practice idea */
+.mini { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.mini i { position: relative; height: 26px; border-radius: 3px; background: #343934; }
+.mini .blue { background: #2f5688; }
+.mini .violet { background: #5b468f; }
+.mini .you { background: #69a6ff; }
+.mini .out { background: transparent; box-shadow: inset 0 0 0 1px #4a504a; }
+.mini .faint { opacity: 0.35; }
+.mini .dot::before { content: ""; position: absolute; top: 4px; left: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: #8fc0ff; }
+.mini i::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: var(--gold); opacity: 0; }
+.mini .out::after { background: transparent; box-shadow: inset 0 0 0 2px var(--gold); }
+.mini:not(.is-loop) i:first-child::after { opacity: 1; }
+
+/* The pointer */
+.tour-layer { position: fixed; z-index: 60; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0 0 env(safe-area-inset-bottom); overflow: hidden; border: 0; background: transparent; color: var(--text); pointer-events: none; }
+.tour-layer:not(.is-live) { display: none; }
+.tour-shield { position: absolute; inset: 0; pointer-events: auto; }
+.tour-ring { position: absolute; top: 0; left: 0; border: 2px solid var(--gold); border-radius: 14px; box-shadow: 0 0 0 200vmax rgba(8, 9, 8, 0.7); }
+.tour-hand { position: absolute; top: 0; left: 0; width: 40px; height: 40px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)); }
+.tour-hand svg { display: block; width: 100%; height: 100%; transform-origin: 35% 10%; }
+.tour-card { position: absolute; top: 0; left: 0; width: min(360px, calc(100vw - 24px)); padding: 16px; border: 1px solid #4a504a; border-radius: 14px; background: #262926; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55); pointer-events: auto; }
+.tour-top { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin-bottom: 8px; color: var(--muted); font-size: 0.8125rem; }
+.tour-dots { display: flex; gap: 5px; }
+.tour-dots i { width: 20px; height: 4px; border-radius: 2px; background: #4a504a; }
+.tour-dots .is-done { background: var(--gold); }
+.tour-dots .is-here { background: var(--text); }
+.tour-card h3 { margin: 0; font-size: 1.125rem; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.tour-card p { margin: 6px 0 0; color: #cfccc1; font-size: 0.9375rem; line-height: 1.45; text-wrap: pretty; }
+.tour-card .tour-wrong { color: #f0d48c; }
+.tour-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.tour-actions .tour-button { padding-inline: 12px; }
+.page .tour-actions .is-plain { padding-inline: 6px; }
+.tour-actions .is-last { margin-inline-start: auto; }
+.tour-layer.is-listening :is(.tour-shield, .tour-ring, .tour-hand), .tour-layer.is-done .tour-hand { display: none; }
+.tour-layer.is-done .tour-ring { border-color: var(--green); }
+.tour-tick { display: inline-grid; width: 22px; height: 22px; margin-inline-end: 8px; place-items: center; border-radius: 50%; background: var(--green); color: #0d1512; vertical-align: -4px; }
+
+@media (max-width: 560px) {
+  .tour-menu { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .tour-head { padding: calc(24px + env(safe-area-inset-top)) 20px 12px; }
+  .tour-head h2 { font-size: 1.5rem; }
+  .tour-list { flex: 1; padding: 0 8px; }
+  .page .tour-pick { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; }
+  .mini { gap: 2px; }
+  .tour-foot { padding: 10px 20px calc(14px + env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-ring { transition: transform 420ms cubic-bezier(0.3, 0, 0.1, 1), width 420ms cubic-bezier(0.3, 0, 0.1, 1), height 420ms cubic-bezier(0.3, 0, 0.1, 1), border-color 150ms; }
+  .tour-hand { transition: transform 520ms cubic-bezier(0.3, 0, 0.1, 1); }
+  .tour-card { transition: transform 420ms cubic-bezier(0.3, 0, 0.1, 1); }
+  .tour-layer.is-placing * { transition: none !important; }
+  .tour-hand svg { animation: tour-tap 1.5s ease-in-out infinite; }
+  .tour-ring::after { content: ""; position: absolute; inset: -2px; border: 2px solid var(--gold); border-radius: 14px; animation: tour-pulse 1.5s ease-out infinite; }
+  .tour-layer.is-done .tour-ring::after { display: none; }
+  .tour-tick { animation: tour-pop 260ms cubic-bezier(0.2, 0, 0, 1.4); }
+  .tour-menu[open] { animation: tour-in 260ms ease-out; }
+  .mini i::after, .mini:not(.is-loop) i:first-child::after { opacity: 0; animation: tour-bar 4s linear infinite; animation-delay: calc(var(--n) * 0.5s); }
+  .mini .paint { animation: tour-paint 4s linear infinite; }
+}
+@keyframes tour-tap { 0%, 55%, 100% { transform: none; } 70% { transform: translateY(-5px) scale(0.9); } }
+@keyframes tour-pulse { 0%, 40% { opacity: 0; transform: scale(1); } 45% { opacity: 0.8; } 100% { opacity: 0; transform: scale(1.06, 1.25); } }
+@keyframes tour-pop { from { transform: scale(0.3); } }
+@keyframes tour-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes tour-bar { 0%, 12.4% { opacity: 1; } 12.5%, 100% { opacity: 0; } }
