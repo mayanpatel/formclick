@@ -181,7 +181,6 @@ const els = {
   songKey: document.querySelector("#song-key"),
   clearCurrentSong: document.querySelector("#clear-current-song"),
   practiceMode: document.querySelector("#practice-mode"),
-  iPlay: document.querySelector("#i-play"),
   tradeWith: document.querySelector("#trade-with"),
   soloStyle: document.querySelector("#solo-style"),
   clickGaps: document.querySelector("#click-gaps"),
@@ -513,28 +512,22 @@ function isTradingMuteBar(position) {
 
 // Everything stops for a drummer's turn. Anyone else keeps the band behind them.
 function shouldMuteClickSupport(position) {
-  return els.iPlay.value === "drums" && isTradingMuteBar(position);
+  return isTradingMuteBar(position);
 }
 
-// Whether this player sits out for now: on a drummer's turn, during a drum solo, while playing a solo of their own,
-// or because the app only has them there to trade with you on your own instrument.
+// Whether this player sits out for now: always on your turn and, when trading for solos, on the band's turn too,
+// where only the soloist is heard.
 function isSittingOut(player, position) {
   if (shouldMuteClickSupport(position)) {
     return true;
   }
 
-  if (els.practiceMode.value === "normal" || position.isCountIn) {
-    return false;
+  if (els.practiceMode.value === "normal" || position.isCountIn || els.tradeWith.value === "band") {
+    return false; // "Whole band" comps as usual
   }
 
-  const solo = getSoloTurn(position);
-  if (els.tradeWith.value === "single" && (solo || isTradingMuteBar(position))) {
-    return !(solo?.instrument === "piano" && player === "piano"); // one player at a time, and the piano has its own left hand
-  }
-
-  return solo?.instrument === "drums"
-    || (solo?.instrument === player && player !== "piano")
-    || (player === els.iPlay.value && els.tradeWith.value === player);
+  // Bass, drum and sax solos are played by scheduleSolo. The piano plays its own left hand under its solo.
+  return !(player === "piano" && getSoloTurn(position)?.instrument === "piano");
 }
 
 function getAudioContextConstructor() {
@@ -1115,9 +1108,9 @@ function getMelodyPhrases(turn, loop) {
 function chooseSoloist(index) {
   const all = window.FormClickSoloing.styles;
   const isOn = { piano: state.pianoEnabled, bass: els.rootEditEnabled.checked, drums: state.drumsEnabled, sax: els.saxVolume.value !== "0" };
-  const inTurn = els.tradeWith.value === "band" || els.tradeWith.value === "single";
+  const inTurn = els.tradeWith.value === "single";
   const players = inTurn
-    ? ["piano", "sax", "bass", "drums"].filter((player) => player !== els.iPlay.value && isOn[player])
+    ? ["piano", "sax", "bass", "drums"].filter((player) => isOn[player])
     : [els.tradeWith.value];
   const instrument = players[index % players.length];
   if (!isOn[instrument]) {
@@ -1165,7 +1158,7 @@ function describeSong() {
 // The solo being played on the band's turn, and which beat of it this is.
 function getSoloTurn(position) {
   const loop = getActiveLoopRange();
-  const turn = els.tradeWith.value === "off" ? null
+  const turn = els.tradeWith.value === "band" ? null
     : core.getBandTurn(position, els.practiceMode.value, loop, getCurrentForm().sections.length);
   const soloist = turn && chooseSoloist(turn.index);
   if (!soloist) {
@@ -1891,10 +1884,10 @@ function renderActiveSummaries() {
   els.bassSummary.textContent = els.rootEditEnabled.checked ? `Bass: ${getSelectedOptionLabel(els.bassStyle)}` : "";
 
   const tradingActive = els.practiceMode.value !== "normal";
-  [els.iPlay, els.tradeWith, els.soloStyle].forEach((control) => {
-    control.closest(".chip").hidden = !tradingActive || (control === els.soloStyle && ["band", "single", "off"].includes(els.tradeWith.value));
+  [els.tradeWith, els.soloStyle].forEach((control) => {
+    control.closest(".chip").hidden = !tradingActive || (control === els.soloStyle && ["band", "single"].includes(els.tradeWith.value));
   });
-  document.querySelector('[data-sound="Sax"]').hidden = !tradingActive || !["band", "single", "sax"].includes(els.tradeWith.value) || els.iPlay.value === "sax";
+  document.querySelector('[data-sound="Sax"]').hidden = !tradingActive || !["single", "sax"].includes(els.tradeWith.value);
   els.tradingSummary.hidden = !tradingActive;
   els.tradingSummary.textContent = tradingActive ? getTradingLabel(getPositionFromBeat(state.activeBeatIndex)) : "";
   els.tradingSummary.classList.toggle("is-your-turn", tradingActive && isTradingMuteBar(getPositionFromBeat(state.activeBeatIndex)));
@@ -3378,7 +3371,6 @@ function getPracticeSnapshot() {
       bassOctave: els.bassOctave.value,
       bassEnabled: els.rootEditEnabled.checked,
       practiceMode: els.practiceMode.value,
-      iPlay: els.iPlay.value,
       tradeWith: els.tradeWith.value,
       soloStyle: els.soloStyle.value,
       clickGaps: els.clickGaps.value,
@@ -3454,8 +3446,7 @@ function applyPracticeSnapshot(snapshot) {
   renderTradingModeOptions();
   setSelectValue(els.practiceMode, getOfferedTradingMode(snapshot.controls?.practiceMode, getTradingOptionsForForm()));
   setSelectValue(els.clickGaps, snapshot.controls?.clickGaps ?? "off");
-  setSelectValue(els.iPlay, snapshot.controls?.iPlay ?? "drums");
-  setSelectValue(els.tradeWith, snapshot.controls?.tradeWith ?? "band");
+  setSelectValue(els.tradeWith, snapshot.controls?.tradeWith === "off" ? "band" : snapshot.controls?.tradeWith ?? "band");
   renderSoloStyles();
   setSelectValue(els.soloStyle, snapshot.controls?.soloStyle ?? "mix");
   setSelectValue(els.clickMode, snapshot.controls?.clickMode === "barline" ? "beatOne" : snapshot.controls?.clickMode);
@@ -3654,11 +3645,12 @@ function bindEvents() {
     else if (player === "drums") state.drumsEnabled = on;
     else setBassEnabled(on);
   };
-  // Trade with one player and only that player is switched on. The mixer can still bring others in.
+  // One player: only they are switched on. One at a time: everyone is, to take turns. Whole band: your own mix.
   const gatherBand = () => {
     const chosen = els.tradeWith.value;
     Object.keys(isPlayerOn).forEach((player) => {
-      switchPlayer(player, chosen in isPlayerOn || chosen === "sax" ? player === chosen : player !== els.iPlay.value);
+      const own = state.beforeTrading?.[player] ?? isPlayerOn[player]();
+      switchPlayer(player, chosen === "band" ? own : chosen === "single" || player === chosen);
     });
   };
   const bandChanged = () => {
@@ -3680,17 +3672,17 @@ function bindEvents() {
   els.practiceMode.addEventListener("focus", () => {
     if (els.practiceMode.value === "normal") state.beforeTrading = null; // loading a song can switch trading off
   });
-  [els.iPlay, els.tradeWith].forEach((control) => control.addEventListener("change", () => {
+  els.tradeWith.addEventListener("change", () => {
     gatherBand();
     bandChanged();
-  }));
+  });
   els.sectionLoop.addEventListener("change", () => {
     if (state.isPlaying) {
       keepBarAcrossLoopChange(state.playingLoop, els.sectionLoop.value);
     }
     state.playingLoop = els.sectionLoop.value;
   });
-  [els.practiceMode, els.iPlay, els.tradeWith, els.soloStyle, els.sectionLoop, els.clickGaps].forEach((control) => {
+  [els.practiceMode, els.tradeWith, els.soloStyle, els.sectionLoop, els.clickGaps].forEach((control) => {
     control.addEventListener("change", () => {
       state.lastTradingVisualKey = "";
       renderPosition();

@@ -334,7 +334,6 @@
       setSound("Bass", path.band);
       setSound("Piano", path.band);
       setSound("Drums", path.band && Boolean(before.controls?.drumsEnabled)); // only if the player had them on
-      els.iPlay.value = "drums"; // the paths are written for drummers
       els.tradeWith.value = "band";
     }
     if (state.isEditing && !step.edits) setEditing(false);
