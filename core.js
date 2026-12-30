@@ -92,6 +92,22 @@
     };
   }
 
+  // Changing the loop while playing keeps the bar you are on, when the new loop has that bar.
+  function remapBeatForLoop({ beatIndex, form, beatsPerBar, from, to }) {
+    if (beatIndex < 0) {
+      return beatIndex;
+    }
+
+    const position = getPositionFromBeat({ beatIndex, form, beatsPerBar, sectionLoopValue: from });
+    const loop = getLoopRange(form, to);
+    if (position.barIndex < loop.start || position.barIndex >= loop.start + loop.bars) {
+      return beatIndex;
+    }
+
+    const beatInLoop = (position.barIndex - loop.start) * beatsPerBar + position.beatInBar - 1;
+    return (position.chorus - 1) * loop.bars * beatsPerBar + beatInLoop;
+  }
+
   function isClickGapBeat(beatIndex, beatsPerBar, gapBars) {
     if (beatIndex < 0 || !Number.isInteger(gapBars) || gapBars < 1) {
       return false;
@@ -244,6 +260,7 @@
     getPositionFromBeat,
     getSectionForBar,
     getTotalBars,
+    remapBeatForLoop,
     getTradeBlockBars,
     getTradingOptions,
     isClickGapBeat,

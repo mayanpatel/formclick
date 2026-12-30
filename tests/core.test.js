@@ -109,6 +109,12 @@ assert.equal(bluesTurns("trade2", 1), "band you band you band you");
 assert.equal(bluesTurns("trade8", 4), "band you band you band you", "8s carry over the end of a 12-bar chorus");
 assert.equal(bluesTurns("trade4", 4, "1"), "band you band you", "Trading alternates while a 4-bar section loops");
 
+// Turning a loop off keeps the bar: the second time round B (bar 21) stays bar 21
+const inB = { beatIndex: (8 + 4) * 4 + 2, form: aaba, beatsPerBar: 4, from: "2" };
+const afterOff = core.getPositionFromBeat({ beatIndex: core.remapBeatForLoop({ ...inB, to: "off" }), form: aaba, beatsPerBar: 4 });
+assert.deepEqual([afterOff.barIndex, afterOff.beatInBar], [20, 3]);
+assert.equal(core.remapBeatForLoop({ ...inB, to: "0" }), inB.beatIndex, "A loop elsewhere starts as before");
+
 const countInBeat = core.getPositionFromBeat({ beatIndex: -4, form: aaba, beatsPerBar: 4 });
 ["quarter", "twoFour", "beatOne", "barline", "off"].forEach((mode) => {
   assert.equal(core.shouldPlayMainClick(countInBeat, mode), true, `Count-in should sound with click mode ${mode}`);

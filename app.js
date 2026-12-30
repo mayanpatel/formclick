@@ -243,6 +243,7 @@ const state = {
   beatIndex: 0,
   activeBeatIndex: 0,
   playbackBeatOffset: 0,
+  playingLoop: "off",
   nextNoteTime: 0,
   audioClockTime: 0,
   audioClockProgressMs: 0,
@@ -1121,6 +1122,15 @@ function scheduleVisualBeat(beatIndex, delayMs) {
   state.visualTimeoutIds.add(timeoutId);
 }
 
+// Without this, the beat count would be read against the new length and jump to another bar.
+function keepBarAcrossLoopChange(from, to) {
+  const remap = (beatIndex) => core.remapBeatForLoop({ beatIndex, form: getCurrentForm(), beatsPerBar: state.beatsPerBar, from, to });
+  if (state.beatIndex >= 0) {
+    state.playbackBeatOffset = remap(state.beatIndex + state.playbackBeatOffset) - state.beatIndex;
+  }
+  state.activeBeatIndex = remap(state.activeBeatIndex);
+}
+
 function scheduleBeat(beatIndex, time) {
   const position = getPositionFromBeat(beatIndex);
   const accent = position.isCountIn || position.beatInBar === 1;
@@ -1210,6 +1220,7 @@ async function startMetronome(options = {}) {
   const generation = state.playbackGeneration;
   state.isPlaying = true;
   state.usesAudio = false;
+  state.playingLoop = els.sectionLoop.value;
 
   if (state.audioNeedsReset) {
     discardAudioContext();
@@ -3219,6 +3230,12 @@ function bindEvents() {
   });
   els.practiceMode.addEventListener("focus", () => {
     wasTrading = els.practiceMode.value !== "normal"; // loading a song can switch trading off
+  });
+  els.sectionLoop.addEventListener("change", () => {
+    if (state.isPlaying) {
+      keepBarAcrossLoopChange(state.playingLoop, els.sectionLoop.value);
+    }
+    state.playingLoop = els.sectionLoop.value;
   });
   [els.practiceMode, els.sectionLoop, els.clickGaps].forEach((control) => {
     control.addEventListener("change", () => {

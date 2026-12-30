@@ -15,7 +15,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
 - **Practice tools:** click gaps, section loop, and trading 2s, 4s, 8s or choruses. The band drops out for your turns.
-- **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, phrasing and timing, the melody map or trading), and it points at each real control in turn.
+- **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, phrasing, the melody map, trading or rudiments in time), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
 ## Run
@@ -81,9 +81,13 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 ## Version Notes
 
-### v3.5: Four-path tour
+### v3.5: Five-path tour
 
-- The tour now has four paths, each showing two features in one run. The separate "This feels easy" stage is gone.
+- The tour now has five paths: learn a song, phrasing, the melody map, trading and rudiments in time. Each step says what to tap, then why or what to play.
+- After Press play the tour waits for Next, so there is time to read what to play.
+- Turning Loop off while playing now carries on from the bar you are on.
+- Trading offers 2s, 4s, 8s and Choruses on every song.
+- On a sideways iPad the bars stay large while editing.
 
 ### v3.4: Upright iPad
 

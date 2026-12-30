@@ -61,6 +61,7 @@ body.tour-on #library-list { padding-bottom: 200px; }
 /* While it plays, nothing is dimmed or blocked */
 .tour-layer.is-playing-step .tour-shield { display: none; }
 .tour-layer.is-playing-step .tour-ring { box-shadow: none; }
+.tour-layer.is-waiting :is(.tour-ring, .tour-hand) { display: none; }
 .tour-layer.is-compact .tour-card { padding: 10px 12px; }
 .tour-layer.is-compact :is(.tour-top, .tour-card p) { display: none; }
 .tour-layer.is-compact .tour-actions { margin-top: 4px; }

@@ -54,7 +54,7 @@
     at: () => (isOpen("setup") ? [$(id).closest(".chip"), `Tap ${name} and choose ${choice}`] : [fold("setup"), `Open Set up to find ${name}`]),
     done: () => good.includes($(id).value)
   });
-  const start = (why) => ({ start: true, why, at: () => [$("start-stop"), "Press play"], done: isPlaying });
+  const start = (why) => ({ start: true, why, at: () => [$("start-stop"), "Press play"], done: () => false });
   const mixer = (name, on, title, why) => ({
     why,
     at: () => (isOpen("mixer") ? [level(name).querySelector(".mute"), title] : [fold("mixer"), "Open the Mixer"]),
@@ -63,18 +63,33 @@
   // A step taken while the music keeps going.
   const live = (step) => Object.assign(step, { live: true });
 
-  // Four practice problems. "band" says whether the bass and piano play.
+  // The tempo has to rest on the number, so a slider dragged past it doesn't count.
+  const tempo = (bpm, why) => ({
+    why,
+    enter() { this.since = 0; },
+    at: () => (isOpen("tempo") ? [$("tempo-panel"), `Set the tempo to ${bpm}`] : [fold("tempo"), `Tap the tempo to set it to ${bpm}`]),
+    done() {
+      if (state.bpm !== bpm) {
+        this.since = 0;
+        return false;
+      }
+      this.since ||= performance.now();
+      return performance.now() - this.since > 700;
+    }
+  });
+
+  // Five practice problems. "band" says whether the bass and piano play.
   const paths = [
     {
       title: "Learn a song",
-      sub: "I get lost in the tune, or one section trips me up.",
+      sub: "Loop the hard part, then play the whole tune.",
       mini: ["faint", "faint", "faint", "faint", "", "", "", ""],
       loop: true,
       band: true,
       steps: [
-        song("Autumn Leaves", "Goal: know where you are without staring at the chart. There are 50 songs here, and Choose file at the bottom of the list imports your own."),
+        song("Autumn Leaves", "Pick a tune you know by ear. There are 50 here. Choose file, below the list, imports your own."),
         {
-          why: "This is where you edit chords. Save song keeps your version.",
+          why: "See a chord that differs from your version? Change it here. Save song keeps your copy.",
           edits: true,
           whole: true,
           enter() { this.looked = false; },
@@ -87,35 +102,35 @@
           },
           done() { return Boolean(this.looked && state.selectedBarIndex === null); }
         },
-        menu("section-loop", "Loop", "B", ["2"], "Loop the section that trips you up. This is bars 17 to 24."),
-        start("Solo over the loop until you stop needing the chart."),
-        live(menu("section-loop", "Loop", "Off", ["off"], "Now put the section back in the tune. Can you feel it coming?"))
+        menu("section-loop", "Loop", "B", ["2"], "Loop repeats one section, so you practise the hard part more often. B is bars 17 to 24."),
+        start("Read the chart the first few times. Then look away and listen for where B starts again."),
+        live(menu("section-loop", "Loop", "Off", ["off"], "When B feels easy, play the whole tune. Once through is called a chorus. Listen for B coming."))
       ],
-      end: ["That's a song learned in pieces", "Tap the song name any time to pick another."]
+      end: ["That's a song learned in pieces", "When each section feels easy, play the whole chorus without looking."]
     },
     {
-      title: "Improve phrasing and timing",
-      sub: "My phrases don't land, and I lean on the click.",
-      mini: ["dot", "", "out", "out", "dot", "", "out", "out"],
+      title: "Improve your phrasing",
+      sub: "Start with one bar and build up to a whole chorus.",
+      mini: ["dot", "dot", "dot", "dot", "dot", "", "dot", ""],
       band: false,
       steps: [
-        song("The Days of Wine and Roses", "Goal: feel your phrase lengths and keep time on your own."),
-        menu("cue-interval", "Cues", "4 bars", ["4"], "A sound marks every four bars. Later, try 1, 2 or 8 to feel other phrase lengths."),
-        start("Start a phrase after one cue and land it on the next."),
-        live(menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "It's like practising rudiments with a metronome that drops out. Keep your phrases going for two bars, then see if you're still with the click."))
+        song("The Days of Wine and Roses", "One chorus, once through the whole tune, is 32 bars. You'll build up to playing all of it."),
+        menu("cue-interval", "Cues", "1 bar", ["1"], "You'll hear a sound at the start of every bar. One bar is your first phrase length."),
+        start("Solo one bar at a time. Start a new idea on each sound."),
+        live(menu("cue-interval", "Cues", "2 bars", ["2"], "When one bar feels natural, try two. Start on one sound and finish as the next arrives."))
       ],
-      end: ["Did you land with the click?", "If it came back early, you slowed down. If it came back late, you rushed. Cues of 1 or 2 bars sound in the gaps too, so use 4 or 8 to test your time."]
+      end: ["Keep making it longer", "Next try 4 bars, then 8, then Chorus, which sounds only at the start of all 32. Move up when you stop counting."]
     },
     {
       title: "Map the melody",
-      sub: "I play over the tune, not with the melody.",
+      sub: "Mark each phrase, then play with the melody so the band can follow.",
       mini: ["blue", "blue", "blue", "blue", "violet", "violet", "violet", "violet"],
       map: true,
       band: true,
       steps: [
-        song("Autumn Leaves", "Goal: play around the melody, not over it. Sing its first two phrases."),
+        song("Autumn Leaves", "Pick a tune you can sing. The app plays the chords but not the melody, so you sing it."),
         {
-          why: "Each phrase gets its own colour, with a sound at its start and end.",
+          why: "A phrase is one sentence of the melody. Each gets a colour, and a sound at its start and end.",
           edits: true,
           at: () => {
             if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
@@ -131,7 +146,7 @@
           done: () => state.cueFrom === null && getCuePhrases().length > 1
         },
         {
-          why: "Your copy goes in My songs with its melody map.",
+          why: "Your version goes in My songs with the phrases marked, so you can come back to it.",
           edits: true,
           at: () => {
             if ($("save-dialog").open) return [$("save-dialog"), "Tap Save song"];
@@ -140,23 +155,37 @@
           },
           done: () => isLocalSongKey(state.songPresetKey) && !hasUnsavedChanges() && !$("save-dialog").open
         },
-        start("Listen for each phrase, and fill where the melody rests."),
-        live(mixer("Cues", false, "Mute the Cues", "Keep singing the melody in your head and follow the colours."))
+        start("Sing along. Play the melody's rhythm on your snare, and stop when each phrase stops."),
+        live(mixer("Cues", false, "Mute the Cues", "When you start and stop with the colours, mute the sounds. Keep singing, so the melody leads you."))
       ],
-      end: ["Your melody map is saved", "Use Edit, Cues to mark the rest of the tune."]
+      end: ["Can the band follow you?", "Yes, if someone could name the tune from your drumming alone. Use Edit, Cues to mark the rest of it."]
     },
     {
       title: "Trade with a band",
-      sub: "I have no band to trade with.",
+      sub: "Solo for four bars, then come back in on time.",
       mini: ["", "", "", "", "you", "you", "you", "you"],
       band: true,
       steps: [
-        song("Blue Monk", "Goal: solo, then come back in at the right place. This is a 12-bar blues."),
-        menu("practice-mode", "Trading", "4s", ["trade4"], "The band plays four bars, then stops for your four."),
-        start("The band goes first. The blue bars are yours."),
-        live(menu("practice-mode", "Trading", "Choruses", ["tradeChoruses"], "Now you each get all 12 bars. It's just you and the form."))
+        song("Blue Monk", "This is a blues. It's only 12 bars long, so it's a good first tune for trading solos."),
+        menu("practice-mode", "Trading", "4s", ["trade4"], "The band plays four bars, then everything stops for your four, even the click."),
+        start("The band starts. Solo in the blue bars. They move each time through, so watch the chart at first."),
+        live(menu("practice-mode", "Trading", "Choruses", ["tradeChoruses"], "When you come back in together every time, try this. You each get all 12 bars."))
       ],
-      end: ["Count through your turn", "Nothing plays while you solo, so keep your place in the 12 bars."]
+      end: ["Did you come back in with the band?", "If not, sing the tune quietly while you solo. It tells you where you are in the 12 bars."]
+    },
+    {
+      title: "Practise rudiments in time",
+      sub: "Stop speeding up or slowing down without the click.",
+      mini: ["", "", "out", "out", "", "", "out", "out"],
+      band: false,
+      quiet: true, // no cues and no song to choose, just the click in 4/4
+      steps: [
+        tempo(80, "Start slow enough to play evenly. Speed comes later."),
+        menu("click-mode", "Click", "Quarters", ["quarter"], "You'll hear every beat, so you know exactly where the click comes back."),
+        start("Play a paradiddle: right left right right, left right left left. Play two even notes per click."),
+        live(menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "When it feels even, try this. The click plays two bars, then goes silent for two. Keep playing."))
+      ],
+      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off."]
     }
   ];
 
@@ -255,7 +284,8 @@
     choose(els.clickMode, "twoFour");
     choose(els.countIn, "1");
     const hasMap = [...els.cueInterval.options].some((option) => option.value === "map");
-    choose(els.cueInterval, item.map && hasMap ? "map" : "8");
+    choose(els.cueInterval, item.quiet ? "off" : item.map && hasMap ? "map" : "8");
+    if (item.quiet) choose(els.timeSignature, "4");
     setSound("Click", true);
     setSound("Cues", true);
     window.scrollTo(0, 0);
@@ -289,6 +319,7 @@
     if (state.isEditing && !step.edits) setEditing(false);
     step.already = step.done();
     layer.classList.toggle("is-playing-step", Boolean(step.live));
+    layer.classList.remove("is-waiting");
     if (step.start) {
       closeShelves();
       window.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" });
@@ -324,7 +355,7 @@
     const top = make("div", "tour-top");
     if (mode === "listening") top.append(make("span", "", path.title));
     else {
-      top.append(make("span", "", `${steps[index].live ? "While it plays, step" : "Step"} ${index + 1} of ${steps.length}`));
+      top.append(make("span", "", `${steps[index].live || layer.classList.contains("is-waiting") ? "While it plays, step" : "Step"} ${index + 1} of ${steps.length}`));
       const dots = make("span", "tour-dots");
       dots.setAttribute("aria-hidden", "true");
       steps.forEach((_, at) => dots.append(make("i", at < index || (tick && at === index) ? "is-done" : at === index ? "is-here" : "")));
@@ -352,7 +383,7 @@
     index = steps.length;
     mode = "listening";
     wrong = "";
-    layer.classList.remove("is-playing-step");
+    layer.classList.remove("is-playing-step", "is-waiting");
     layer.classList.add("is-listening");
     showLayer(document.body);
     const following = paths[paths.indexOf(path) + 1];
@@ -403,7 +434,7 @@
     mode = "";
     before = null;
     usedBefore = true;
-    layer.classList.remove("is-listening", "is-done", "is-playing-step", "is-compact");
+    layer.classList.remove("is-listening", "is-done", "is-playing-step", "is-waiting", "is-compact");
     hideLayer();
     if (layer.parentElement !== document.body) document.body.append(layer);
     document.body.classList.remove("tour-on");
@@ -414,7 +445,9 @@
     if (!path || mode === "listening") return;
     frame = requestAnimationFrame(follow);
     const current = steps[index];
-    if (mode !== "ticking" && !current.already && current.done()) {
+    // Once it plays, the start step waits, so what to play can be read.
+    const waiting = Boolean(current.start) && isPlaying();
+    if (mode !== "ticking" && !current.start && !current.already && current.done()) {
       complete(current);
       return;
     }
@@ -424,7 +457,7 @@
       showLayer(document.body);
       return;
     }
-    const [target, title] = current.at();
+    const [target, title] = waiting ? [$("start-stop"), "Now play"] : current.at();
     if (!target) return;
     const home = target.closest("dialog[open]") || document.body;
     const fresh = shown !== title;
@@ -433,7 +466,11 @@
       showLayer(home);
       const leave = button("Leave tour", () => { target.closest("dialog[open]")?.close(); finish(); }, "is-plain is-last");
       const onward = (name, style) => button(name, () => { target.closest("dialog[open]")?.close(); next(); }, style);
-      if (current.already) {
+      layer.classList.toggle("is-waiting", waiting);
+      layer.classList.toggle("is-playing-step", Boolean(current.live || waiting));
+      if (waiting) {
+        drawCard(title, current.why, [onward("Next", "is-main"), leave]);
+      } else if (current.already) {
         drawCard("Already done", current.why, [onward("Next", "is-main"), leave]);
       } else {
         const actions = current.start || target.closest("dialog[open]") ? [leave] : [onward("Skip step", "is-plain"), leave];
@@ -486,7 +523,7 @@
     const left = Math.min(wide - cardWide - 12, Math.max(12, box.left + box.width / 2 - cardWide / 2));
     // While the music plays the card waits in the corner, clear of the chart, unless it would hide the control.
     const [cornerLeft, cornerTop] = corner();
-    const docked = steps[index]?.live && (cornerTop > bottom + 8 || cornerLeft > right + 8);
+    const docked = (steps[index]?.live || layer.classList.contains("is-waiting")) && (cornerTop > bottom + 8 || cornerLeft > right + 8);
     card.style.transform = `translate(${docked ? cornerLeft : Math.round(left)}px, ${docked ? cornerTop : Math.round(top)}px)`;
     if (layer.classList.contains("is-placing")) requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.remove("is-placing")));
   }
