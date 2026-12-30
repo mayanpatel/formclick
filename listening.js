@@ -62,6 +62,7 @@
       novelty = [0, 0, 0];
       reference = 0.05;
       warm = 0; silent = false;
+      thinned = 0; pile = 0; piled = 0; note = null; pending = []; quietFrames = 0; noise = 0.001;
     }
 
     function transform() {
@@ -198,6 +199,78 @@
       }
     }
 
+    // ---- Following a voice or a single-note instrument ----
+    // The McLeod method (the one the Pitchy library uses), on sound thinned to about 12 kHz so it stays cheap.
+    const thinBy = Math.max(1, Math.round(sampleRate / 12000));
+    const thinRate = sampleRate / thinBy;
+    const span = 512, longest = Math.ceil(thinRate / 65), shortest = Math.floor(thinRate / 1100);
+    const small = new Float32Array(span), view = new Float32Array(span), nsdf = new Float32Array(longest + 2);
+    let thinned, pile, piled, note, pending, quietFrames, noise;
+
+    function pitchOf() {
+      for (let i = 0; i < span; i++) view[i] = small[(thinned + i) % span];
+      let energy = 0;
+      for (let i = 0; i < span; i++) energy += view[i] * view[i];
+      const rms = Math.sqrt(energy / span);
+      if (rms < 0.003) return { rms: rms, midi: null };
+      let top = 0;
+      for (let lag = 0; lag <= longest + 1; lag++) {
+        let cross = 0, power = 0;
+        for (let i = 0; i + lag < span; i++) { cross += view[i] * view[i + lag]; power += view[i] * view[i] + view[i + lag] * view[i + lag]; }
+        nsdf[lag] = power > 0 ? (2 * cross) / power : 0;
+      }
+      // The first peak after the curve has dipped below zero that comes close to the highest one.
+      const peaks = [];
+      let dipped = false, at = -1;
+      for (let lag = 1; lag <= longest; lag++) {
+        if (nsdf[lag] < 0) { dipped = true; if (at >= 0) { peaks.push(at); at = -1; } continue; }
+        if (dipped && lag >= shortest && nsdf[lag] >= nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1] && (at < 0 || nsdf[lag] > nsdf[at])) at = lag;
+      }
+      if (at >= 0) peaks.push(at);
+      peaks.forEach(function (lag) { top = Math.max(top, nsdf[lag]); });
+      const lag = peaks.find(function (x) { return nsdf[x] >= top * 0.9; });
+      if (lag === undefined || top < 0.8) return { rms: rms, midi: null };
+      const a = nsdf[lag - 1], b = nsdf[lag], c = nsdf[lag + 1];
+      const shift = a - 2 * b + c ? (a - c) / (2 * (a - 2 * b + c)) : 0;
+      return { rms: rms, midi: 69 + 12 * Math.log2(thinRate / (lag + shift) / 440) };
+    }
+
+    const middleOf = function (list) { return list.slice().sort(function (a, b) { return a - b; })[Math.floor(list.length / 2)]; };
+    function tell() {
+      if (!note || note.told || note.pitches.length < 4) return;
+      note.told = true;
+      reference = Math.max(note.peak, reference * 0.995);
+      const db = 20 * Math.log10(note.peak + 1e-9);
+      onOnset({ time: note.time, midi: middleOf(note.pitches), db: db, level: Math.max(0, Math.min(1, 1 + (db - 20 * Math.log10(reference)) / 40)), colour: "mid" });
+    }
+
+    // A new note is a new pitch that holds, or a sound that starts again after a gap or a dip.
+    function follow(time) {
+      const now = pitchOf();
+      noise = now.rms < noise ? now.rms : noise * 1.004 + 1e-6;
+      const voiced = now.midi !== null && now.rms > Math.max(0.004, Math.min(noise * 3, 0.05));
+      if (!voiced) {
+        pending = [];
+        if (++quietFrames >= 3) { tell(); note = null; }
+        return;
+      }
+      quietFrames = 0;
+      let fresh = !note;
+      if (note) {
+        note.low = Math.min(note.low, now.rms);
+        const again = note.low < note.peak * 0.5 && now.rms > note.low * 1.7; // the same note sung again
+        if (Math.abs(now.midi - middleOf(note.pitches)) > 0.75) pending.push({ midi: now.midi, time: time, rms: now.rms }); else pending = [];
+        if (pending.length >= 6 && pending.every(function (x) { return Math.abs(x.midi - pending[pending.length - 1].midi) < 0.8; })) {
+          tell();
+          note = { time: pending[0].time, pitches: pending.map(function (x) { return x.midi; }), peak: now.rms, low: now.rms, told: false };
+          pending = [];
+        } else if (again) fresh = true;
+        else if (!pending.length) { note.pitches.push(now.midi); note.peak = Math.max(note.peak, now.rms); if (now.rms >= note.peak * 0.8) note.low = note.peak; }
+      }
+      if (fresh) { tell(); note = { time: time, pitches: [now.midi], peak: now.rms, low: now.rms, told: false }; pending = []; }
+      if (note.pitches.length >= 10) tell();
+    }
+
     function push(block, startTimeSeconds) {
       const expected = baseTime + (written - baseIndex) / sampleRate;
       if (written === 0 || Math.abs(startTimeSeconds - expected) > 0.0005) {
@@ -209,6 +282,15 @@
         const x = block[i];
         ring[written % ringSize] = x === x ? x : 0;
         written++;
+        if (options.pitch) {
+          pile += x === x ? x : 0;
+          if (++piled === thinBy) {
+            small[thinned % span] = pile / thinBy; thinned++; pile = 0; piled = 0;
+            // Every 10 ms. A note starts about a third of the way into the window that first hears it.
+            if (thinned >= span && thinned % Math.round(thinRate / 100) === 0) follow(baseTime + (written - baseIndex) / sampleRate - (span / thinRate) * 0.35);
+          }
+          continue;
+        }
         if (++sinceHop >= hop) { sinceHop = 0; if (written >= size) analyse(); }
       }
     }
@@ -312,7 +394,7 @@
         if (!stopped) onOnset(latency ? Object.assign({}, onset, { time: onset.time - latency }) : onset);
       };
       let path = "worklet";
-      const detectorOptions = { sensitivity: options.sensitivity, refractorySeconds: options.refractorySeconds };
+      const detectorOptions = { sensitivity: options.sensitivity, refractorySeconds: options.refractorySeconds, pitch: Boolean(options.pitch) };
       try {
         if (options.forceFallback || !audioContext.audioWorklet) throw new Error("no worklet");
         const code = createDetector.toString() + "\n(" + registerListener.toString() + ")();";

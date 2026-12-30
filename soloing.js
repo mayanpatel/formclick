@@ -298,7 +298,11 @@
   // ---- Changing an idea without losing it ----
   // Each kept note remembers which note of the idea it was, so its pitch can stay as close as the new chord allows.
   const remember = (notes) => notes.map((note, index) => ({ ...note, from: index }));
-  const asNote = ({ beat, part, move, loud }) => ({ beat, part, move, accent: loud, held: false, short: false });
+  const asNote = ({ beat, part, move, loud, tune, aim = 0 }) => ({ beat, part, move, accent: loud, held: false, short: false, tune, aim });
+  // Bars written out by a reply become blocks of their own. Empty bars are rests.
+  const written = ({ bars, shape }, beatsPerBar, convert) => bars
+    .map((bar, index) => ({ role: index === 0 ? "state" : index === bars.length - 1 ? "end" : shape === "building" ? "lift" : "repeat", theme: null, at: index * beatsPerBar, room: beatsPerBar, shift: 0, mine: true, last: index === bars.length - 1, notes: bar.map(convert) })) // written from beat 1, and moved into place like any other block
+    .filter(({ notes }) => notes.length);
   // Waits half a beat before coming in.
   function holdBack(notes, late) {
     const rest = notes.filter((note) => place(note) >= 0.45);
@@ -406,8 +410,12 @@
       return themes.get(number);
     };
 
+    // Whole octaves that bring a sung line into this player's range.
+    const sung = reply ? (reply.bars || [reply.bar]).flat().filter(({ tune }) => tune !== undefined) : [];
+    const octaves = sung.length ? 12 * Math.round((style.centre - sung.reduce((sum, { tune }) => sum + tune, 0) / sung.length) / 12) : 0;
+
     // First the rhythm of the whole turn, block by block.
-    const blocks = plan.map((part, index) => {
+    const blocks = reply?.bars ? written(reply, beatsPerBar, asNote) : plan.map((part, index) => {
       const { role, theme: number, at, last } = part;
       const isShort = bars <= 4 && deal([true, true, false], seed * 7 + 9, pair);
       const theme = themeOf(style.thematic ? 0 : number, isShort);
@@ -443,7 +451,7 @@
     blocks.forEach((block) => {
       block.notes = settle(thin(block.notes, bpm, straight, style.instrument === "bass" ? 215 : 235), block, size, total);
     });
-    joinUp(blocks, { size, total, straight, share: (reply ? 0.2 : 0.5) * (style.plain ? 0.8 : style.sparse ? 0.3 : 1.3), random: chance(3), bpm });
+    joinUp(blocks, { size, total, straight, share: (reply?.bars ? 0 : reply ? 0.2 : 0.5) * (style.plain ? 0.8 : style.sparse ? 0.3 : 1.3), random: chance(3), bpm });
     keepMoving(blocks, { style, total, straight, bpm, some, flow: feel.flow });
     if (like) followModel(blocks, { model, like, turn, bars, beatsPerBar, total, bpm, straight, some });
     leanLine(blocks, { style, words, bars, beatsPerBar, total, bpm, straight, lean, some, fresh: (at) => parse(deal(words.ideas, seed * 7 + 5, pair + at)) });
@@ -472,7 +480,7 @@
       const ready = block.map((note) => Object.assign(note, { role, theme }));
       const rest = at + room + (role === "lift" || role === "peak" ? 0 : 1);
       finishLengths(ready, last ? total + 1.5 : Math.min(rest, place(blocks[index + 1].notes[0])), harmony, beatsPerBar * 0.65);
-      fitNotes(ready, style, notes, noise, { lift: height[role] * (bars > 4 ? 1 : 0.5), last, shift, outside, flow: style.line ? Math.min(1, feel.flow * 2) : 0 });
+      fitNotes(ready, style, notes, noise, { lift: height[role] * (bars > 4 ? 1 : 0.5), last, shift, outside, flow: style.line ? Math.min(1, feel.flow * 2) : 0, octaves });
       if (theme && !theme.pitches.length) ready.forEach((note) => { if (note.from !== undefined) theme.pitches[note.from] = note.pitch; });
       notes.push(...ready);
     });
@@ -816,7 +824,7 @@
 
   // Chooses the smoothest set of notes that follows the written shape, lands on notes of the chords, and stays close to
   // the idea when it comes back.
-  function fitNotes(notes, style, before, noise, { lift, last: isFinish, shift, outside: outsideCost, flow }) {
+  function fitNotes(notes, style, before, noise, { lift, last: isFinish, shift, outside: outsideCost, flow, octaves = 0 }) {
     const idea = notes[0].theme?.pitches || [];
     const middle = style.centre + lift;
     const options = notes.map((note, index) => {
@@ -854,6 +862,7 @@
         cost += Math.max(0, Math.abs(pitch - centre) - (5 - 2 * flow)) * 0.16 * (1 - 0.4 * (style.roams || 0)) + noise(note.beat, note.part, pitch) * 0.6;
         if (note.plain && !isTone) cost += 3;
         if (note.chromatic) cost += outside ? -1.2 : 2.5;
+        if (note.tune !== undefined) cost += Math.min(5, Math.abs(pitch - note.tune - octaves) * 0.7); // what they sang, in this player's register
         const was = note.like?.pitch ?? idea[note.from];
         if (was !== undefined) cost += Math.min(2.4, Math.abs(pitch - was - shift) * 0.45);
         list.push({ pitch, cost, outside });
@@ -950,7 +959,7 @@
     const melodic = Boolean(words.answers);
     const plan = layOut(bars, beatsPerBar, shape);
     const luck = chance(5);
-    const blocks = plan.map((part, index) => {
+    const blocks = reply?.bars ? written(reply, beatsPerBar, asHit).map(({ notes, ...part }) => ({ ...part, notes: notes.map((note) => ({ ...note })) })) : plan.map((part, index) => {
       const { role, theme } = part;
       const draw = [luck(), luck(), luck(), luck()];
       const isEnd = role === "end" || role === "whole";

@@ -30,3 +30,37 @@ for (const style of soloing.styles) for (const bars of [2, 4, 8]) for (const wan
   solo.slice(1).forEach((note, index) => assert.ok(at(note) - at(solo[index]) > 0.19, `${name} in order`));
   if (want !== "contrast" && !reply.wait) assert.deepEqual(solo.slice(0, 3).map(({ beat, part }) => `${beat}${part}`), ["0", "0&", "1&"], name);
 }
+
+// Sung notes are followed: the reply's line goes up and down roughly as theirs did.
+{
+  const tune = [50, 52, 55, 57];
+  const sung = [0, 1].flatMap((bar) => tune.map((midi, beat) => ({ at: bar * 4 + beat, level: 0.6, midi: midi + bar * 2 })));
+  const heard = hear(sung, { bars: 2, bpm: 120 });
+  const solo = soloing.buildSolo({ style: "cannonball", chords: chords(2), bars: 2, seed: 2, bpm: 120, reply: choose(heard, { want: "copy", random: () => 0.9 }) });
+  const first = solo.filter(({ beat }) => beat < 4).map(({ notes }) => notes[0]);
+  assert.ok(first[3] - first[0] >= 4, `rises with the singer: ${first}`);
+}
+
+// The overall shape: a build is heard as one and the reply carries it on, in every player and length.
+{
+  const make = (counts) => counts.flatMap((count, bar) => Array.from({ length: count }, (_, i) => ({ at: bar * 4 + i * 0.5, level: 0.3 + 0.5 * (count / Math.max(...counts)), colour: "mid" })));
+  const shapes = { building: [2, 3, 5, 7], settling: [7, 5, 3, 2], arch: [2, 7, 6, 2], steady: [4, 4, 4, 4] };
+  for (const [name, counts] of Object.entries(shapes)) {
+    const heard = hear(make(counts), { bars: 4, bpm: 120 });
+    const reply = choose(heard, { follow: "shape", random: () => 0.9, bpm: 120 });
+    assert.equal(reply.shape, name);
+    const lengths = reply.bars.map((bar) => bar.length);
+    if (name === "building") assert.ok(lengths[3] > 5 && lengths[3] >= lengths[0], `${name} ${lengths}`);
+    if (name === "settling" || name === "arch") assert.ok(lengths[3] < lengths[0], `${name} ${lengths}`);
+    for (const style of soloing.styles) for (const bars of [2, 4, 8]) {
+      const long = hear(make(Array.from({ length: bars }, (_, i) => counts[i % 4])), { bars, bpm: 140 });
+      const solo = soloing.buildSolo({ style: style.id, chords: chords(bars), bars, seed: 5, bpm: 140, reply: choose(long, { follow: "shape", bpm: 140 }) });
+      assert.ok(solo.length, `${style.id} ${name} ${bars}`);
+      // Every bar is answered where it falls: none is left empty and nothing piles up past the end.
+      const filled = new Set(solo.filter(({ drum }) => drum !== "pedal").map(({ beat }) => Math.floor(beat / 4)));
+      for (let bar = 0; bar < bars; bar += 1) assert.ok(filled.has(bar), `${style.id} ${name} ${bars}: bar ${bar + 1} is empty`);
+      assert.ok(solo.every(({ beat }) => beat <= bars * 4), `${style.id} ${name} ${bars} runs past the end`);
+      if (style.instrument !== "drums") solo.slice(1).forEach((note, index) => assert.ok(at(note) - at(solo[index]) > 0.19, `${style.id} ${name} ${bars} in order`));
+    }
+  }
+}

@@ -64,7 +64,7 @@
       const spot = best.places[index];
       if (spot.beat < 0 || spot.beat >= total) return;
       const key = `${spot.beat}${spot.part}`;
-      const note = { ...spot, force: loudness[index] / top, loud: loudness[index] > usual * 1.25 || (spot.part === "&" && loudness[index] > usual * 1.12), colour: hit.colour || "mid" };
+      const note = { ...spot, force: loudness[index] / top, loud: loudness[index] > usual * 1.25 || (spot.part === "&" && loudness[index] > usual * 1.12), colour: hit.colour || "mid", midi: hit.midi };
       if (!seen.has(key) || seen.get(key).force < note.force) seen.set(key, note);
     });
     const value = { "": 0, e: 0.25, t: 0.333, i: 0.5, "&": 0.62, T: 0.667, a: 0.75 };
@@ -102,15 +102,18 @@
     let up = false;
     return kept.map((note, index) => {
       const before = kept[index - 1];
-      const step = before ? rank[note.colour] - rank[before.colour] : 0;
+      // A sung or played note says which way the line went. Otherwise brighter sounds go up.
+      const sung = note.midi !== undefined;
+      const step = !before ? 0 : sung ? Math.round(note.midi) - Math.round(before.midi) : rank[note.colour] - rank[before.colour];
       if (!step && index % 3 === 0) up = !up;
-      return { ...note, move: !before ? "*" : step > 0 ? "+" : step < 0 ? "-" : up ? "+" : "-" };
+      return { ...note, tune: note.midi, move: !before ? "*" : step > 0 ? "+" : step < 0 ? "-" : sung ? "=" : up ? "+" : "-" };
     });
   }
 
   // How to answer: "copy" says their rhythm back, "answer" starts with it and finishes it another way, "contrast" does the opposite.
-  function choose(heard, { want = "auto", random = Math.random, before = null } = {}) {
+  function choose(heard, { want = "auto", random = Math.random, before = null, follow = "idea", bpm = 140, beatsPerBar = 4 } = {}) {
     if (!heard.idea) return { kind: "own", wait: false };
+    if (follow === "shape") return carryOn(heard, { random, bpm, beatsPerBar });
     const busy = heard.perBar > 6;
     let kind = want;
     if (want === "auto") {
@@ -124,7 +127,87 @@
     return { kind, wait, feel, bar: toLine(heard.idea.notes), next: toLine(heard.idea.next), hits: heard.idea.notes, nextHits: heard.idea.next };
   }
 
-  const api = { hear, choose };
+  // ---- Carrying on the shape of the whole turn ----
+  const average = (list) => list.reduce((sum, value) => sum + value, 0) / Math.max(1, list.length);
+  const rankOf = { low: 0, mid: 1, high: 2 };
+  // What each bar had: how many notes, how hard and how high (in semitones if they sang, else by how bright the sound was).
+  function shapeOf(heard) {
+    const sung = heard.notes.some(({ midi }) => midi !== undefined);
+    let height = 0;
+    const bars = heard.measures.map((bar) => {
+      if (bar.length) height = average(bar.map((note) => (sung ? note.midi : rankOf[note.colour] * 3)));
+      return { count: bar.length, force: bar.length ? average(bar.map(({ force }) => force)) : 0, height };
+    });
+    const half = Math.ceil(bars.length / 2);
+    const first = bars.slice(0, half).filter(({ count }) => count);
+    const second = bars.slice(half).filter(({ count }) => count);
+    const change = (key) => (first.length && second.length ? average(second.map((bar) => bar[key])) - average(first.map((bar) => bar[key])) : 0);
+    const busier = change("count") / Math.max(2, average(bars.map(({ count }) => count)));
+    const louder = change("force");
+    const higher = change("height");
+    const weight = bars.map(({ count, force }) => count * (0.5 + force));
+    const peak = weight.indexOf(Math.max(...weight));
+    const score = busier + louder * 1.2 + higher / 8;
+    let name = score > 0.25 ? "building" : score < -0.25 ? "settling" : "steady";
+    if (bars.length >= 4 && peak > 0 && peak < bars.length - 1 && weight[0] < weight[peak] * 0.7 && weight.at(-1) < weight[peak] * 0.7) name = "arch";
+    return { name, bars, sung, higher };
+  }
+
+  // One of their bars made busier or sparer. It keeps the strong notes, and new ones land between them.
+  function vary(bar, target, random, bpm, beatsPerBar) {
+    const spot = ({ beat, part }) => beat + ({ "": 0, e: 0.25, t: 0.333, i: 0.5, "&": 0.62, T: 0.667, a: 0.75 }[part]);
+    const notes = [...bar].sort((a, b) => spot(a) - spot(b));
+    while (notes.length > Math.max(1, target)) {
+      const weakest = notes.slice(1).reduce((least, note) => (note.force + (note.part === "" ? 0.3 : 0) < least.force + (least.part === "" ? 0.3 : 0) ? note : least));
+      notes.splice(notes.indexOf(weakest), 1);
+    }
+    const parts = bpm < 150 ? [["", "&"], ["e", "a"]] : [["", "&"]];
+    parts.forEach((kinds) => {
+      const free = [];
+      for (let beat = 0; beat < beatsPerBar; beat += 1) kinds.forEach((part) => {
+        if (!notes.some((note) => Math.abs(spot(note) - spot({ beat, part })) < 0.2)) free.push({ beat, part, order: random() });
+      });
+      free.sort((a, b) => a.order - b.order);
+      while (notes.length < target && free.length) {
+        const { beat, part } = free.pop();
+        const near = notes.reduce((best, note) => (Math.abs(spot(note) - spot({ beat, part })) < Math.abs(spot(best) - spot({ beat, part })) ? note : best));
+        notes.push({ ...near, beat, part, loud: false, midi: near.midi === undefined ? undefined : near.midi + (random() < 0.5 ? -2 : 2) });
+        notes.sort((a, b) => spot(a) - spot(b));
+      }
+    });
+    return notes;
+  }
+
+  // The reply takes their bars in the same order, so their repeats and changes stay, then moves them on the way the turn
+  // was going: a build keeps climbing, a settling one keeps settling, an arch comes down to rest, a steady one stays put.
+  function carryOn(heard, { random, bpm, beatsPerBar }) {
+    const shape = shapeOf(heard);
+    const full = heard.measures.filter((bar) => bar.length);
+    const count = heard.measures.length;
+    const counts = shape.bars.map((bar) => bar.count).filter(Boolean);
+    const last = average(counts.slice(-Math.max(1, Math.floor(counts.length / 2))));
+    const most = Math.max(...counts);
+    const end = shape.bars.filter((bar) => bar.count).at(-1);
+    const bars = heard.measures.map((own, index) => {
+      const source = own.length ? own : full.at(-1);
+      const along = (index + 1) / count;
+      const target = Math.round({
+        building: Math.min(beatsPerBar * 3, Math.max(last, most * 0.8) + along * Math.max(2, most * 0.5)),
+        settling: Math.max(1, last * (1 - 0.6 * along)),
+        arch: Math.max(1, most * (1 - 0.75 * along)),
+        steady: source.length + (index === count - 1 ? 1 : 0)
+      }[shape.name]);
+      const rise = { building: 6 * along, settling: -5 * along, arch: 2 - 9 * along, steady: 0 }[shape.name];
+      const notes = vary(source, target, random, bpm, beatsPerBar);
+      const centre = shape.sung ? average(notes.map(({ midi }) => midi)) : 0;
+      const line = toLine(notes.map((note) => ({ ...note, loud: shape.name === "building" && along > 0.7 ? note.loud || note.part === "" : note.loud })));
+      // Sung bars are moved to carry on from where they finished. Otherwise the height only leans.
+      return line.map((note) => (shape.sung ? { ...note, tune: note.tune - centre + end.height + rise } : { ...note, aim: rise }));
+    });
+    return { kind: "shape", shape: shape.name, wait: heard.ranOver && random() < 0.8, feel: {}, bars, bar: bars[0], hits: bars[0] };
+  }
+
+  const api = { hear, choose, shapeOf };
   root.FormClickReplying = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
