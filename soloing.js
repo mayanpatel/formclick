@@ -979,9 +979,9 @@
     monk: ({ blues, minor, straight, bpm }) => (blues && bpm < 130 ? 5 : 0) + (!straight && !minor && bpm >= 100 && bpm < 160 ? 3 : 0),
     cannonball: ({ blues, straight, bpm }) => (blues ? 4 : 0) + (!straight && bpm >= 170 ? 3 : 1),
     desmond: ({ beatsPerBar, minor, bpm }) => (beatsPerBar === 3 ? 3.5 : 0) + (bpm < 100 ? 3.5 : 0) + (minor && bpm < 170 ? 2 : 0.5),
-    rollins: ({ straight, minor, blues, bpm }) => (straight ? 4 : 0) + (!blues && !minor && bpm >= 100 && bpm < 170 ? 2.5 : 0),
+    rollins: ({ straight, minor, blues, bpm }) => (straight ? 4 : 0) + (!blues && !minor && bpm >= 100 && bpm < 170 ? 2.5 : 0) + (!straight && bpm >= 170 ? 1.5 : 0) + (blues ? 1.5 : 0),
     chambers: ({ blues, straight, bpm }) => (blues ? 2 : 0) + (!straight && bpm >= 120 ? 2 : 0) + (bpm >= 170 ? 1 : 0),
-    haden: ({ bpm, straight }) => (bpm < 100 ? 4 : 0) + (straight ? 2.5 : 0.5),
+    haden: ({ bpm, straight }) => (bpm < 100 ? 4 : 0) + (straight ? 2.5 : bpm < 160 ? 0.5 : 0),
     lafaro: ({ beatsPerBar, minor, straight, bpm }) => (beatsPerBar === 3 ? 4 : 0) + (minor && !straight && bpm < 170 ? 2.5 : 0.5),
     philly: ({ straight, blues, bpm }) => (!straight && bpm >= 100 ? 2 : 0) + (blues ? 1 : 0) + (!straight && bpm >= 170 ? 1.5 : 0),
     roach: ({ straight, bpm }) => (straight ? 4 : 0) + (bpm < 100 ? 2 : 0.5),
@@ -993,6 +993,41 @@
       .map(({ id, player }) => ({ id, player, score: suits[id](song) })).sort((a, b) => b.score - a.score);
   }
 
+  // Who could take a turn on this song: the best fit and the next best, and the third player too when the scores are close.
+  // "known" lists players with a famous recording of the song, who move up.
+  function castFor(instrument, { known = [], ...song } = {}) {
+    const ranked = rankStyles(instrument, song).map((pick) => ({ ...pick, score: pick.score + (known.includes(pick.id) ? 3 : 0) }))
+      .sort((a, b) => b.score - a.score);
+    return ranked.filter((pick, index) => index < 2 || ranked[0].score - pick.score <= 2);
+  }
+
+  // One of them for this stretch of playing. Better fits come up more often, and nobody plays two stretches running.
+  function pickStyle(instrument, song, seed, stretch) {
+    const cast = castFor(instrument, song);
+    let last = null;
+    for (let index = 0; index <= stretch; index += 1) {
+      const free = cast.filter((pick) => pick !== last).map((pick) => ({ pick, weight: 1 + pick.score - cast.at(-1).score }));
+      let left = scatter(seed + instrument.length, index + 1) * free.reduce((sum, { weight }) => sum + weight, 0);
+      last = (free.find(({ weight }) => (left -= weight) < 0) || free.at(-1)).pick;
+    }
+    return last.id;
+  }
+
+  // The phrases of a melody that fall inside a turn, in beats from the turn's first bar. "shape" lists each phrase's start and
+  // length in beats from the top of the song. "loop" is the part of the song being repeated.
+  function phrasesIn(shape, { form, loopStart = 0, loopLength = form, from, beats }) {
+    const whole = loopLength === form;
+    const round = shape.map(([start, length]) => {
+      const first = whole ? start : Math.max(0, start - loopStart);
+      return { start: first, length: (whole ? start + length : Math.min(loopLength, start - loopStart + length)) - first };
+    }).filter(({ length }) => length >= 2);
+    const list = [];
+    for (let at = Math.floor(from / loopLength) * loopLength; at < from + beats + loopLength; at += loopLength) {
+      round.forEach(({ start, length }) => list.push({ start: at + start - from, length }));
+    }
+    return list.filter(({ start, length }) => start + length > 0 && start < beats).sort((a, b) => a.start - b.start);
+  }
+
   const list = [...styles, ...drumStyles].map(({ id, instrument, name, player }) => ({ id, instrument, name, player }));
-  return { buildSolo, rankStyles, defaultFeel, noteOffset, thinComping, planTurn, place, styles: list };
+  return { buildSolo, rankStyles, castFor, pickStyle, phrasesIn, defaultFeel, noteOffset, thinComping, planTurn, place, styles: list };
 });

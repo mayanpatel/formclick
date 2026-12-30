@@ -105,7 +105,7 @@ function createHarness() {
   assert.ok(initIndex > 0, "Expected app initialization at the end of app.js");
   ["walking.js", "comping.js", "library.js"].forEach((file) => vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context));
   vm.runInContext(source.slice(0, initIndex), context);
-  vm.runInContext("renderPosition = () => {}; requestWakeLock = () => {}; releaseWakeLock = () => {}", context);
+  vm.runInContext("renderPosition = () => {}; prepareSolo = () => {}; requestWakeLock = () => {}; releaseWakeLock = () => {}", context);
   elements.get("#count-in").value = "1";
 
   return {

@@ -251,6 +251,7 @@ const state = {
   playingLoop: "off",
   solo: null,
   soloKey: "",
+  soloCast: null,
   soloSeed: 1,
   nextNoteTime: 0,
   audioClockTime: 0,
@@ -1078,6 +1079,38 @@ function playPianoChord(time, notes, duration, velocity, level = 1) {
   return true;
 }
 
+// Players here with a famous recording of the song.
+const famousPlayers = {
+  autumnLeavesGm: ["evans", "lafaro", "cannonball"], // Portrait in Jazz, Somethin' Else
+  "std-someday-my-prince-will-come": ["evans", "lafaro"], // Portrait in Jazz
+  "std-what-is-this-thing-called-love": ["evans", "lafaro"], // Portrait in Jazz
+  "std-solar": ["evans", "lafaro"], // Sunday at the Village Vanguard
+  "std-so-what": ["evans", "cannonball", "chambers"], // Kind of Blue
+  "std-all-blues": ["evans", "cannonball", "chambers"], // Kind of Blue
+  "std-softly-as-in-a-morning-sunrise": ["kelly", "chambers", "rollins", "elvin"], // Kelly Blue, A Night at the Village Vanguard
+  "std-on-green-dolphin-street": ["kelly", "chambers"], // Kelly Blue
+  "std-bye-bye-blackbird": ["chambers", "philly"], // 'Round About Midnight
+  "std--round-midnight": ["monk", "chambers", "philly"],
+  "std-blue-monk": ["monk"],
+  "std-straight-no-chaser": ["monk"],
+  "std-st-thomas": ["rollins", "roach"], // Saxophone Colossus
+  "std-oleo": ["rollins"]
+};
+
+// Where each phrase of the melody starts and how long it lasts, in beats from bar 1. Never any notes.
+const melodyShapes = {
+  autumnLeavesGm: [[-3, 7], [5, 7], [13, 7], [21, 7], [29, 7], [37, 7], [45, 7], [53, 7], [62, 14], [77, 15], [93, 15], [109, 13]],
+  blueBossaCm: [[-1, 14], [15, 14], [31, 14], [47, 13]]
+};
+
+// The melody's phrases during this turn, so the solo can breathe where the tune does. Null when they aren't known.
+function getMelodyPhrases(turn, loop) {
+  const shape = state.beatsPerBar === 4 && melodyShapes[state.songPresetKey];
+  return shape ? window.FormClickSoloing.phrasesIn(shape, {
+    form: getTotalBars() * 4, loopStart: loop.start * 4, loopLength: loop.bars * 4, from: turn.startBar * 4, beats: turn.bars * 4
+  }) : null;
+}
+
 // Who solos on this turn of the band's, and in which style. Null when there's no solo to play.
 function chooseSoloist(index) {
   const all = window.FormClickSoloing.styles;
@@ -1093,9 +1126,40 @@ function chooseSoloist(index) {
 
   const turn = Math.floor(index / players.length); // this player's own turns so far
   const choices = all.filter((style) => style.instrument === instrument);
-  const style = choices.find(({ id }) => id === els.soloStyle.value)
-    || choices[(Math.floor(turn / 2) + state.soloSeed) % choices.length]; // two turns in each style, so an idea can be answered
-  return { turn, instrument, style: style.id };
+  const chosen = !inTurn && choices.find(({ id }) => id === els.soloStyle.value);
+  if (chosen) {
+    return { turn, instrument, style: chosen.id };
+  }
+
+  // Trading with one player, each musician gets two turns so an idea can be answered. Taking turns, a new one comes in each time.
+  // The choice is kept, so moving the tempo never changes the musician halfway through.
+  const stretch = Math.floor(turn / (players.length > 1 ? 1 : 2));
+  const key = [state.songPresetKey, state.formKey, state.beatsPerBar, state.soloSeed].join();
+  if (state.soloCast?.key !== key) {
+    state.soloCast = { key, picks: {} };
+  }
+  const slot = `${instrument} ${players.length} ${stretch}`;
+  state.soloCast.picks[slot] ||= window.FormClickSoloing.pickStyle(instrument, describeSong(), state.soloSeed, stretch);
+  return { turn, instrument, style: state.soloCast.picks[slot] };
+}
+
+// What kind of song this is, for choosing musicians who suit it.
+function describeSong() {
+  const preset = songPresets[state.songPresetKey];
+  const form = getTotalBars();
+  const chordAt = (bar) => window.FormClickWalking.parseChord(getWalkingChords(bar).find(Boolean));
+  const [first, fourth] = form % 12 ? [chordAt(0)] : [chordAt(0), chordAt(form / 3)]; // a blues moves up a fourth a third of the way in
+  const isBlues = first && fourth && (fourth.root - first.root + 12) % 12 === 5 && first.steps.third === 4
+    && (first.steps.seventh === 10 || /blues/i.test(preset?.title || ""));
+  const key = preset?.key || "";
+  return {
+    bpm: state.bpm,
+    beatsPerBar: state.beatsPerBar,
+    straight: isStraightFeel(),
+    blues: Boolean(isBlues),
+    minor: /minor|major/i.test(key) ? /minor/i.test(key) : first?.steps.third === 3,
+    known: famousPlayers[state.songPresetKey] || []
+  };
 }
 
 // The solo being played on the band's turn, and which beat of it this is.
@@ -1111,7 +1175,7 @@ function getSoloTurn(position) {
   const bars = getLoopChords();
   const beatsPerBar = state.beatsPerBar;
   const pace = [170, 190, 215, 235, 260].filter((limit) => state.bpm > limit).length; // faster tunes get fewer notes
-  const key = JSON.stringify([bars, turn, soloist, beatsPerBar, pace, isStraightFeel(), state.soloSeed]);
+  const key = JSON.stringify([bars, turn, soloist, beatsPerBar, pace, isStraightFeel(), state.soloSeed, state.songPresetKey, loop.start]);
   if (state.soloKey !== key) {
     state.soloKey = key;
     const chords = [];
@@ -1120,7 +1184,8 @@ function getSoloTurn(position) {
       chords.push(...Array.from({ length: bar < turn.bars ? beatsPerBar : 1 }, (_, beat) => names[beat] || ""));
     }
     state.solo = window.FormClickSoloing.buildSolo({
-      ...soloist, chords, bars: turn.bars, beatsPerBar, seed: state.soloSeed, bpm: state.bpm, straight: isStraightFeel()
+      ...soloist, chords, bars: turn.bars, beatsPerBar, seed: state.soloSeed, bpm: state.bpm, straight: isStraightFeel(),
+      shape: getMelodyPhrases(turn, loop)
     });
   }
   if (!state.solo) {
@@ -1131,6 +1196,7 @@ function getSoloTurn(position) {
   return {
     notes: state.solo,
     instrument: soloist.instrument,
+    style: window.FormClickSoloing.styles.find(({ id }) => id === soloist.style).player,
     beat: (barsPlayed - turn.startBar) * beatsPerBar + position.beatInBar - 1,
     beats: turn.bars * beatsPerBar
   };
@@ -1187,6 +1253,13 @@ function playSax(time, { notes: [pitch], length, velocity, grace, tied, vibrato 
   gain.connect(getPianoOutput()); // the same small room as the piano
   source.start(start, startOffset + (tied ? 0.09 : 0)); // a tied note skips the tongue
   source.stop(start + duration + 0.25);
+}
+
+// Works out the band's next solo a bar early, because a whole chorus takes long enough to make its first notes late.
+function prepareSolo(beatIndex) {
+  if (!getSoloTurn(getPositionFromBeat(beatIndex))) {
+    getSoloTurn(getPositionFromBeat(beatIndex + state.beatsPerBar));
+  }
 }
 
 function scheduleSolo(position, time) {
@@ -1486,6 +1559,7 @@ function scheduleBeat(beatIndex, time) {
   schedulePiano(position, time);
   scheduleDrums(position, time);
   scheduleSolo(position, time);
+  prepareSolo(beatIndex);
 
   const visualDelay = Math.max(0, (time - state.audioContext.currentTime) * 1000);
   scheduleVisualBeat(beatIndex, visualDelay);
@@ -1582,6 +1656,7 @@ async function startMetronome(options = {}) {
   state.usesAudio = true;
   state.audioClockTime = audio.currentTime;
   state.audioClockProgressMs = nowMs();
+  prepareSolo(state.activeBeatIndex);
   state.nextNoteTime = audio.currentTime + 0.08;
   state.timerId = startLoop(runScheduler, scheduler.lookaheadMs);
   state.audioNeedsReset = false;
@@ -1777,11 +1852,11 @@ function getTradingLabel(position) {
   return `Trading ${mode}: ${isTradingMuteBar(position) ? "you" : soloist || "band"}`;
 }
 
-// The style menu lists the chosen player's two styles. Taking turns always mixes them.
+// The style menu lists the chosen player's styles. Auto picks musicians who suit the song, and so does taking turns.
 function renderSoloStyles() {
   const choices = window.FormClickSoloing.styles.filter((style) => style.instrument === els.tradeWith.value);
   const chosen = choices.some((style) => style.id === els.soloStyle.value) ? els.soloStyle.value : "mix";
-  els.soloStyle.replaceChildren(new Option("Mix", "mix"), ...choices.map((style) => new Option(style.player, style.id)));
+  els.soloStyle.replaceChildren(new Option("Auto", "mix"), ...choices.map((style) => new Option(style.player, style.id)));
   els.soloStyle.value = chosen;
 }
 
