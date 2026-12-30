@@ -184,7 +184,7 @@
       const instrument = window.FormClickSoloing.styles.find(({ id }) => id === found.id).instrument;
       node.replaceChildren(
         make("div", { className: "card-head" }, picture(instrument, 30), make("div", {}, make("p", { className: "when" }, found.when), make("h3", {}, trading.playerName(found.id)))),
-        ...habits(found.id, keep));
+        ...habits(found.id, keep, true));
     });
     return node;
   }

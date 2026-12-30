@@ -171,8 +171,12 @@
 .habits button .pic { color: var(--gold); }
 .page .habits button[aria-pressed="true"], .habits button[aria-pressed="true"] { border-color: var(--gold); }
 .profile .habit-words { min-height: 2.9em; margin-top: 8px; color: #d0cdc2; font-size: 0.875rem; }
-.under-chart.icons { background: #222522; }
-@media (min-width: 620px) { .under-chart.icons .habits { grid-template-columns: repeat(4, 1fr); } }
+.under-chart .habits { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
+@media (max-width: 640px) {
+  .under-chart { padding: 4px 0 0; }
+  .under-chart .card-head h3 { font-size: 1rem; }
+  .page .under-chart .habits button { min-height: 64px; justify-content: flex-start; padding: 7px 2px; font-size: 0.75rem; line-height: 1.2; }
+}
 .trade-panel { gap: 6px; }
 .trade-panel .player-row { padding-block: 2px; }
 .trade-panel .player-row.open { padding-bottom: 4px; }
