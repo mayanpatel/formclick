@@ -39,6 +39,7 @@
 .turn-chip { flex: none; min-width: 124px; padding: 8px 14px; border-radius: 10px; background: #2c302b; color: var(--text); font-size: 1.25rem; font-weight: 700; line-height: 1.35; text-align: center; white-space: nowrap; }
 [data-kind="you"] .turn-chip { background: #7ca7d8; color: #0d1520; }
 .open-panel { display: none; }
+.open-panel svg { display: none; }
 .trade-row .row-controls { display: none; }
 .trade-aside { width: 350px; flex: none; align-self: stretch; box-sizing: border-box; margin: 0 -16px 0 0; padding: 16px 16px 20px; background: #191b1a; }
 .trade-panel { display: grid; gap: 14px; }
@@ -99,9 +100,16 @@
   .open-panel { display: block; }
 }
 @media (max-width: 640px) {
-  .turn-now { flex-basis: 100%; }
-  .turn-chip { min-width: 104px; padding: 8px 10px; font-size: 1.125rem; }
-  .page .open-panel { width: 100%; }
+  .trade-row { gap: 4px 8px; margin-bottom: 8px; }
+  .turn-now { min-height: 44px; flex: 1 1 0; gap: 10px; }
+  .turn-now > div { line-height: 1.25; }
+  .turn-now b { font-size: 0.875rem; }
+  .turn-now span { display: -webkit-box; font-size: 0.8125rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .turn-chip { min-width: 76px; padding: 6px 8px; font-size: 0.9375rem; }
+  .page .open-panel { display: flex; width: 44px; flex: none; align-items: center; justify-content: center; padding: 0; }
+  .open-panel svg { display: block; }
+  .open-panel span { display: none; }
+  .trade-row .trouble { order: 1; }
   .player .form-grid .bar-cell { min-height: 58px; }
   .player .form-grid .bar-root-label { margin-top: 14px; }
   .player .bar-cell .trace { right: 6px; bottom: 9px; left: 5px; height: 11px; }
