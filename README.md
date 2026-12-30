@@ -2,7 +2,7 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v3.6
+## Current Milestone: v3.7
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords.
 
@@ -15,7 +15,8 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Edit, Chords:** up to four chords in a bar, picked by root, type and extension.
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
-- **Practice tools:** click gaps, section loop, and trading 2s, 4s, 8s or choruses. The band drops out for your turns.
+- **Practice tools:** click gaps and section loop.
+- **Trading mode:** switch on Trading in Set up to trade 2s, 4s, 8s or choruses with the whole band, players in turn or one player. Each player has a style you can read as icons. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and nothing is recorded or sent anywhere.
 - **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, rudiments in time, phrasing, the melody map or trading), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
@@ -81,6 +82,12 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.7: Trading mode
+
+- Trading has a single switch in Set up and its own panel: turn length, who you trade with, and how they answer.
+- Piano, sax, bass and drum players with different styles solo over the changes, and can reply to your rhythm.
+- On narrower screens the panel opens over the chart from Trade settings.
 
 ### v3.6: Jazz drummer
 
@@ -448,4 +455,5 @@ Done when:
 - Drums: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios, played by Austin McMahon, hits shortened and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Brushes: [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums) by Karoryfer Samples, hits and sweeps shortened, mixed and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Saxophone: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus Brosowsky, notes evened out, shortened and compressed for this app, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Solo habits: measurements from the [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/) (Jazzomat Research Project), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Only totals are used, never the notes of a recorded solo.
 - Typeface: [Inter](https://github.com/rsms/inter) by The Inter Project Authors, [SIL Open Font License](https://openfontlicense.org).

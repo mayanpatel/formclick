@@ -61,6 +61,7 @@
       const button = document.createElement("button");
       button.type = "button";
       button.className = "pill";
+      button.dataset.for = select.id;
       button.setAttribute("aria-label", `${text}, turn off`);
       button.innerHTML = '<span></span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2.500 2.500l7 7M9.500 2.500l-7 7"/></svg>';
       button.firstChild.textContent = text;

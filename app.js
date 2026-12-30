@@ -507,7 +507,7 @@ function renderTradingModeOptions() {
 }
 
 function isTradingMuteBar(position) {
-  return core.isTradingMuteBar(position, els.practiceMode.value, getActiveLoopRange());
+  return !position.isCountIn && trading.turnAt(trading.barOf(position))?.who === "you";
 }
 
 // Everything stops for a drummer's turn. Anyone else keeps the band behind them.
@@ -521,7 +521,7 @@ function isSittingOut(player, position) {
     return true;
   }
 
-  if (els.practiceMode.value === "normal" || position.isCountIn || els.tradeWith.value === "band") {
+  if (!trading.on() || position.isCountIn) {
     return false;
   }
 
@@ -1108,38 +1108,6 @@ function getMelodyPhrases(turn, loop) {
   }) : null;
 }
 
-// Who solos on this turn of the band's, and in which style. Null when there's no solo to play.
-function chooseSoloist(index) {
-  const all = window.FormClickSoloing.styles;
-  const isOn = { piano: state.pianoEnabled, bass: els.rootEditEnabled.checked, drums: state.drumsEnabled, sax: els.saxVolume.value !== "0" };
-  const inTurn = els.tradeWith.value === "single";
-  const players = inTurn
-    ? ["piano", "sax", "bass", "drums"].filter((player) => isOn[player])
-    : [els.tradeWith.value];
-  const instrument = players[index % players.length];
-  if (!isOn[instrument]) {
-    return null;
-  }
-
-  const turn = Math.floor(index / players.length); // this player's own turns so far
-  const choices = all.filter((style) => style.instrument === instrument);
-  const chosen = !inTurn && choices.find(({ id }) => id === els.soloStyle.value);
-  if (chosen) {
-    return { turn, instrument, style: chosen.id };
-  }
-
-  // Trading with one player, each musician gets two turns so an idea can be answered. Taking turns, a new one comes in each time.
-  // The choice is kept, so moving the tempo never changes the musician halfway through.
-  const stretch = Math.floor(turn / (players.length > 1 ? 1 : 2));
-  const key = [state.songPresetKey, state.formKey, state.beatsPerBar, state.soloSeed].join();
-  if (state.soloCast?.key !== key) {
-    state.soloCast = { key, picks: {} };
-  }
-  const slot = `${instrument} ${players.length} ${stretch}`;
-  state.soloCast.picks[slot] ||= window.FormClickSoloing.pickStyle(instrument, describeSong(), state.soloSeed, stretch);
-  return { turn, instrument, style: state.soloCast.picks[slot] };
-}
-
 // What kind of song this is, for choosing musicians who suit it.
 function describeSong() {
   const preset = songPresets[state.songPresetKey];
@@ -1160,43 +1128,16 @@ function describeSong() {
 }
 
 // The solo being played on the band's turn, and which beat of it this is.
-function getSoloTurn(position) {
-  const loop = getActiveLoopRange();
-  const turn = els.tradeWith.value === "band" ? null
-    : core.getBandTurn(position, els.practiceMode.value, loop, getCurrentForm().sections.length);
-  const soloist = turn && chooseSoloist(turn.index);
-  if (!soloist) {
-    return null;
-  }
-
-  const bars = getLoopChords();
-  const beatsPerBar = state.beatsPerBar;
-  const pace = [170, 190, 215, 235, 260].filter((limit) => state.bpm > limit).length; // faster tunes get fewer notes
-  const key = JSON.stringify([bars, turn, soloist, beatsPerBar, pace, isStraightFeel(), state.soloSeed, state.songPresetKey, loop.start]);
-  if (state.soloKey !== key) {
-    state.soloKey = key;
-    const chords = [];
-    for (let bar = 0; bar <= turn.bars; bar += 1) {
-      const names = bars[(turn.startBar + bar) % bars.length] || ["?"];
-      chords.push(...Array.from({ length: bar < turn.bars ? beatsPerBar : 1 }, (_, beat) => names[beat] || ""));
-    }
-    state.solo = window.FormClickSoloing.buildSolo({
-      ...soloist, chords, bars: turn.bars, beatsPerBar, seed: state.soloSeed, bpm: state.bpm, straight: isStraightFeel(),
-      shape: getMelodyPhrases(turn, loop)
-    });
-  }
-  if (!state.solo) {
-    return null;
-  }
-
-  const barsPlayed = (position.chorus - 1) * loop.bars + position.barIndex - loop.start;
-  return {
-    notes: state.solo,
-    instrument: soloist.instrument,
-    style: window.FormClickSoloing.styles.find(({ id }) => id === soloist.style).player,
-    beat: (barsPlayed - turn.startBar) * beatsPerBar + position.beatInBar - 1,
-    beats: turn.bars * beatsPerBar
-  };
+function getSoloTurn(position, early = false) {
+  const turn = position.isCountIn ? null : trading.turnAt(trading.barOf(position));
+  const solo = turn && trading.soloFor(turn, early);
+  return solo?.notes ? {
+    notes: solo.notes,
+    instrument: solo.instrument,
+    style: solo.player,
+    beat: (trading.barOf(position) - turn.start) * state.beatsPerBar + position.beatInBar - 1,
+    beats: turn.bars * state.beatsPerBar
+  } : null;
 }
 
 // One line, blown rather than struck: some notes run together, long ones warm up, and leaned-on ones can scoop up from below.
@@ -1255,7 +1196,7 @@ function playSax(time, { notes: [pitch], length, velocity, grace, tied, vibrato 
 // Works out the band's next solo a bar early, because a whole chorus takes long enough to make its first notes late.
 function prepareSolo(beatIndex) {
   if (!getSoloTurn(getPositionFromBeat(beatIndex))) {
-    getSoloTurn(getPositionFromBeat(beatIndex + state.beatsPerBar));
+    getSoloTurn(getPositionFromBeat(beatIndex + state.beatsPerBar), true);
   }
 }
 
@@ -1557,6 +1498,7 @@ function scheduleBeat(beatIndex, time) {
   scheduleDrums(position, time);
   scheduleSolo(position, time);
   prepareSolo(beatIndex);
+  trading.markBeat(beatIndex, time);
 
   const visualDelay = Math.max(0, (time - state.audioContext.currentTime) * 1000);
   scheduleVisualBeat(beatIndex, visualDelay);
@@ -1583,6 +1525,11 @@ function runScheduler() {
     state.audioNeedsReset = true;
     pauseForAudioInterruption();
     return;
+  }
+
+  // A reply waits for as much of the player's turn as it can, but is ready before its first note is due.
+  if (state.beatIndex >= 0 && state.nextNoteTime < audioTime + scheduler.scheduleAheadSeconds + 0.12) {
+    getSoloTurn(getPositionFromBeat(state.beatIndex + state.playbackBeatOffset));
   }
 
   while (state.nextNoteTime < audioTime + scheduler.scheduleAheadSeconds) {
@@ -1653,6 +1600,7 @@ async function startMetronome(options = {}) {
   state.usesAudio = true;
   state.audioClockTime = audio.currentTime;
   state.audioClockProgressMs = nowMs();
+  trading.started(!Number.isFinite(initialBeatIndex));
   prepareSolo(state.activeBeatIndex);
   state.nextNoteTime = audio.currentTime + 0.08;
   state.timerId = startLoop(runScheduler, scheduler.lookaheadMs);
@@ -1686,6 +1634,7 @@ function stopMetronome({ preservePosition = false, resetAudio = true } = {}) {
   state.visualTimeoutIds.clear();
   state.isPlaying = false;
   state.usesAudio = false;
+  trading.stopped();
   if (resetAudio) {
     discardAudioContext();
     state.audioNeedsReset = false;

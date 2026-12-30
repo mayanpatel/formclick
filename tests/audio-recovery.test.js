@@ -103,10 +103,11 @@ function createHarness() {
   const source = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
   const initIndex = source.lastIndexOf("\ninit().catch");
   assert.ok(initIndex > 0, "Expected app initialization at the end of app.js");
-  ["walking.js", "comping.js", "library.js"].forEach((file) => vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context));
+  ["walking.js", "comping.js", "library.js", "trading.js"].forEach((file) => vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context));
   vm.runInContext(source.slice(0, initIndex), context);
   vm.runInContext("renderPosition = () => {}; prepareSolo = () => {}; requestWakeLock = () => {}; releaseWakeLock = () => {}", context);
   elements.get("#count-in").value = "1";
+  elements.get("#practice-mode").value = "normal";
 
   return {
     contexts,
