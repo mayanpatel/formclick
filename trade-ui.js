@@ -402,9 +402,7 @@
     });
     return node;
   };
-  // On a phone this is just the sliders picture, so the turn and the button share one line above the chart.
-  const openPanel = make("button", { type: "button", className: "open-panel", ariaLabel: "Trade settings" }, make("span", {}, "Trade settings"));
-  openPanel.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>');
+  const openPanel = make("button", { type: "button", className: "open-panel" }, "Trade settings");
   openPanel.addEventListener("click", openSheet);
   const row = make("div", { className: "trade-row" }, turnChip(), troubleNote(), openPanel);
   const stage = document.querySelector(".form-stage");
