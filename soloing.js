@@ -109,6 +109,36 @@
         lifts: ["1* 1t+ 1T+ 2+ 2t+ 2T+ 3^! 3t- 3T- 4- 4t- 4T- 5^! 5t- 5T- 6- 6&- 7-~", "1* 1&+ 2+ 2&^ 3- 3t+ 3T+ 4+ 4&^!~ 6- 6t- 6T- 7-", "1&* 2+ 2t+ 2T+ 3^! 3&- 4^! 4&- 5^!~ 6&- 7- 7&-"],
         ends: ["1*! 1t- 1T- 2- 2t- 2T- 3^ 3&- 4- 4&- 5-!~", "1&* 2^! 2t- 2T- 3- 3&- 4- 4&^ 5-~ 6&-.", "1* 1t+ 1T+ 2^!~ 3&- 4- 4t- 4T- 5- 6v!~"]
       }
+    },
+    {
+      id: "hancock", instrument: "piano", name: "Open and quick", player: "Herbie Hancock",
+      line: 0.4, low: 55, high: 81, centre: 70, outside: 0.05, displaces: true, touch: 0.97, late: 0.008,
+      4: {
+        short: ["1&* 2+ 2&- 3^!", "2* 2&- 3&^!.", "1&*. 2&=. 3+ 3&-~", "2&* 3- 3&- 4^!."],
+        ideas: ["1&* 2+ 2&+ 3- 3&- 4&^!.", "2* 2&- 3- 3&+ 4+ 4&^!~", "1&*. 2&=. 3^! 3&- 4- 4&-.", "2&* 3+ 3&- 4- 4&- 5- 5&^!.", "1* 1&- 2- 2&^ 3- 3&- 4-!."],
+        lifts: ["1* 1&+ 2+ 2&+ 3- 3&+ 4+ 4&+ 5+ 5&- 6+ 6&+ 7^!~", "1&*! 2- 2&- 3&^! 4- 4&- 5&^! 6- 6&- 7-~", "1* 1&- 2+ 2&+ 3- 3&- 4+ 4&+ 5^! 5&- 6- 6&- 7- 7&-!."],
+        ends: ["1* 1&- 2- 2&+ 3- 3&- 4- 4&^!. 6&*.", "1&* 2+ 2&- 3- 3&- 4- 4&+ 5-! 6&^!.", "2* 2&+ 3- 3&- 4- 4&- 5- 5&-~"]
+      }
+    },
+    {
+      id: "gordon", instrument: "sax", name: "Big and relaxed", player: "Dexter Gordon",
+      line: 0.4, doubles: 0.16, low: 50, high: 77, centre: 62, outside: 0, blue: true, slide: 0.35, touch: 1.04, late: 0.034, vibrato: true,
+      4: {
+        short: ["1* 1&+ 2+ 2&^!~", "1*! 2- 2&-!~", "1&* 2+ 3-!~", "1*! 1&= 2^! 2&-~"],
+        ideas: ["1* 1&+ 2+ 2&+ 3^!g~ 4&- 5- 5&- 6-~", "1*! 1&= 2+! 2&= 3+!~ 4&- 5-~", "1&* 2+ 2&^! 3- 3&- 4- 4&- 5-!~", "1*g~ 2&- 3- 3&+ 4+ 4&- 5-~", "2* 2&- 3- 3&+ 4^!~ 5&- 6-~"],
+        lifts: ["1* 1&+ 2+ 2&+ 3^! 3&- 4- 4&+ 5+ 5&+ 6^! 6&- 7- 7&-", "1*! 1&- 2+ 2&- 3+! 3&- 4+ 4&- 5+! 5&- 6+ 6&-!~", "1&* 2+ 2&+ 3+ 3&^!g~ 5- 5&- 6- 6&+ 7+ 7&-"],
+        ends: ["1*! 1&- 2- 2&- 3- 3&+ 4- 4&- 5-!g~", "1* 1&+ 2^! 2&- 3- 3&- 4- 4&-! 6*~", "1&*g~ 3- 3&- 4- 4&- 5-! 5&-."]
+      }
+    },
+    {
+      id: "brown", instrument: "bass", name: "Bluesy and solid", player: "Ray Brown",
+      line: 0.24, low: 31, high: 57, centre: 45, outside: -0.2, blue: true, touch: 1.06, late: 0.006, endsLow: true,
+      4: {
+        short: ["1*! 1t- 1T+ 2+ 2&-!", "1&* 2+! 2&= 3-!~", "1*! 2t- 2T- 3-!", "1* 1&+ 2^! 2&-."],
+        ideas: ["1*! 1t- 1T+ 2+ 2&-! 3&- 4- 4&+ 5-!~", "1&* 2+! 2&= 3-! 4* 4t+ 4T+ 5+! 5&-~", "1*! 1&= 2^! 2&- 3- 3t- 3T- 4- 5-!~", "1* 1&+ 2+ 2&+! 3&=! 4- 4&- 5-~"],
+        lifts: ["1* 1t+ 1T+ 2+! 2t- 2T- 3+! 3t+ 3T+ 4+! 4&- 5- 5t- 5T- 6- 6&-!", "1*! 1&- 2+! 2&- 3+! 3&- 4+ 4&+ 5^! 5&- 6- 6&- 7-~", "1* 1&+ 2+ 2&+ 3^! 3t- 3T- 4- 4&- 5+! 5t- 5T- 6-~"],
+        ends: ["1*! 1t- 1T- 2- 2&- 3+! 3t- 3T- 4- 4&- 5v!~", "1&* 2+! 2&- 3- 3&- 4- 4&+ 5-! 6&v!.", "1*! 1&= 2^! 2&- 3- 3&- 4- 5v!d~"]
+      }
     }
   ];
   const waltz = {
@@ -195,6 +225,31 @@
         rollEnds: ["1/z:2 3/S 3t/L 3T/L 4/C+K"],
         across: ["1/S 1T/K 2t/L 2T/K", "1/H 1t/H 1T/K 2/L"],
         time: ["1/d 1T/k 2/d+p 2T/d 3/d 3t/s"]
+      }
+    },
+    {
+      id: "blakey", instrument: "drums", name: "Rolls and thunder", player: "Art Blakey", late: 0.008,
+      4: {
+        calls: ["1/z:1.8 3/S 3&/K 4/S", "1/S 2&/S 3/K 4/z:0.9", "1/K 1t/H 1T/H 2/K 3/K 3t/L 3T/L 4/S", "1/X 2/X 2&/X 3&/K 4/S", "1/S 1&/S 2/z:1.8 4/S+K", "1/K 1T/S 2/K 2T/S 3/H 3T/L 4/K"],
+        tails: ["3/z:1.8 4&/S", "3/K 3t/L 3T/L 4/S", "3/S 3&/K 4/S+K", "3/H 3T/H 4/L 4T/K"],
+        bridges: ["1/K 1t/H 1T/H 2/K 2t/L 2T/L 3/K 3t/H 3T/H 4/K 4t/L 4T/L", "1/S+K 2/S 2T/s 3/S+K 4/S 4T/s", "1/z:2.8 4/S 4&/S+K"],
+        ends: ["1/z:2.8 4/S+K 5/C+K", "1/K 1t/H 1T/H 2/L 2T/L 3/z:1.8 5/C+K", "1/S 2/S 2T/S 3/S+K 3T/S 4/S+K 5/C+K"],
+        rolls: ["1/z:3 4/S 4&/K", "1/S 2/z:2.5 4&/S+K", "1/K 1&/S 2/z:2.8 5/C+K"],
+        longRolls: ["1/z:7 8/S+K", "1/S 1&/K 2/z:5.8 8/S 8&/K", "1/z:4 5/K 5t/H 5T/H 6/K 6t/L 6T/L 7/z:1.8"],
+        rollEnds: ["1/z:3.8 5/C+K", "1/S 1&/K 2/z:2.8 5/C+K"],
+        across: ["1/K 1t/H 1T/H 2/K 3/S", "1/X 1&/X 2&/K", "1/S 2/z:1.8"],
+        time: ["1/d+k 1T/d 2/d+p 2T/d 3/d+k 3T/d 4/d+p 4T/d", "1/d 2/d+p+X 2T/d 3/d 4/d+p+X 4T/d"]
+      },
+      3: {
+        calls: ["1/z:1.8 3/S 3&/K", "1/K 1t/H 1T/H 2/K 3/L", "1/S 2/z:1.8"],
+        tails: ["3/S+K", "3/K 3T/S", "3/z:0.9"],
+        bridges: ["1/K 1t/H 1T/H 2/K 2t/L 2T/L 3/K 3t/S 3T/S", "1/S+K 2/S 2T/s 3/S"],
+        ends: ["1/z:2.8 4/C+K", "1/K 1t/H 1T/H 2/L 2T/L 3/S 4/C+K"],
+        rolls: ["1/z:2 3/S+K", "1/S 2/z:1.8"],
+        longRolls: ["1/z:4.8 6/S+K"],
+        rollEnds: ["1/z:2.8 4/C+K"],
+        across: ["1/K 1T/H 2/L", "1/S 2/K"],
+        time: ["1/d+k 1T/d 2/d+p 2T/d 3/d"]
       }
     }
   ];
@@ -1175,7 +1230,11 @@
     lafaro: ({ beatsPerBar, minor, straight, bpm }) => (beatsPerBar === 3 ? 4 : 0) + (minor && !straight && bpm < 170 ? 2.5 : 0.5),
     philly: ({ straight, blues, bpm }) => (!straight && bpm >= 100 ? 2 : 0) + (blues ? 1 : 0) + (!straight && bpm >= 170 ? 1.5 : 0),
     roach: ({ straight, bpm }) => (straight ? 4 : 0) + (bpm < 100 ? 2 : 0.5),
-    elvin: ({ beatsPerBar, minor, straight, bpm }) => (beatsPerBar === 3 ? 4 : 0) + (minor && !straight && bpm < 170 ? 2.5 : 0.5)
+    elvin: ({ beatsPerBar, minor, straight, bpm }) => (beatsPerBar === 3 ? 4 : 0) + (minor && !straight && bpm < 170 ? 2.5 : 0.5),
+    hancock: ({ blues, straight, minor, bpm }) => (!blues && !straight && bpm >= 180 ? 3.5 : 0) + (straight ? 3 : 0) + (minor ? 1.5 : 0.5),
+    gordon: ({ blues, straight, minor, bpm }) => (blues ? 2.5 : 0) + (!straight && !minor && bpm >= 100 && bpm < 200 ? 3 : 0) + (bpm < 100 ? 3 : 0.5),
+    brown: ({ blues, straight, bpm }) => (blues ? 4 : 0) + (!straight && bpm >= 100 && bpm < 200 ? 2.5 : 0.5),
+    blakey: ({ blues, straight, bpm }) => (blues ? 3.5 : 0) + (!straight && bpm >= 100 && bpm < 190 ? 2.5 : 0)
   };
   function rankStyles(instrument, { bpm = 140, beatsPerBar = 4, straight = false, blues = false, minor = false } = {}) {
     const song = { bpm, beatsPerBar, straight, blues, minor };

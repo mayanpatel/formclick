@@ -125,11 +125,11 @@ assert.equal(turnAt(1, "normal"), null);
   }));
 }
 
-// Every instrument has someone different for different songs.
+// Every player is the best fit for at least one kind of song.
 ["piano", "sax", "bass", "drums"].forEach((instrument) => {
   const best = (song) => soloing.rankStyles(instrument, song)[0].id;
-  const picks = [{ bpm: 60 }, { bpm: 140 }, { bpm: 220 }, { bpm: 120, blues: true }, { bpm: 150, beatsPerBar: 3 }, { bpm: 140, straight: true, minor: true }, { bpm: 140, minor: true }].map(best);
-  assert.equal(new Set(picks).size, 3, `${instrument}: ${picks}`);
+  const picks = [{ bpm: 60 }, { bpm: 140 }, { bpm: 220 }, { bpm: 120, blues: true }, { bpm: 150, beatsPerBar: 3 }, { bpm: 140, straight: true, minor: true }, { bpm: 140, minor: true }, { bpm: 200, blues: true }].map(best);
+  assert.equal(new Set(picks).size, 4, `${instrument}: ${picks}`);
 });
 
 // Lines flow the way recorded ones do: longer phrases than before, and still some breaths.

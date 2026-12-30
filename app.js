@@ -1074,7 +1074,7 @@ function playPianoChord(time, notes, duration, velocity, level = 1) {
 
 // Players here with a famous recording of the song.
 const famousPlayers = {
-  autumnLeavesGm: ["evans", "lafaro", "cannonball"], // Portrait in Jazz, Somethin' Else
+  autumnLeavesGm: ["evans", "lafaro", "cannonball", "blakey"], // Portrait in Jazz, Somethin' Else
   "std-someday-my-prince-will-come": ["evans", "lafaro"], // Portrait in Jazz
   "std-what-is-this-thing-called-love": ["evans", "lafaro"], // Portrait in Jazz
   "std-solar": ["evans", "lafaro"], // Sunday at the Village Vanguard
@@ -1087,7 +1087,11 @@ const famousPlayers = {
   "std-blue-monk": ["monk"],
   "std-straight-no-chaser": ["monk"],
   "std-st-thomas": ["rollins", "roach"], // Saxophone Colossus
-  "std-oleo": ["rollins"]
+  "std-oleo": ["rollins"],
+  "std-a-night-in-tunisia": ["blakey"], // A Night in Tunisia
+  "std-stella-by-starlight": ["hancock"], // My Funny Valentine
+  "std-my-funny-valentine": ["hancock"], // My Funny Valentine
+  "std-body-and-soul": ["gordon"]
 };
 
 // Where each phrase of the melody starts and how long it lasts, in beats from bar 1. Never any notes.
