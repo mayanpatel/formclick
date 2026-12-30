@@ -446,8 +446,8 @@
     joinUp(blocks, { size, total, straight, share: (reply ? 0.2 : 0.5) * (style.plain ? 0.8 : style.sparse ? 0.3 : 1.3), random: chance(3), bpm });
     keepMoving(blocks, { style, total, straight, bpm, some, flow: feel.flow });
     if (like) followModel(blocks, { model, like, turn, bars, beatsPerBar, total, bpm, straight, some });
-    if (reply?.wait) blocks[0].notes = holdBack(blocks[0].notes, (first) => ({ ...first, beat: 0, part: "&" }));
     leanLine(blocks, { style, words, bars, beatsPerBar, total, bpm, straight, lean, some, fresh: (at) => parse(deal(words.ideas, seed * 7 + 5, pair + at)) });
+    if (reply?.wait) blocks[0].notes = holdBack(blocks[0].notes, (first) => ({ ...first, beat: 0, part: "&" }));
 
     // A recorded phrase covers more than an octave, peaks about a third of the way in and then comes down. So does this one.
     if (style.line) {
@@ -981,10 +981,6 @@
     });
 
     const all = blocks.flatMap(({ role, notes, ...part }) => settle(thin(notes, bpm, straight, 260), part, beatsPerBar * 2, total, true).map((note) => ({ ...note, role })));
-    if (reply?.wait) {
-      const kept = holdBack(all, (first) => ({ ...first, beat: 0, part: "&", roll: 0, hits: first.hits }));
-      all.splice(0, all.length, ...kept);
-    }
     const isFree = (from, to) => !all.some((note) => place(note) > from && place(note) < to) && !all.some((note) => note.roll && place(note) < to && place(note) + note.roll > from);
 
     // Lead across each join rather than starting again from nothing.
@@ -1015,6 +1011,10 @@
     if (!crashesEarly && !all.some((note) => note.beat === total) && colour() < 0.8) all.push({ beat: total, part: "", role: "end", hits: [{ drum: "crash", loud: true }, { drum: "kick", loud: true }] });
 
     leanDrums(all, { words, bars, beatsPerBar, total, bpm, straight, lean, some, fresh: (at) => call(at) });
+    if (reply?.wait) {
+      const kept = holdBack(all.sort(byPlace), (first) => ({ ...first, beat: 0, part: "&", roll: 0, hits: first.hits }));
+      all.splice(0, all.length, ...kept);
+    }
 
     const push = { lift: 0.04, peak: 0.08, reply: -0.08 };
     const behind = Math.max(0, lean("late")) * 0.04 + Math.min(0, lean("late")) * 0.025;
