@@ -264,7 +264,7 @@
     if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
       const result = problem("MicrophoneDenied", "The microphone was not allowed.", error);
       // Only Chromium says outright when the page around a frame forbids it, so flag the doubt elsewhere.
-      result.maybeBlockedByPage = root.self !== root.top;
+      result.maybeBlockedByPage = frameBlocks || root.self !== root.top;
       return result;
     }
     if (name === "NotFoundError" || name === "OverconstrainedError") return problem("MicrophoneNotFound", "No microphone was found.", error);
@@ -282,9 +282,8 @@
     if (root.isSecureContext === false) throw problem("MicrophoneUnsupported", "The microphone needs a secure (https) page.");
     if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) throw problem("MicrophoneUnsupported", "This browser has no microphone access.");
     const policy = root.document && (root.document.permissionsPolicy || root.document.featurePolicy);
-    if (policy && policy.allowsFeature && !policy.allowsFeature("microphone")) {
-      throw problem("MicrophoneBlockedByPage", "The page this is embedded in does not allow the microphone.");
-    }
+    // The page's own policy is only a hint: let the browser decide and report its answer.
+    const frameBlocks = Boolean(policy && policy.allowsFeature && !policy.allowsFeature("microphone"));
 
     if (audioContext.state !== "running") audioContext.resume().catch(function () {}); // while the tap still counts
 
