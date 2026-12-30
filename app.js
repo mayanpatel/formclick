@@ -1314,7 +1314,7 @@ function schedulePiano(position, time) {
         playPianoChord(time + half * offBeat * beatDuration, notes, Math.min(hit.length, 0.7) * beatDuration, hit.velocity * 0.72);
       }
     } else if (hit) {
-      playPianoChord(time + half * offBeat * beatDuration, hit.notes, hit.length * beatDuration, hit.velocity, solo ? 0.8 : 1); // lighter behind a bass solo
+      playPianoChord(time + half * offBeat * beatDuration, hit.notes, hit.length * beatDuration, hit.velocity, solo?.instrument === "bass" ? 0.45 : solo ? 0.8 : 1); // lighter behind a solo, and much lighter behind a bass solo
     }
   });
 }
@@ -1405,7 +1405,7 @@ function scheduleDrums(position, time) {
 
   const beatDuration = getBeatDuration();
   const offBeat = window.FormClickWalking.offBeat(state.bpm, isStraightFeel());
-  const quiet = getSoloTurn(position)?.instrument === "bass" ? 0.65 : 1; // room for a bass solo
+  const quiet = getSoloTurn(position)?.instrument === "bass" ? 0.4 : 1; // room for a bass solo
   getDrumHits(position).forEach(({ drum, at, velocity, length = 0 }) => {
     const place = at === 0.5 ? offBeat : at;
     // The ride stays right on the beat. The snare sits a touch behind it, as a drummer's left hand does.
