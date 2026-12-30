@@ -203,6 +203,7 @@ const els = {
   bassStyle: document.querySelector("#bass-style"),
   bassVolume: document.querySelector("#mixer-bass-volume"),
   pianoVolume: document.querySelector("#piano-volume"),
+  saxVolume: document.querySelector("#sax-volume"),
   drumsVolume: document.querySelector("#drums-volume"),
   bassOctave: document.querySelector("#bass-octave"),
   rootEditEnabled: document.querySelector("#root-edit-enabled"),
@@ -526,6 +527,10 @@ function isSittingOut(player, position) {
   }
 
   const solo = getSoloTurn(position);
+  if (els.tradeWith.value === "single" && (solo || isTradingMuteBar(position))) {
+    return !(solo?.instrument === "piano" && player === "piano"); // one player at a time, and the piano has its own left hand
+  }
+
   return solo?.instrument === "drums"
     || (solo?.instrument === player && player !== "piano")
     || (player === els.iPlay.value && els.tradeWith.value === player);
@@ -776,6 +781,23 @@ async function loadPianoSamples() {
   }
 }
 
+async function loadSaxSamples() {
+  const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OfflineContext || !window.FormClickSaxSamples) {
+    return;
+  }
+
+  try {
+    const audio = new OfflineContext(1, 1, 44100);
+    state.saxSamples = Object.fromEntries(await Promise.all(Object.entries(window.FormClickSaxSamples).map(async ([note, base64]) => {
+      const buffer = await decodeAudio(audio, base64);
+      return [note, { buffer, startOffset: findSampleStart(buffer) }];
+    })));
+  } catch (error) {
+    console.warn("Saxophone samples unavailable", error);
+  }
+}
+
 async function loadDrumSamples() {
   const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!OfflineContext || !window.FormClickDrumSamples) {
@@ -950,6 +972,7 @@ function getWalkingChords(barIndex) {
   return slots;
 }
 
+const SAX_LEVEL = 0.38;
 const PIANO_LEVEL = 0.47;
 
 // Built-in tunes usually played with even half-beats rather than swung ones.
@@ -1058,11 +1081,11 @@ function playPianoChord(time, notes, duration, velocity, level = 1) {
 // Who solos on this turn of the band's, and in which style. Null when there's no solo to play.
 function chooseSoloist(index) {
   const all = window.FormClickSoloing.styles;
-  const isOn = { piano: state.pianoEnabled, bass: els.rootEditEnabled.checked, drums: state.drumsEnabled };
-  let players = [els.tradeWith.value];
-  if (els.tradeWith.value === "turns") {
-    players = ["piano", "bass", "drums"].filter((player) => player !== els.iPlay.value && isOn[player]);
-  }
+  const isOn = { piano: state.pianoEnabled, bass: els.rootEditEnabled.checked, drums: state.drumsEnabled, sax: els.saxVolume.value !== "0" };
+  const inTurn = els.tradeWith.value === "band" || els.tradeWith.value === "single";
+  const players = inTurn
+    ? ["piano", "sax", "bass", "drums"].filter((player) => player !== els.iPlay.value && isOn[player])
+    : [els.tradeWith.value];
   const instrument = players[index % players.length];
   if (!isOn[instrument]) {
     return null;
@@ -1113,6 +1136,59 @@ function getSoloTurn(position) {
   };
 }
 
+// One line, blown rather than struck: some notes run together, long ones warm up, and leaned-on ones can scoop up from below.
+function playSax(time, { notes: [pitch], length, velocity, grace, tied, vibrato }, beatDuration) {
+  const audio = state.audioContext;
+  const samples = state.saxSamples;
+  const volume = Number(els.saxVolume.value) / 100;
+  if (!audio || !samples || volume === 0) {
+    return;
+  }
+
+  const sampleNote = core.getNearestSampleNote(pitch, Object.keys(samples).map(Number));
+  const { buffer, startOffset } = samples[sampleNote];
+  const source = audio.createBufferSource();
+  const tone = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  const duration = length * beatDuration;
+  const level = SAX_LEVEL * volume * velocity * velocity;
+  const attack = tied ? 0.03 : 0.012;
+  const start = tied ? Math.max(audio.currentTime, time - 0.012) : time;
+  source.buffer = buffer;
+  source.playbackRate.setValueAtTime(Math.pow(2, (pitch - sampleNote) / 12), start);
+  tone.type = "lowpass"; // softer notes are darker
+  tone.frequency.value = 1500 + 5200 * velocity * velocity;
+  tone.Q.value = 0.2;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(level, start + attack);
+  if (duration > 0.45) {
+    gain.gain.linearRampToValueAtTime(level * 0.8, start + duration); // a held note relaxes
+  } else {
+    gain.gain.setValueAtTime(level, start + Math.max(attack, duration));
+  }
+  gain.gain.setTargetAtTime(0, start + Math.max(attack + 0.02, duration), 0.028);
+  if (grace) {
+    source.detune.setValueAtTime(-110, start);
+    source.detune.linearRampToValueAtTime(0, start + 0.09);
+  }
+  if (vibrato && duration > 0.4) {
+    const wobble = audio.createOscillator();
+    const depth = audio.createGain();
+    wobble.frequency.value = 5.3;
+    depth.gain.setValueAtTime(0, start + 0.22);
+    depth.gain.linearRampToValueAtTime(16, start + 0.6);
+    wobble.connect(depth);
+    depth.connect(source.detune);
+    wobble.start(start);
+    wobble.stop(start + duration + 0.2);
+  }
+  source.connect(tone);
+  tone.connect(gain);
+  gain.connect(getPianoOutput()); // the same small room as the piano
+  source.start(start, startOffset + (tied ? 0.09 : 0)); // a tied note skips the tongue
+  source.stop(start + duration + 0.25);
+}
+
 function scheduleSolo(position, time) {
   const solo = position.isCountIn ? null : getSoloTurn(position);
   if (!solo) {
@@ -1122,7 +1198,7 @@ function scheduleSolo(position, time) {
   const beatDuration = getBeatDuration();
   solo.notes.forEach((note) => {
     // A last note on beat 1 of the player's turn is set going from the beat before, while it's still the band's.
-    const early = note.beat === solo.beats ? 1 : 0;
+    const early = note.beat >= solo.beats ? 1 : 0;
     if (note.beat - early !== solo.beat) {
       return;
     }
@@ -1130,6 +1206,10 @@ function scheduleSolo(position, time) {
     const start = time + (early + window.FormClickSoloing.noteOffset(note, state.bpm, isStraightFeel())) * beatDuration;
     if (solo.instrument === "drums") {
       playDrum(start, note.drum, note.velocity, 0, "sticks");
+      return;
+    }
+    if (solo.instrument === "sax") {
+      playSax(start, note, beatDuration);
       return;
     }
     if (solo.instrument === "bass") {
@@ -1737,8 +1817,9 @@ function renderActiveSummaries() {
 
   const tradingActive = els.practiceMode.value !== "normal";
   [els.iPlay, els.tradeWith, els.soloStyle].forEach((control) => {
-    control.closest(".chip").hidden = !tradingActive || (control === els.soloStyle && ["turns", "off"].includes(els.tradeWith.value));
+    control.closest(".chip").hidden = !tradingActive || (control === els.soloStyle && ["band", "single", "off"].includes(els.tradeWith.value));
   });
+  document.querySelector('[data-sound="Sax"]').hidden = !tradingActive || !["band", "single", "sax"].includes(els.tradeWith.value) || els.iPlay.value === "sax";
   els.tradingSummary.hidden = !tradingActive;
   els.tradingSummary.textContent = tradingActive ? getTradingLabel(getPositionFromBeat(state.activeBeatIndex)) : "";
   els.tradingSummary.classList.toggle("is-your-turn", tradingActive && isTradingMuteBar(getPositionFromBeat(state.activeBeatIndex)));
@@ -3216,6 +3297,8 @@ function getPracticeSnapshot() {
       pianoStyle: state.pianoStyle === "held" ? "held" : "auto",
       drumsEnabled: Boolean(state.drumsEnabled),
       drumsVolume: els.drumsVolume.value,
+      saxVolume: els.saxVolume.value,
+      beforeTrading: state.beforeTrading,
       drumsStyle: state.drumsStyle === "brushes" ? "brushes" : "sticks",
       bassOctave: els.bassOctave.value,
       bassEnabled: els.rootEditEnabled.checked,
@@ -3297,7 +3380,7 @@ function applyPracticeSnapshot(snapshot) {
   setSelectValue(els.practiceMode, getOfferedTradingMode(snapshot.controls?.practiceMode, getTradingOptionsForForm()));
   setSelectValue(els.clickGaps, snapshot.controls?.clickGaps ?? "off");
   setSelectValue(els.iPlay, snapshot.controls?.iPlay ?? "drums");
-  setSelectValue(els.tradeWith, snapshot.controls?.tradeWith ?? "turns");
+  setSelectValue(els.tradeWith, snapshot.controls?.tradeWith ?? "band");
   renderSoloStyles();
   setSelectValue(els.soloStyle, snapshot.controls?.soloStyle ?? "mix");
   setSelectValue(els.clickMode, snapshot.controls?.clickMode === "barline" ? "beatOne" : snapshot.controls?.clickMode);
@@ -3321,6 +3404,8 @@ function applyPracticeSnapshot(snapshot) {
   state.pianoEnabled = snapshot.controls?.pianoEnabled ?? false;
   state.pianoStyle = snapshot.controls?.pianoStyle === "held" ? "held" : "auto";
   els.drumsVolume.value = snapshot.controls?.drumsVolume ?? 70;
+  els.saxVolume.value = snapshot.controls?.saxVolume ?? 70;
+  state.beforeTrading = snapshot.controls?.beforeTrading ?? null;
   state.drumsEnabled = snapshot.controls?.drumsEnabled ?? false;
   state.drumsStyle = snapshot.controls?.drumsStyle === "brushes" ? "brushes" : "sticks";
 
@@ -3487,7 +3572,6 @@ function bindEvents() {
   });
 
   // Trading brings in everyone but you. After that, the mixer is left as the player sets it.
-  let beforeTrading = null; // who was playing, to go back to afterwards
   const isPlayerOn = { piano: () => Boolean(state.pianoEnabled), bass: () => els.rootEditEnabled.checked, drums: () => Boolean(state.drumsEnabled) };
   const switchPlayer = (player, on) => {
     if (on === isPlayerOn[player]()) return;
@@ -3495,9 +3579,13 @@ function bindEvents() {
     else if (player === "drums") state.drumsEnabled = on;
     else setBassEnabled(on);
   };
-  const gatherBand = () => Object.keys(isPlayerOn).forEach((player) => {
-    switchPlayer(player, player !== els.iPlay.value || els.tradeWith.value === player); // two of the same can trade
-  });
+  // Trade with one player and only that player is switched on. The mixer can still bring others in.
+  const gatherBand = () => {
+    const chosen = els.tradeWith.value;
+    Object.keys(isPlayerOn).forEach((player) => {
+      switchPlayer(player, chosen in isPlayerOn || chosen === "sax" ? player === chosen : player !== els.iPlay.value);
+    });
+  };
   const bandChanged = () => {
     renderSoloStyles();
     renderCustomRootLabels();
@@ -3505,17 +3593,17 @@ function bindEvents() {
   };
   els.practiceMode.addEventListener("change", () => {
     const isTrading = els.practiceMode.value !== "normal";
-    if (isTrading && !beforeTrading) {
-      beforeTrading = Object.fromEntries(Object.entries(isPlayerOn).map(([player, isOn]) => [player, isOn()]));
+    if (isTrading && !state.beforeTrading) {
+      state.beforeTrading = Object.fromEntries(Object.entries(isPlayerOn).map(([player, isOn]) => [player, isOn()]));
       gatherBand();
-    } else if (!isTrading && beforeTrading) {
-      ["drums", els.iPlay.value].filter((player) => player in beforeTrading).forEach((player) => switchPlayer(player, beforeTrading[player]));
-      beforeTrading = null;
+    } else if (!isTrading && state.beforeTrading) {
+      Object.keys(isPlayerOn).forEach((player) => switchPlayer(player, state.beforeTrading[player] ?? isPlayerOn[player]()));
+      state.beforeTrading = null;
     }
     bandChanged();
   });
   els.practiceMode.addEventListener("focus", () => {
-    if (els.practiceMode.value === "normal") beforeTrading = null; // loading a song can switch trading off
+    if (els.practiceMode.value === "normal") state.beforeTrading = null; // loading a song can switch trading off
   });
   [els.iPlay, els.tradeWith].forEach((control) => control.addEventListener("change", () => {
     gatherBand();
@@ -3543,7 +3631,7 @@ function bindEvents() {
     }
     syncCueMenu();
   });
-  [els.clickMode, els.countIn, els.cueInterval, els.bassStyle, els.bassOctave, els.clickVolume, els.cueVolume, els.bassVolume, els.pianoVolume, els.drumsVolume].forEach((control) => {
+  [els.clickMode, els.countIn, els.cueInterval, els.bassStyle, els.bassOctave, els.clickVolume, els.cueVolume, els.bassVolume, els.pianoVolume, els.drumsVolume, els.saxVolume].forEach((control) => {
     control.addEventListener("change", () => {
       renderActiveSummaries();
       if ([els.bassStyle, els.bassOctave, els.bassVolume].includes(control)) {
@@ -3571,6 +3659,7 @@ async function init() {
   loadBassSamples();
   loadPianoSamples();
   loadDrumSamples();
+  loadSaxSamples();
   await loadSongPresets();
   setBpm(state.bpm);
   const restored = applyPracticeSnapshot(readStorage(storageKeys.current, null));

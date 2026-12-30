@@ -44,11 +44,11 @@ soloing.styles.forEach(({ id, instrument }) => [4, 3].forEach((beatsPerBar) => c
     if (last.beat === total) assert.equal(last.part, "", `${where}: lands after beat 1`);
     assert.ok(last.beat >= total - beatsPerBar * 2, `${where}: stops too early`);
     if (instrument === "drums") {
-      notes.forEach((note) => assert.ok(["snare", "cross", "htom", "ltom", "kick", "crash"].includes(note.drum), where));
+      notes.forEach((note) => assert.ok(["snare", "cross", "htom", "ltom", "kick", "crash", "ride", "pedal", "buzz"].includes(note.drum), where));
       continue;
     }
     notes.forEach((note, index) => {
-      note.notes.forEach((pitch) => assert.ok(instrument === "bass" ? pitch >= 28 && pitch <= 57 : pitch >= 53 && pitch <= 78, `${where}: out of range ${pitch}`));
+      note.notes.forEach((pitch) => assert.ok(instrument === "bass" ? pitch >= 28 && pitch <= 57 : pitch >= 53 && pitch <= 81, `${where}: out of range ${pitch}`));
       if (index) assert.ok(notes[index - 1].beat + soloing.place({ beat: 0, part: notes[index - 1].part }) + notes[index - 1].length <= note.beat + soloing.place({ beat: 0, part: note.part }) + 0.01, `${where}: overlaps`);
     });
     if (length > 2) assert.ok(notes.reduce((sum, note) => sum + note.length, 0) < total, `${where}: too busy`);
@@ -86,3 +86,20 @@ assert.deepEqual(turnAt(17, "trade8"), { startBar: 16, bars: 8, index: 1 });
 assert.deepEqual(turnAt(25, "tradeChoruses"), { startBar: 24, bars: 12, index: 1 });
 assert.deepEqual(turnAt(9, "tradeSections"), { startBar: 8, bars: 4, index: 1 });
 assert.equal(turnAt(1, "normal"), null);
+
+// The feel settings do what they say.
+{
+  const chords8 = turnChords(charts[0], 0, 8);
+  const seeds = Array.from({ length: 40 }, (_, index) => index + 1);
+  const count = (style, feel, of) => seeds.reduce((sum, seed) => sum + of(soloing.buildSolo({ style, chords: chords8, bars: 8, seed, feel })), 0);
+  const hits = (name) => (solo) => solo.filter((note) => note.drum === name).length;
+  soloing.styles.forEach(({ id }) => assert.ok(count(id, { busy: 0 }, (solo) => solo.length) < count(id, { busy: 1 }, (solo) => solo.length), `${id}: busy`));
+  ["philly", "roach"].forEach((id) => {
+    assert.equal(count(id, { rolls: 0 }, hits("buzz")), 0);
+    assert.ok(count(id, { rolls: 1 }, hits("buzz")) > count(id, { rolls: 0.3 }, hits("buzz")));
+    assert.ok(count(id, { cymbals: 1 }, hits("ride")) > count(id, { cymbals: 0 }, hits("ride")));
+  });
+  // Connected solos have something sounding across more of the joins between phrases.
+  const crossed = (solo) => [8, 16, 24].filter((join) => solo.some((note) => Math.abs(note.beat + soloing.place({ beat: 0, part: note.part }) - join) < 1.01 && note.beat < join)).length;
+  ["kelly", "cannonball", "desmond", "chambers"].forEach((id) => assert.ok(count(id, { across: 1 }, crossed) > count(id, { across: 0 }, crossed), `${id}: over the bar line`));
+}

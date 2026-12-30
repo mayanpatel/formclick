@@ -81,13 +81,16 @@
                 <option value="drums" selected>Drums</option>
                 <option value="piano">Piano</option>
                 <option value="bass">Bass</option>
+                <option value="sax">Saxophone</option>
                 <option value="other">Something else</option>
                               </select></label><label class="chip" hidden><span class="chip-name">Trade with</span><span class="chip-said" data-said="trade-with" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="trade-with">
-                <option value="turns" selected>Everyone in turn</option>
+                <option value="band" selected>Whole band</option>
+                <option value="single">One at a time</option>
                 <option value="piano">Piano</option>
                 <option value="bass">Bass</option>
                 <option value="drums">Drums</option>
-                <option value="off">No solos</option>
+                <option value="sax">Saxophone</option>
+                <option value="off">Band, no solos</option>
                               </select></label><label class="chip" hidden><span class="chip-name">Style</span><span class="chip-said" data-said="solo-style" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="solo-style">
                 <option value="mix" selected>Mix</option>
                               </select></label></div>
@@ -100,6 +103,7 @@
               </select></label></div></div>
           <div class="sound" data-sound="Piano"><label class="sound-name" for="piano-volume-mute">Piano</label><button id="piano-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute piano"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="piano-volume" type="range" min="0" max="100" step="1" value="65" aria-label="Piano volume"><output aria-hidden="true">65</output><div class="sound-more"><div class="switch" role="group" aria-label="Piano rhythm"><button type="button" data-piano-style="auto" aria-pressed="true">Auto</button><button type="button" data-piano-style="held" aria-pressed="false">Held chords</button></div></div></div>
           <div class="sound" data-sound="Drums"><label class="sound-name" for="drums-volume-mute">Drums</label><button id="drums-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute drums"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="drums-volume" type="range" min="0" max="100" step="1" value="0" aria-label="Drums volume"><output aria-hidden="true">0</output><div class="sound-more"><div class="switch" role="group" aria-label="Drum sound"><button type="button" data-drums-style="sticks" aria-pressed="false">Sticks</button><button type="button" data-drums-style="brushes" aria-pressed="false">Brushes</button></div></div></div>
+          <div class="sound" data-sound="Sax" hidden><label class="sound-name" for="sax-volume-mute">Sax</label><button id="sax-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute sax"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="sax-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Sax volume"><output aria-hidden="true">70</output></div>
           <div class="sound" data-sound="Click"><label class="sound-name" for="click-volume-mute">Click</label><button id="click-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute click"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="click-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Click volume"><output aria-hidden="true">70</output></div>
           <div class="sound" data-sound="Cues"><label class="sound-name" for="cue-volume-mute">Cues</label><button id="cue-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute cues"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="cue-volume" type="range" min="0" max="100" step="1" value="85" aria-label="Cues volume"><output aria-hidden="true">85</output></div>
         </div><div hidden><select id="bass-style">
@@ -255,6 +259,7 @@
     <script src="bass-samples.js?v=3.6"></script>
     <script src="piano-samples.js?v=3.6"></script>
     <script src="drum-samples.js?v=3.6"></script>
+    <script src="sax-samples.js?v=3.6"></script>
     <script src="brush-samples.js?v=3.6"></script>
     <script src="walking.js?v=3.6"></script>
     <script src="comping.js?v=3.6"></script>
