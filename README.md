@@ -16,7 +16,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
 - **Practice tools:** click gaps and section loop.
-- **Trading mode:** switch on Trading in Set up to trade 2s, 4s, 8s or choruses with the whole band, players in turn or one player. Each player has a style you can read as icons. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and nothing is recorded or sent anywhere.
+- **Trading mode:** tap Trade and switch it on to trade 2s, 4s, 8s or choruses with the whole band, players in turn or one player. Each player has a style you can read as icons. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and nothing is recorded or sent anywhere.
 - **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, rudiments in time, phrasing, the melody map or trading), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
@@ -82,6 +82,12 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.8: Trade button
+
+- Trade is its own button beside Edit. The switch and every trading setting are behind it, and the button stays lit while trading is on.
+- On iPad and desktop the button shows and hides the panel beside the chart. On narrower screens it opens over the chart.
+- Set up no longer has a Trading switch.
 
 ### v3.7: Trading mode
 

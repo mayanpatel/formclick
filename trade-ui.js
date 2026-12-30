@@ -87,7 +87,8 @@
   // What's happening, in words, for every version.
   function status() {
     if (!trading.on()) return { kind: "off", chip: "Trading is off", main: "Choose a length to start trading", sub: "" };
-    const bar = here();
+    const at = here();
+    const bar = at === null ? null : Math.max(0, at); // the first beat is drawn a moment before it sounds
     if (bar === null) {
       const first = trading.turnsBetween(0, trading.roundBars()).find(({ who }) => who === "you");
       return { kind: "stopped", chip: "Ready", main: "Press play", sub: first ? (first.start ? `The band starts. You come in at bar ${formBar(first.start)}.` : "You start, straight after the count-in.") : "Give yourself a turn to join in." };
@@ -364,15 +365,22 @@
   const replies = make("div", { className: "stack" },
     chip("What they pick up on", () => [["idea", "One motif I played"], ["shape", "My overall shape"]], option("follow").get, option("follow").put), want);
   const playing = make("details", { className: "how" }, make("summary", {}, "How they play", icon(CHEV)), replies, fineTune());
-  const panel = make("div", { className: "trade-panel" },
-    make("div", { className: "panel-head" }, make("h2", {}, "Trade"), panelStatus),
+  // Trading is switched on here, with everything else about it, so there is one place to look.
+  const switchSaid = make("span");
+  const toggle = make("button", { type: "button", className: "trade-switch", role: "switch", ariaLabel: "Trading" }, switchSaid, make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
+  const about = make("p", { className: "trade-about" }, "Swap solos with the band. They play, then it's your turn.");
+  const settings = make("div", { className: "trade-settings" },
     segment("Trade length", () => lengths(), length.get, length.put),
     hears,
     make("div", { className: "stack" }, make("h3", {}, "You trade with"),
       segment("Trade with", () => [["band", "Whole band"], ["single", "Take turns"], ["one", "One player"]], () => (["band", "single"].includes(partner.get()) ? partner.get() : "one"), (value) => { openRow = null; changing = null; partner.put(value === "one" ? "piano" : value); }),
       ...Object.keys(INSTRUMENT).map(playerRow)),
     playing);
+  const panel = make("div", { className: "trade-panel" },
+    make("div", { className: "panel-head" }, make("h2", {}, "Trade"), panelStatus, toggle), about, settings);
   paints.push(() => {
+    settings.hidden = !trading.on();
+    about.hidden = trading.on();
     // Replies only mean something when someone is listening, and the whole band doesn't answer back.
     replies.hidden = trading.options.listen === "off";
     playing.hidden = partner.get() === "band"; // nobody solos, so there's no style to set
@@ -380,7 +388,7 @@
     // Carrying on the shape of a turn decides the reply by itself.
     want.hidden = trading.options.follow === "shape";
     const now = status();
-    panelStatus.textContent = now.kind === "you" ? `Your turn, ${plural(now.left, "bar")} left` : now.soon || "";
+    panelStatus.textContent = now.kind === "off" ? "" : now.kind === "you" ? `Your turn, ${plural(now.left, "bar")} left` : now.soon || "";
   });
 
   const sheetBody = make("div", { className: "sheet-body" });
@@ -402,11 +410,7 @@
     });
     return node;
   };
-  // On a phone this is just the sliders picture, so the turn and the button share one line above the chart.
-  const openPanel = make("button", { type: "button", className: "open-panel", ariaLabel: "Trade settings" }, make("span", {}, "Trade settings"));
-  openPanel.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>');
-  openPanel.addEventListener("click", openSheet);
-  const row = make("div", { className: "trade-row" }, turnChip(), troubleNote(), openPanel);
+  const row = make("div", { className: "trade-row" }, turnChip(), troubleNote());
   const stage = document.querySelector(".form-stage");
   const wrap = make("div", { className: "stage-wrap" });
   const aside = make("aside", { className: "trade-aside", ariaLabel: "Trade settings" });
@@ -449,34 +453,50 @@
     trading.tap(colour, event.timeStamp);
   });
 
-  // ---- Set up only switches trading on or off. Everything else about it is in the panel. ----
+  // ---- The Trade button opens all of it, and stays lit while trading is on ----
   const LENGTH = "formclick-trade-length-v1";
-  const stored = () => { try { return localStorage.getItem(LENGTH); } catch { return null; } };
-  const toggle = make("button", { type: "button", className: "chip trade-switch", role: "switch" },
-    make("span", { className: "chip-name" }, "Trading"), make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
-  els.practiceMode.closest(".chip").after(toggle);
+  const PANEL = "formclick-trade-panel-v1";
+  const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window */ } };
+  const button = document.querySelector("#trade-button");
+  let beside = stored(PANEL); // whether the panel stands beside the chart, on screens with the room. Not chosen yet: while trading is on.
+  const isBeside = () => (beside === null ? trading.on() : beside === "open");
+  button.addEventListener("click", () => {
+    if (narrow.matches) { openSheet(); return; }
+    beside = isBeside() ? "closed" : "open";
+    store(PANEL, beside);
+    refresh();
+  });
+  // The chart has the screen to itself while it's being edited.
+  els.editToggle.addEventListener("click", () => queueMicrotask(() => { button.disabled = Boolean(state.isEditing); }));
   toggle.addEventListener("click", () => {
     const turningOn = !trading.on();
     const touring = document.body.classList.contains("tour-on");
-    const saved = stored();
+    const saved = stored(LENGTH);
     const last = lengths().some(([value]) => value === saved) ? saved : null; // "Sections" isn't offered on every song
     length.put(turningOn ? (!touring && last) || "trade4" : "normal");
     // The first time, everyone takes turns. The tour trades with the whole band.
     if (turningOn && !touring && !last) partner.put("single");
     refresh();
-    if (turningOn && !touring && narrow.matches) openSheet();
+    // The tour's next step is out on the chart.
+    if (turningOn && touring && sheet.open) sheet.close();
   });
   paints.push(() => {
-    toggle.setAttribute("aria-checked", String(trading.on()));
-    document.body.classList.toggle("trade-off", !trading.on());
-    if (!trading.on() && sheet.open) sheet.close();
-    if (trading.on() && !document.body.classList.contains("tour-on")) { try { localStorage.setItem(LENGTH, els.practiceMode.value); } catch { /* private window */ } }
+    const on = trading.on();
+    toggle.setAttribute("aria-checked", String(on));
+    switchSaid.textContent = on ? "On" : "Off";
+    button.classList.toggle("is-trading", on);
+    button.setAttribute("aria-label", on ? "Trade, on" : "Trade");
+    button.setAttribute("aria-expanded", String(narrow.matches ? sheet.open : isBeside()));
+    aside.hidden = !isBeside();
+    document.body.classList.toggle("trade-off", !on);
+    if (on && !document.body.classList.contains("tour-on")) store(LENGTH, els.practiceMode.value);
   });
 
   aside.append(panel);
   document.body.append(sheet, pads);
   sheet.addEventListener("close", () => { aside.append(panel); refresh(); });
-  narrow.addEventListener("change", () => { if (!narrow.matches && sheet.open) sheet.close(); });
+  narrow.addEventListener("change", () => { if (!narrow.matches && sheet.open) sheet.close(); refresh(); });
 
   function refresh() {
     if (!state.initialized) return;
