@@ -1,687 +1,268 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Solo sliders</title>
-<meta name="claude:search" content="A test page for FormClick's made-up jazz solos. Pick one of twelve musicians on piano, saxophone, bass or drums, a length of 2, 4, 8 or 32 bars over Autumn Leaves or Blue Bossa, and move sliders to hear and see how the solo changes.">
-<style>
-@font-face{font-family:Inter;src:url("inter.woff2") format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:dark;--bg:#111;--panel:#191b1a;--soft:#262926;--line:#363b36;--ink:#f3f0e8;--dim:#b4b1a6;--gold:#d6b25e;--green:#6cc9ab;--blue:#7fb1ee}
-*{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-main{max-width:1180px;margin:auto;padding:24px max(16px,3vw) 48px}
-h1{margin:0;font-size:clamp(1.75rem,4vw,2.25rem);line-height:1.1;letter-spacing:-.025em;font-weight:600}
-h2{margin:0 0 10px;font-size:1rem;font-weight:600}
-button,select,input{font:inherit;color:inherit}
-button{border:0;cursor:pointer}
-:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
-.players{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:20px 0 0;padding:0;border:0}
-.players h2{color:var(--dim);font-size:.875rem;font-weight:500;margin-bottom:6px}
-.players button{display:block;width:100%;min-height:44px;margin-bottom:6px;padding:8px 12px;border-radius:8px;background:var(--soft);text-align:start;line-height:1.3}
-.players button[aria-pressed=true],.lengths button[aria-pressed=true]{background:var(--gold);color:#17130a}
-.bar-top{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 16px;padding:12px 0;background:var(--bg)}
-.play{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:var(--gold);color:#17130a}
-.play:disabled{opacity:.45;cursor:default}
-.play svg{width:24px;height:24px}
-.play.on{background:var(--soft);color:var(--ink)}
-.lengths{display:flex;gap:4px;padding:4px;border-radius:10px;background:var(--panel)}
-.lengths button{min-width:48px;min-height:44px;padding:0 10px;border-radius:7px;background:none}
-.plain{min-height:44px;padding:0 14px;border-radius:8px;background:var(--soft)}
-select.plain{appearance:none;padding-inline-end:34px;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23b4b1a6' stroke-width='1.75'%3E%3Cpath d='M2 4 6 8 10 4'/%3E%3C/svg%3E") no-repeat right 12px center}
-.tempo{display:flex;align-items:center;gap:10px;color:var(--dim)}
-.tempo input{width:120px}
-.tempo output{min-width:4.6em;color:var(--ink);font-variant-numeric:tabular-nums}
-.work{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
-.rules{padding:18px;border-radius:14px;background:var(--panel)}
-.rule{padding:10px 0;border-top:1px solid var(--line)}
-.rule:first-of-type{border-top:0}
-.rule label{display:flex;justify-content:space-between;font-weight:500}
-.rule output{color:var(--dim);font-weight:400;font-variant-numeric:tabular-nums}
-.rule.moved output{color:var(--gold)}
-.ends{display:flex;justify-content:space-between;color:var(--dim);font-size:.8125rem}
-input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--gold)}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.row .plain{flex:1 1 120px}
-.system{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-bottom:10px}
-.bar{position:relative;border-radius:6px;background:var(--panel);overflow:hidden}
-.bar.lit{background:#2b2718}
-.bar small{display:block;height:20px;padding:4px 7px 0;color:var(--gold);font-size:.75rem;line-height:16px;white-space:nowrap}
-.bar b{display:flex;justify-content:space-between;gap:4px;padding:0 7px;font-size:.8125rem;font-weight:500;color:var(--green);white-space:nowrap}
-.bar b span{color:var(--dim);font-weight:400}
-.pic{position:relative;height:100px;margin:4px 6px 8px}
-.long .pic{height:56px}
-.pic i{position:absolute;height:6px;border-radius:3px;background:var(--ink)}
-.pic i.loud{background:var(--gold)}
-.pic i.hit{width:8px;height:8px;border-radius:50%}
-.pic i.hit.quiet{width:5px;height:5px;margin:1.5px;opacity:.6}
-.pic i.roll{height:8px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 5px);border-radius:0}
-.pic u{position:absolute;bottom:-8px;height:3px;background:var(--blue);opacity:.75}
-.bar.new{box-shadow:inset 0 0 0 1px var(--blue)}
-.pic em{position:absolute;top:-40px;bottom:-8px;width:2px;background:var(--blue);display:none}
-.note{margin:4px 0 0;color:var(--dim);font-size:.875rem}
-.players button em:not([hidden]){display:block;font-style:normal;font-size:.75rem;color:var(--green)}
-.players button[aria-pressed=true] em{color:#17130a}
-#about{margin-top:20px;padding:18px;border-radius:14px;background:var(--panel)}
-#about h2{margin:0;font-size:1.25rem;letter-spacing:-.01em}
-#about>p{margin:4px 0 0}
-#about .dim{color:var(--dim);font-size:.9375rem}
-#about ul{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin:14px 0 0;padding:0;list-style:none}
-#about li{padding:10px 0;border-top:1px solid var(--line);line-height:1.4}
-#about li strong{display:block;font-weight:600}
-#about li a,.fits a{display:block;margin-top:2px;color:var(--dim);font-size:.8125rem;text-underline-offset:3px}
-#about b{font-weight:500}
-.fits{margin-top:28px}
-.fits h2{margin:0}
-.scroll{overflow-x:auto}
-table{width:100%;min-width:560px;margin-top:10px;border-collapse:collapse;font-size:.9375rem}
-th,td{padding:10px 12px 10px 0;border-top:1px solid var(--line);text-align:start;font-weight:400}
-thead th{border:0;color:var(--dim);font-size:.8125rem}
-tbody th{font-weight:500}
-#likeness{margin-bottom:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
-#likeness .note{margin:6px 0 0}
-[hidden]{display:none!important}
-footer a{color:inherit}
-.modes{display:flex;gap:4px;width:max-content;max-width:100%;margin-top:16px;padding:4px;border-radius:10px;background:var(--panel)}
-.modes button{min-height:44px;padding:0 16px;border-radius:7px;background:none}
-.modes button[aria-pressed=true]{background:var(--gold);color:#17130a}
-.setup{display:flex;flex-wrap:wrap;align-items:end;gap:12px 20px}
-.setup span{display:block;margin-bottom:4px;color:var(--dim);font-size:.875rem}
-.level{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--dim)}
-.level meter{width:90px;height:12px}
-#tip{max-width:70ch;margin:10px 0 0}
-#pad{display:block;width:100%;min-height:120px;margin-top:14px;border-radius:14px;background:var(--soft);font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none}
-#pad small{display:block;color:var(--dim);font-weight:400}
-#pad.down{background:#3a3420}
-.you{margin-top:18px}
-.you .pic{height:64px}
-.you .bar.idea{box-shadow:inset 0 0 0 2px var(--gold)}
-#them-title{margin:14px 0 0}
-#why{min-height:1.5em;margin:2px 0 8px;color:var(--gold)}
-#say{margin:6px 0 0;color:var(--dim)}
-footer{margin-top:28px;color:var(--dim);font-size:.8125rem}
-footer a{color:inherit;text-underline-offset:3px}
-@media(max-width:900px){.work.trading .rules{order:1}.work{grid-template-columns:minmax(0,1fr)}.work:not(.trading) .rules{order:-1}#sliders{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.rule:nth-of-type(2){border-top:0}}
-@media(max-width:620px){.setup>div{width:100%}.setup .lengths{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}#about ul{grid-template-columns:1fr}.players{grid-template-columns:1fr 1fr;gap:10px}.players button{font-size:.9375rem;padding-inline:10px}.bar-top{position:static}.tempo{flex:1 1 100%}.tempo input{flex:1}#sliders{gap:0 16px}.rule label{flex-direction:column}.rule output{font-size:.8125rem}.ends{font-size:.75rem}.pic i.hit{width:6px;height:6px}.pic i.hit.quiet{width:4px;height:4px;margin:1px}.bar small,.bar b{padding-inline:4px;font-size:.6875rem}.pic{margin-inline:4px}}
-</style>
-</head>
-<body>
-<main>
-<h1>Solo sliders</h1>
-<p id="say" role="status">Loading the sounds.</p>
-<div class="modes" id="modes" role="group" aria-label="What to do"><button type="button" data-value="shape">Shape a solo</button><button type="button" data-value="trade">Trade with me</button></div>
-<div class="players" id="players" role="group" aria-label="Musician"></div>
-<div class="bar-top">
-  <button class="play" id="play" type="button" disabled aria-label="Play"></button>
-  <div class="lengths" id="lengths" role="group" aria-label="Length in bars"></div>
-  <select class="plain" id="song" aria-label="Song"></select>
-  <button class="plain" id="shape" type="button" aria-pressed="true"></button>
-  <button class="plain" id="band" type="button" aria-pressed="true">Band on</button>
-  <button class="plain" id="another" type="button">New solo</button>
-  <button class="plain" id="fresh" type="button" aria-pressed="false">Repeat this solo</button>
-  <label class="tempo">Tempo <input id="tempo" type="range" min="60" max="280" step="2"><output id="tempo-out"></output></label>
-</div>
-<section class="trade" id="trade" hidden aria-label="Trade">
-  <div class="setup">
-    <div><span id="with-label">Listen to</span><div class="lengths" id="with" role="group" aria-labelledby="with-label"></div></div>
-    <div><span id="want-label">They reply by</span><div class="lengths" id="want" role="group" aria-labelledby="want-label"></div></div>
-    <button class="plain" id="click" type="button"></button>
-    <label class="level" id="level-box" hidden>Mic <meter id="level" min="0" max="1" value="0"></meter></label>
-  </div>
-  <p class="note" id="tip"></p>
-  <button id="pad" type="button" hidden>Tap your rhythm here<small>or use F, J and Space for bass drum, snare and cymbal</small></button>
-  <div class="you"><h2 id="you-title">You</h2><div class="system" id="yours"></div></div>
-  <h2 id="them-title"></h2>
-  <p id="why" role="status"></p>
-</section>
-<div class="work">
-  <section aria-label="The solo"><div id="chart"></div><p class="note" id="key"></p>
-  <article id="about" aria-live="polite"></article></section>
-  <section class="rules" aria-labelledby="rules-title">
-    <h2 id="rules-title"></h2>
-    <div id="likeness" hidden></div>
-    <div id="sliders"></div>
-    <div class="row"><button class="plain" id="reset" type="button">Reset</button><button class="plain" id="copy" type="button">Copy settings</button></div>
-    <p class="note" id="copied" role="status"></p>
-  </section>
-</div>
-<section class="fits" aria-labelledby="fits-title"><h2 id="fits-title">Who suits which song</h2>
-<p class="note">Picked from the song's feel, key and tempo. The app could choose this way. These picks are my own judgement.</p>
-<div class="scroll"><table id="fits"></table></div></section>
-<footer><p>Flow and the So What model use measurements that contain information from the <a href="https://jazzomat.hfm-weimar.de/">Weimar Jazz Database</a> (Jazzomat Research Project), made available under the <a href="https://opendatacommons.org/licenses/odbl/1.0/">Open Database License</a>.</p><p>Points without a link are my own reading of the style. All three saxophonists play the same recorded alto, though Sonny Rollins played tenor.</p><p>Saxophone: tonejs-instruments by Nicholaus Brosowsky (CC BY 3.0). Piano: Salamander Grand Piano by Alexander Holm (CC BY 3.0). Bass: FluidR3 by Frank Wen (CC BY 3.0). Drums: Virtuosity Drums by Versilian Studios (CC0). Notes were shortened and compressed.</p></footer>
-</main>
-<script src="walking.js"></script>
-<script src="comping.js"></script>
-<script src="drumming.js"></script>
-<script src="soloing.js"></script>
-<script src="player.js"></script>
-<script src="players.js"></script>
-<script src="listening.js"></script>
-<script src="replying.js"></script>
-<script>
-{
-  const $ = (id) => document.getElementById(id);
-  const make = (tag, props = {}, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
-  const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>';
-  const STOP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>';
-  // shape says only where each phrase of the tune starts and how long it lasts, in beats from bar 1. No notes are stored.
-  const SONGS = {
-    sowhat: { name: "So What", beats: 4, bpm: 142, minor: true, model: FormClickSoloing.models.soWhat, known: ["evans", "cannonball", "chambers"], chords: [["Dm7", 16], ["Ebm7", 8], ["Dm7", 8]].map(([name, count]) => Array(count).fill(name).join("|")).join("|") },
-    leaves: { name: "Autumn Leaves", beats: 4, bpm: 140, minor: true, known: ["evans", "lafaro", "cannonball"], chords: "Cm7|F7|Bbmaj7|Ebmaj7|Am7b5|D7b9|Gm6|Gm6|Cm7|F7|Bbmaj7|Ebmaj7|Am7b5|D7b9|Gm6|Gm6|Am7b5|D7b9|Gm6|Gm6|Cm7|F7|Bbmaj7|Ebmaj7|Am7b5|D7b9|Gm7|C7|F7|Bbmaj7|Ebmaj7|D7b9",
-      shape: [[-3, 7], [5, 7], [13, 7], [21, 7], [29, 7], [37, 7], [45, 7], [53, 7], [62, 14], [77, 15], [93, 15], [109, 13]] },
-    bossa: { name: "Blue Bossa", beats: 4, bpm: 140, minor: true, straight: true, chords: "Cm7|Cm7|Fm7|Fm7|Dm7b5|G7b9|Cm7|Cm7|Ebm7|Ab7|Dbmaj7|Dbmaj7|Dm7b5|G7b9|Cm7|G7b9",
-      shape: [[-1, 14], [15, 14], [31, 14], [47, 13]] }
-  };
-  const KINDS = [
-    ["Slow ballad", { bpm: 60 }], ["Medium swing", { bpm: 130 }], ["Medium, minor key", { bpm: 140, minor: true }], ["Fast swing", { bpm: 220 }],
-    ["Slower blues", { bpm: 110, blues: true }], ["Fast blues", { bpm: 200, blues: true }], ["Waltz", { bpm: 150, beatsPerBar: 3 }], ["Bossa or calypso", { bpm: 140, straight: true }]
-  ];
-  const RULES = [
-    ["flow", "Flow", "As before", "Runs on", "line"],
-    ["busy", "How busy", "Spacious", "Busy"],
-    ["repeat", "Repeating ideas", "New ideas", "Repeats"],
-    ["across", "Over the bar line", "Separate", "Connected"],
-    ["late", "Behind the beat", "On top", "Laid back"],
-    ["outside", "Outside notes", "None", "Lots", "pitched"],
-    ["slides", "Slides", "None", "Lots", "slides"],
-    ["cymbals", "Cymbals and rim clicks", "None", "Lots", "drums"],
-    ["rolls", "Rolls", "None", "Lots", "drums"],
-    ["soft", "Soft snare notes", "None", "Lots", "drums"]
-  ];
-  const ROLES = { whole: "Idea and ending", state: "Idea", repeat: "Again", reply: "Breathe", lift: "Build", peak: "Peak", end: "Ending" };
-  const ROWS = ["crash", "ride", "cross", "snare", "htom", "ltom", "kick", "pedal"];
-  const GROUPS = [["Piano", "piano"], ["Saxophone", "sax"], ["Bass", "bass"], ["Drums", "drums"]];
-  const { styles, defaultFeel } = FormClickSoloing;
-  const trading = () => now.mode === "trade";
-  const saved = (() => { try { return JSON.parse(localStorage.getItem("solo-sliders")) || {}; } catch { return {}; } })();
-  const now = { style: "cannonball", song: "sowhat", shape: true, likeness: 0.5, bars: 8, band: true, fresh: false, seed: 4, feel: {}, mode: "trade", hear: "mic", want: "auto", click: false, ...saved };
-  if (typeof now.bpm !== "object" || !now.bpm) now.bpm = {}; // each song keeps its own tempo
-  if (!SONGS[now.song]) now.song = "leaves";
-  if (saved.style && saved.likeness === undefined) Object.assign(now, { song: "sowhat", style: "cannonball" }); // opens once on what's new
-  const model = () => (SONGS[now.song].model?.player === now.style ? SONGS[now.song].model : null);
-  const style = () => styles.find(({ id }) => id === now.style);
-  const feel = () => ({ ...defaultFeel, ...now.feel[now.style] });
-  const bpm = () => now.bpm[now.song] || SONGS[now.song].bpm;
-  const { rankStyles, castFor } = FormClickSoloing;
-  const bestFit = (instrument) => castFor(instrument, { ...SONGS[now.song], bpm: bpm(), beatsPerBar: SONGS[now.song].beats })[0].id;
-  const applies = (kind) => !kind || (kind === "line" ? style().instrument !== "drums" && !["monk", "haden"].includes(now.style) : kind === "pitched" ? style().instrument !== "drums" && now.style !== "monk" : kind === "drums" ? style().instrument === "drums" : ["kelly", "cannonball", "desmond"].includes(now.style));
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111111">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <title>FormClick</title>
+    <link rel="stylesheet" href="styles.css?v=3.6">
+    <link rel="stylesheet" href="library.css?v=3.6">
+    <link rel="stylesheet" href="player.css?v=3.6">
+    <link rel="stylesheet" href="tour.css?v=3.6">
+  </head>
+  <body class="page player">
+    <main class="app-shell">
+      <h1 class="sr-only">FormClick</h1>
+      <section class="status-band" aria-label="Player">
+        <button id="start-stop" class="transport-button" type="button" aria-label="Start metronome"><span class="play-icon" aria-hidden="true"><svg class="go" viewBox="0 0 20 20" fill="currentColor"><path d="M5 2.500v15L18 10z"/></svg><svg class="halt" viewBox="0 0 20 20" fill="currentColor"><path d="M4 4h12v12H4z"/></svg></span><span id="transport-label" class="sr-only">Start</span></button>
+        <div class="tune"><h2 class="tune-title"><button id="song-button" class="song-title" type="button" data-open-library aria-haspopup="dialog" aria-describedby="song-label"><span id="song-button-title">Custom</span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></h2><span id="song-label" hidden>Change song</span><select id="song-preset" hidden></select><p class="where"><b id="where-now"></b> <span id="where-next"></span></p></div>
+        <div class="bar-buttons"><button class="fold" type="button" data-fold="tempo" aria-expanded="false" aria-controls="tempo-panel"><span class="chip-said"><strong data-bpm>140</strong><span class="unit">BPM</span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button class="fold" type="button" data-fold="setup" aria-expanded="false" aria-controls="setup-panel">Set up<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button class="fold" type="button" data-fold="mixer" aria-expanded="false" aria-controls="mixer-panel">Mixer<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></div>
+        <div id="beat-strip" class="beat-strip" aria-hidden="true"></div>
+      </section>
+      <section class="control-layout" aria-label="Metronome controls">
+        <p id="audio-status" class="audio-status" role="status" hidden></p>
+        <div id="tempo-panel" class="panel tempo-panel" data-open="false"><div class="tempo" role="group" aria-label="Tempo"><button id="bpm-down-ten" class="icon-button" type="button" aria-label="Decrease BPM by 10">−10</button><button id="bpm-down" class="icon-button" type="button" aria-label="Decrease BPM">−1</button><span class="tempo-number"><input id="bpm" type="text" inputmode="numeric" pattern="[0-9]*" value="140"><label for="bpm">BPM</label></span><button id="bpm-up" class="icon-button" type="button" aria-label="Increase BPM">+1</button><button id="bpm-up-ten" class="icon-button" type="button" aria-label="Increase BPM by 10">+10</button></div><input id="bpm-range" type="range" min="30" max="320" step="1" value="140" aria-label="BPM slider"><button id="tap-tempo" class="quiet-button" type="button">Tap tempo</button></div>
+        <div id="setup-panel" class="panel" data-open="false"><div class="groups">
+          <div class="group"><h2>Song</h2><label class="chip"><span class="chip-name">Form</span><span class="chip-said" data-said="form-preset" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="form-preset">
+              <option value="aaba32">32-bar AABA</option>
+              <option value="abac32">32-bar ABAC</option>
+              <option value="blues12">12-bar Blues</option>
+              <option value="rhythm32">Rhythm Changes</option>
+              <option value="sixteen16">16-bar Tune</option>
+              <option value="vamp8">Modal/Vamp</option>
+              <option value="customUser">Custom form</option>
+            </select></label><label class="chip"><span class="chip-name">Time</span><span class="chip-said" data-said="time-signature" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="time-signature">
+              <option value="4">4/4</option>
+              <option value="3">3/4</option>
+              <option value="2">2/4</option>
+              <option value="5">5/4</option>
+              <option value="6">6/4</option>
+              <option value="7">7/4</option>
+            </select></label><label id="form-sections-wrap" class="tune-sections" hidden>
+            Your sections
+            <input id="form-sections" type="text" value="A:8, A:8, B:8, A:8" autocomplete="off" autocapitalize="characters" aria-describedby="form-sections-hint">
+            <span id="form-sections-hint" class="tune-hint">Type each section and its number of bars, such as A:8, B:4.</span>
+          </label></div>
+          <div class="group"><h2>Click</h2><label class="chip"><span class="chip-name">Click</span><span class="chip-said" data-said="click-mode" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="click-mode">
+              <option value="quarter">Quarters</option>
+              <option value="twoFour" selected>2 &amp; 4</option>
+              <option value="beatOne">Beat 1</option>
+              <option value="off">Off</option>
+            </select></label><label class="chip"><span class="chip-name">Count-in</span><span class="chip-said" data-said="count-in" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="count-in">
+              <option value="0">Off</option>
+              <option value="1" selected>1 bar</option>
+              <option value="2">2 bars</option>
+            </select></label><label class="chip"><span class="chip-name">Cues</span><span class="chip-said" data-said="cue-interval" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="cue-interval">
+              <option value="off">Off</option>
+              <option value="1">1 bar</option>
+              <option value="2">2 bars</option>
+              <option value="3">3 bars</option>
+              <option value="4">4 bars</option>
+              <option value="8" selected>8 bars</option>
+              <option value="16">16 bars</option>
+              <option value="chorus">Chorus</option>
+            </select></label></div>
+          <div class="group"><h2>Practice</h2><label class="chip"><span class="chip-name">Click gaps</span><span class="chip-said" data-said="click-gaps" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="click-gaps">
+                <option value="off" selected>Off</option>
+                <option value="1">1 on, 1 off</option>
+                <option value="2">2 on, 2 off</option>
+                <option value="4">4 on, 4 off</option>
+                <option value="8">8 on, 8 off</option>
+              </select></label><label class="chip"><span class="chip-name">Loop</span><span class="chip-said" data-said="section-loop" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="section-loop">
+                <option value="off" selected>Off</option>
+              </select></label><label class="chip"><span class="chip-name">Trading</span><span class="chip-said" data-said="practice-mode" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="practice-mode">
+                <option value="normal" selected>Off</option>
+              </select></label><label class="chip" hidden><span class="chip-name">Trade with</span><span class="chip-said" data-said="trade-with" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="trade-with">
+                <option value="band" selected>Whole band</option>
+                <option value="single">One at a time</option>
+                <option value="piano">Piano</option>
+                <option value="bass">Bass</option>
+                <option value="drums">Drums</option>
+                <option value="sax">Saxophone</option>
+                              </select></label><label class="chip" hidden><span class="chip-name">Style</span><span class="chip-said" data-said="solo-style" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="solo-style">
+                <option value="mix" selected>Auto</option>
+                              </select></label></div>
+        </div></div>
+        <div id="mixer-panel" class="panel" data-open="false"><div class="sounds">
+          <div class="sound" data-sound="Bass"><label class="sound-name" for="mixer-bass-volume-mute">Bass</label><button id="mixer-bass-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute bass"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="mixer-bass-volume" type="range" min="0" max="100" step="1" value="80" aria-label="Bass volume"><output aria-hidden="true">80</output><div class="sound-more"><div class="switch" role="group" aria-label="Bass line"><button type="button" data-bass-choice="roots" aria-pressed="false">Roots</button><button type="button" data-bass-choice="walking" aria-pressed="false">Walking</button></div><label id="root-length-chip" class="chip"><span class="chip-said" data-said="root-length" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="root-length" aria-label="Root notes"><option value="ballad">Whole notes</option><option value="jazz">Quarter notes</option></select></label><label id="bass-octave-chip" class="chip"><span class="chip-said" data-said="bass-octave" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select aria-label="Bass octave" id="bass-octave">
+                <option value="-12">-1 octave</option>
+                <option value="0" selected>Normal octave</option>
+                <option value="12">+1 octave</option>
+              </select></label></div></div>
+          <div class="sound" data-sound="Piano"><label class="sound-name" for="piano-volume-mute">Piano</label><button id="piano-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute piano"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="piano-volume" type="range" min="0" max="100" step="1" value="65" aria-label="Piano volume"><output aria-hidden="true">65</output><div class="sound-more"><div class="switch" role="group" aria-label="Piano rhythm"><button type="button" data-piano-style="auto" aria-pressed="true">Auto</button><button type="button" data-piano-style="held" aria-pressed="false">Held chords</button></div></div></div>
+          <div class="sound" data-sound="Drums"><label class="sound-name" for="drums-volume-mute">Drums</label><button id="drums-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute drums"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="drums-volume" type="range" min="0" max="100" step="1" value="0" aria-label="Drums volume"><output aria-hidden="true">0</output><div class="sound-more"><div class="switch" role="group" aria-label="Drum sound"><button type="button" data-drums-style="sticks" aria-pressed="false">Sticks</button><button type="button" data-drums-style="brushes" aria-pressed="false">Brushes</button></div></div></div>
+          <div class="sound" data-sound="Sax" hidden><label class="sound-name" for="sax-volume-mute">Sax</label><button id="sax-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute sax"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="sax-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Sax volume"><output aria-hidden="true">70</output></div>
+          <div class="sound" data-sound="Click"><label class="sound-name" for="click-volume-mute">Click</label><button id="click-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute click"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="click-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Click volume"><output aria-hidden="true">70</output></div>
+          <div class="sound" data-sound="Cues"><label class="sound-name" for="cue-volume-mute">Cues</label><button id="cue-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute cues"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="cue-volume" type="range" min="0" max="100" step="1" value="85" aria-label="Cues volume"><output aria-hidden="true">85</output></div>
+        </div><div hidden><select id="bass-style">
+                <option value="ballad" selected>Roots, whole notes</option>
+                <option value="jazz">Roots, quarter notes</option>
+                <option value="walking">Walking bass</option>
+              </select></div></div>
+        <div id="pills" class="pills" hidden></div><details class="settings-panel" hidden><summary><strong id="settings-summary"></strong></summary></details>
+      </section>
 
-  let plan = null;
-  let trade = null; // while a trade is running
-  let bars = [];
-  const keep = () => { try { localStorage.setItem("solo-sliders", JSON.stringify(now)); } catch { /* private window */ } };
-  function rebuild() {
-    if (trade) { keep(); return; } // the next reply picks it up
-    plan = Player.plan({ style: style(), song: SONGS[now.song], bars: now.bars, bpm: bpm(), seed: now.seed, turn: 0, feel: feel(), band: now.band, shape: now.shape && !trading(), model: trading() ? null : model(), likeness: now.likeness });
-    draw();
-    keep();
-  }
+      <section class="form-stage" aria-label="Jazz form map">
+        <div class="form-header">
+          <div>
+            <p class="eyebrow" id="form-eyebrow">Current form</p>
+            <h2 id="form-name">32-bar AABA</h2>
+          </div>
+          <div class="form-meta"><dl class="small-readout" hidden><div><dt>Section</dt><dd id="current-section">1</dd></div><div><dt>Bar</dt><dd id="current-bar">1</dd></div><div><dt>Beat</dt><dd id="current-beat">1</dd></div><div><dt>Chorus</dt><dd id="current-chorus">1</dd></div><div><dt>Next</dt><dd id="next-section">1</dd></div></dl>
+            <span class="state-chip" id="loop-summary" hidden>Loop off</span>
+            <span class="state-chip" id="bass-summary" hidden>Bass off</span>
+            <span class="state-chip" id="trading-summary" hidden>Trading off</span>
+            <span class="state-chip" id="click-gap-summary" hidden>Click on</span>
+            <span class="state-chip unsaved-mark" id="unsaved-chip" hidden>Not saved</span>
+            <span class="phrase-chip" id="phrase-status" hidden>Phrase 1 of 4</span>
+            <button id="edit-toggle" class="edit-toggle" type="button" aria-pressed="false">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 13.5 3.2 10 11 2.200l2.8 2.8L6 12.800z"></path></svg><svg class="tick" aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.500l3.500 3.500L13 4.500"/></svg>
+              <span id="edit-toggle-label">Edit</span>
+            </button>
+          </div>
+        </div>
+        <p id="roots-note" class="roots-note" hidden>Root notes still to be added for this tune. The form, click and cues work now.</p>
+        <div id="edit-bar" class="edit-bar" hidden>
+          <div class="edit-tabs" role="group" aria-label="Edit">
+            <button type="button" data-edit-tab="chords" aria-pressed="true">Chords</button>
+            <button type="button" data-edit-tab="cues" aria-pressed="false">Cues</button>
+          </div>
+          <div class="save-group"><span id="unsaved-mark" class="unsaved-mark" role="status" hidden>Not saved</span><button id="open-save" class="secondary-button" type="button">Save song</button></div>
+          <div class="edit-line">
+            <p id="edit-hint" role="status"></p>
+            <button id="cue-back" class="text-button" type="button" hidden>Cancel</button>
+            <label id="play-cues" class="play-cues" hidden><input id="map-bell" type="checkbox" checked> Chorus bell</label>
+          </div>
+          <p id="cue-note" class="cue-note" hidden></p>
+        </div>
+        <div id="form-grid" class="form-grid"></div>
+        <div id="bar-editor" class="bar-editor" role="group" aria-labelledby="bar-editor-title" hidden>
+          <div class="bar-editor-head">
+            <h3 id="bar-editor-title">Bar 1</h3>
+            <button id="clear-beat" class="text-button" type="button">Clear beat</button>
+            <button id="bar-prev" class="icon-button" type="button" aria-label="Previous bar">‹</button>
+            <button id="bar-next" class="icon-button" type="button" aria-label="Next bar">›</button>
+          </div>
+          <div id="pick-beat" class="pick-row pick-beats" role="group" aria-label="Beat"></div>
+          <div class="pick-group">
+            <span>Root</span>
+            <div class="pick-roots">
+              <div id="pick-letter" class="pick-row" role="group" aria-label="Root"></div>
+              <div id="pick-accidental" class="pick-joined" role="group" aria-label="Flat or sharp"></div>
+            </div>
+          </div>
+          <div class="pick-types">
+            <div class="pick-group"><span>Type</span><div id="pick-type" class="pick-row" role="group" aria-label="Type"></div></div>
+            <div class="pick-group"><span id="pick-extra-title">Change it</span><div id="pick-extra" class="pick-row" role="group" aria-labelledby="pick-extra-title"></div></div>
+          </div>
+          <button id="chord-ok" class="editor-ok" type="button">OK</button>
+        </div>
+        <div id="cue-editor" class="bar-editor cue-editor" role="group" aria-labelledby="cue-editor-title" hidden>
+          <div class="bar-editor-head">
+            <h3 id="cue-editor-title">Phrase</h3>
+            <button id="cue-remove" class="text-button" type="button">Remove</button>
+            <button id="cue-prev" class="icon-button" type="button" aria-label="Previous phrase">‹</button>
+            <button id="cue-next" class="icon-button" type="button" aria-label="Next phrase">›</button>
+          </div>
+          <div class="pick-types">
+            <div class="pick-group"><span id="cue-start-title">Starts on beat</span><div id="pick-cue-start" class="pick-row" role="group" aria-labelledby="cue-start-title"></div></div>
+            <div class="pick-group"><span id="cue-end-title">Ends on beat</span><div id="pick-cue-end" class="pick-row" role="group" aria-labelledby="cue-end-title"></div></div>
+          </div>
+          <button id="cue-add" class="secondary-button" type="button" hidden>New phrase from beat 1</button>
+          <button id="cue-ok" class="editor-ok" type="button">OK</button>
+        </div>
+        <div id="edit-more" class="edit-more" hidden>
+          <div id="chord-more" class="edit-more-row">
+            <button id="clear-current-song" class="text-button" type="button">Start blank</button>
+            <button id="delete-song" class="text-button is-danger" type="button">Delete song</button>
+          </div>
+          <button id="clear-cues" class="text-button is-danger" type="button" hidden>Clear all cues</button>
+        </div>
+      </section>
+      <p class="credits"><button id="tour-link" class="tour-link" type="button">Tour</button><a href="https://github.com/mayanpatel/formclick#credits" target="_blank" rel="noopener">Credits</a></p>
+      <div id="runtime-status" class="sr-only" aria-live="polite">Ready</div>
+    </main>
 
-  function draw() {
-    const { solo, beats, chart } = plan;
-    const isDrums = style().instrument === "drums";
-    const pitches = solo.flatMap((note) => note.notes || []);
-    const low = Math.min(...pitches) - 1, high = Math.max(...pitches) + 1;
-    bars = chart.map((names, index) => {
-      const pic = make("div", { className: "pic" });
-      solo.forEach((note) => {
-        const at = note.beat + (note.at ?? FormClickSoloing.place({ beat: 0, part: note.part }));
-        // A last note on beat 1 after the solo is drawn at the very end.
-        const from = Math.min(at, now.bars * beats - 0.12);
-        if (Math.floor(from / beats) !== index || (note.drum === "buzz" && !note.roll)) return;
-        (note.notes || [note.drum]).forEach((what) => {
-          const mark = make("i");
-          mark.style.left = `${((from - index * beats) / beats) * 100}%`;
-          if (note.roll) {
-            mark.className = "roll";
-            mark.style.top = `${(ROWS.indexOf("snare") / 8) * 100}%`;
-            mark.style.width = `${(Math.min(note.roll, (index + 1) * beats - from) / beats) * 100}%`;
-          } else if (isDrums) {
-            mark.className = `hit ${note.velocity > 0.55 ? "loud" : "quiet"}`;
-            mark.style.top = `${(ROWS.indexOf(what) / 8) * 100}%`;
-          } else {
-            if (note.accent) mark.className = "loud";
-            mark.style.width = `max(5px, calc(${(Math.min(note.length, (index + 1) * beats - from) / beats) * 100}% - 1px))`;
-            mark.style.top = `${((high - what) / (high - low)) * 92}%`;
-          }
-          pic.append(mark);
-        });
-      });
-      // A roll that runs past the bar line carries on in the next bar.
-      solo.filter((note) => note.roll && note.beat < index * beats && note.beat + note.roll > index * beats).forEach((note) => {
-        pic.append(Object.assign(make("i", { className: "roll" }), { style: `left:0;top:${(3 / 8) * 100}%;width:${(Math.min(beats, note.beat + note.roll - index * beats) / beats) * 100}%` }));
-      });
-      // Where the tune's own phrases run.
-      if (now.shape && !trading() && SONGS[now.song].shape) Player.phrasesIn(SONGS[now.song], now.bars).forEach(({ start, length }) => {
-        const from = Math.max(start, index * beats), to = Math.min(start + length, (index + 1) * beats);
-        if (to > from) pic.append(Object.assign(make("u"), { style: `left:${((from - index * beats) / beats) * 100}%;width:${((to - from) / beats) * 100}%` }));
-      });
-      pic.append(make("em"));
-      const part = solo.plan.find(({ from }) => from === index);
-      return make("div", { className: "bar" }, make("small", {}, part ? ROLES[part.role] : ""), make("b", {}, names.filter(Boolean).join(" "), make("span", {}, String(index + 1))), pic);
-    });
-    const systems = [];
-    for (let index = 0; index < bars.length; index += 4) systems.push(make("div", { className: "system" }, ...bars.slice(index, index + 4)));
-    systems.forEach((system) => { if (now.bars === 2) system.style.gridTemplateColumns = "1fr 1fr"; });
-    $("chart").className = now.bars > 8 ? "long" : "";
-    $("chart").replaceChildren(...systems);
-    $("key").textContent = isDrums ? "Top to bottom: crash, ride, rim click, snare, high tom, low tom, bass drum, hi-hat foot. Stripes are rolls. Gold is loud." : "Higher is higher in pitch. Gold notes are leaned on.";
-    if (now.shape && !trading() && SONGS[now.song].shape) $("key").textContent += ` Blue lines show where the phrases of ${SONGS[now.song].name} run.`;
-  }
+    <dialog id="library" class="library" aria-labelledby="library-title">
+      <div class="library-head">
+        <h2 id="library-title">Songs</h2>
+        <button id="library-close" class="secondary-button compact-button" type="button">Close</button>
+      </div>
+      <input id="library-search" type="search" placeholder="Search by title or composer" aria-label="Search songs" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div id="library-tabs" class="library-tabs" role="group" aria-label="Which songs to show"></div>
+      <div id="library-list" class="library-list" tabindex="-1"></div>
+      <div id="library-import" class="library-import"></div>
+      <input id="library-file" type="file" hidden>
+    </dialog>
 
-  function pressed(group, value) { group.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.value === String(value)))); }
-  function showRules() {
-    $("rules-title").textContent = `${style().player}'s rules`;
-    showLikeness();
-    $("sliders").replaceChildren(...RULES.filter(([, , , , kind]) => applies(kind)).map(([id, name, from, to]) => {
-      const value = Math.round(feel()[id] * 100);
-      const input = make("input", { type: "range", id: `rule-${id}`, min: 0, max: 100, step: 5, value });
-      const out = make("output", {}, value === 50 ? "As written" : String(value));
-      const label = make("label", { htmlFor: input.id }, name, out);
-      const row = make("div", { className: value === 50 ? "rule" : "rule moved" }, label, input, make("div", { className: "ends" }, make("span", {}, from), make("span", {}, to)));
-      input.addEventListener("input", () => {
-        now.feel[now.style] = { ...now.feel[now.style], [id]: Number(input.value) / 100 };
-        out.textContent = input.value === "50" ? "As written" : input.value;
-        row.classList.toggle("moved", input.value !== "50");
-        const before = plan.solo;
-        rebuild();
-        showChange(before, plan.solo);
-      });
-      return row;
-    }));
-  }
-  // Only where a real solo on this song by this player has been measured.
-  function showLikeness() {
-    const real = trading() ? null : model();
-    $("likeness").hidden = !real;
-    if (!real) return;
-    const say = () => { const value = Math.round(now.likeness * 100); return value === 0 ? "Off" : `${value}%`; };
-    const input = make("input", { type: "range", id: "like", min: 0, max: 100, step: 5, value: Math.round(now.likeness * 100) });
-    const out = make("output", {}, say());
-    input.addEventListener("input", () => {
-      now.likeness = Number(input.value) / 100;
-      out.textContent = say();
-      const before = plan.solo;
-      rebuild();
-      showChange(before, plan.solo);
-    });
-    $("likeness").replaceChildren(make("div", { className: "rule" }, make("label", { htmlFor: "like" }, "Similarity to his real solo", out), input, make("div", { className: "ends" }, make("span", {}, "His usual style"), make("span", {}, "Closest"))),
-      make("p", { className: "note" }, `Inspired by ${real.solo}. It follows how busy, how high and how syncopated each eight bars are, plus his range and swing. It never uses his notes. Try 32 bars to hear it build.`));
-  }
-  // Says what the last move did, so a slider never seems to do nothing.
-  function showChange(before, after) {
-    if (trade) { $("copied").textContent = "You'll hear that in the next reply."; return; }
-    const { beats } = plan;
-    const list = (solo) => new Map(solo.filter((note) => note.drum !== "buzz" || note.roll).map((note) => [`${note.drum || ""} ${note.beat} ${note.part}`, note]));
-    const [old, fresh] = [list(before), list(after)];
-    const changed = new Set();
-    let count = 0, timing = false, touch = false;
-    const mark = (note) => { count += 1; changed.add(Math.min(now.bars - 1, Math.floor(note.beat / beats))); };
-    fresh.forEach((note, key) => {
-      const was = old.get(key);
-      if (!was || String(was.notes) !== String(note.notes) || was.grace !== note.grace || was.roll !== note.roll) mark(note);
-      else {
-        if (was.push !== note.push) timing = true;
-        if (Math.abs(was.velocity - note.velocity) > 0.005 || Math.abs((was.length || 0) - (note.length || 0)) > 0.01 || was.bend !== note.bend) touch = true;
-      }
-    });
-    old.forEach((note, key) => { if (!fresh.has(key)) mark(note); });
-    bars.forEach((bar, index) => bar.classList.toggle("new", changed.has(index)));
-    $("copied").textContent = count ? `Changed ${count} ${count === 1 ? "note" : "notes"} in ${changed.size} ${changed.size === 1 ? "bar" : "bars"}, outlined in blue.`
-      : timing ? "Every note moved a little against the beat."
-      : touch ? "Same notes, played a little differently."
-      : "Nothing here for this rule to change. Try more bars or New solo.";
-  }
-  function showAll() {
-    const was = trade && `${trade.style} ${trade.song} ${trade.bars} ${trade.bpm}`;
-    if (trade && was !== `${now.style} ${now.song} ${now.bars} ${bpm()}`) { stopTrade(); paintPlay(); }
-    showTrade();
-    $("copied").textContent = "";
-    pressed($("players"), now.style);
-    pressed($("lengths"), now.bars);
-    $("song").value = now.song;
-    $("shape").textContent = now.shape ? "Melody's shape on" : "Melody's shape off";
-    $("shape").setAttribute("aria-pressed", String(now.shape));
-    $("shape").hidden = trading() || !SONGS[now.song].shape;
-    $("band").textContent = now.band ? "Band on" : "Band off";
-    $("band").setAttribute("aria-pressed", String(now.band));
-    $("fresh").textContent = now.fresh ? "New solo each time" : "Repeat this solo";
-    $("fresh").setAttribute("aria-pressed", String(now.fresh));
-    $("tempo").value = bpm();
-    $("tempo-out").textContent = `${bpm()} BPM`;
-    showFit();
-    showAbout();
-    showRules();
-    rebuild();
-  }
-  // Marks who suits this song at this tempo.
-  function showFit() {
-    GROUPS.forEach(([, instrument]) => {
-      const best = bestFit(instrument);
-      styles.filter((item) => item.instrument === instrument).forEach(({ id }) => { $("players").querySelector(`[data-value=${id}] em`).hidden = id !== best; });
-    });
-  }
-  function showAbout() {
-    const { sum, suits, points, hear, also } = PLAYERS[now.style];
-    $("about").replaceChildren(
-      make("h2", {}, style().player), make("p", {}, sum), make("p", { className: "dim" }, make("b", {}, "Suits: "), `${suits}.`),
-      make("ul", {}, ...points.map(([name, text, from]) => make("li", {}, make("strong", {}, name), text, from ? make("a", { href: from[1], target: "_blank", rel: "noopener" }, from[0]) : ""))),
-      make("p", { className: "dim" }, make("b", {}, "Hear: "), `${hear}. `, make("b", {}, "Also: "), `${also}.`));
-  }
+    <dialog id="format-dialog" class="library format-dialog" aria-labelledby="format-title">
+      <div class="library-head">
+        <h2 id="format-title">File format</h2>
+        <button id="format-close" class="secondary-button compact-button" type="button">Close</button>
+      </div>
+      <div class="format-body">
+        <p>A song file is a .json file holding a list of songs, like this one with a single made-up tune.</p>
+        <ul>
+          <li><code>|</code> starts a new bar.</li>
+          <li><code>,</code> separates chords in a bar. Two chords land on beats 1 and 3, and four land one on each beat.</li>
+          <li><code>Bbm7,,,Eb7</code> holds the first chord for three beats.</li>
+          <li><code>Endings</code> plays the section once for each ending.</li>
+          <li><code>Repeats</code> says how many extra times to play a section.</li>
+          <li>Minor keys are written like <code>Cmin</code>.</li>
+        </ul>
+        <pre id="format-example" tabindex="0" aria-label="Example file"></pre>
+      </div>
+      <button id="format-copy" class="secondary-button" type="button">Copy example</button>
+    </dialog>
 
-  GROUPS.forEach(([name, instrument]) => $("players").append(make("div", {}, make("h2", {}, name), ...styles.filter((item) => item.instrument === instrument).map((item) => {
-    const button = make("button", { type: "button" }, item.player, make("em", { hidden: true }, "Suits this song"));
-    button.dataset.value = item.id;
-    button.addEventListener("click", () => { now.style = item.id; showAll(); });
-    return button;
-  }))));
-  [2, 4, 8, 32].forEach((count) => {
-    const button = make("button", { type: "button" }, String(count));
-    button.dataset.value = count;
-    button.setAttribute("aria-label", `${count} bars`);
-    button.addEventListener("click", () => { now.bars = count; showAll(); });
-    $("lengths").append(button);
-    if (count === 32) button.id = "long";
-  });
-  $("lengths").append(make("span", { style: "align-self:center;padding:0 10px 0 4px;color:var(--dim)" }, "bars"));
-  Object.entries(SONGS).forEach(([id, { name }]) => $("song").append(new Option(name, id)));
-  $("song").addEventListener("change", () => { now.song = $("song").value; showAll(); });
-  $("band").addEventListener("click", () => { now.band = !now.band; showAll(); });
-  $("shape").addEventListener("click", () => { now.shape = !now.shape; showAll(); });
-  $("fresh").addEventListener("click", () => { now.fresh = !now.fresh; showAll(); });
-  const another = () => { now.seed = 1 + Math.floor(Math.random() * 100000); rebuild(); };
-  $("another").addEventListener("click", another);
-  $("tempo").addEventListener("input", () => { now.bpm[now.song] = Number($("tempo").value); $("tempo-out").textContent = `${bpm()} BPM`; showFit(); if (trade) { stopTrade(); paintPlay(); } rebuild(); });
-  $("reset").addEventListener("click", () => { delete now.feel[now.style]; delete now.bpm[now.song]; now.likeness = 0.5; $("copied").textContent = ""; showAll(); });
-  $("copy").addEventListener("click", async () => {
-    const lines = [`Melody's shape: ${now.shape && SONGS[now.song].shape ? "on" : "off"}`, ...(model() ? [`Similarity: ${Math.round(now.likeness * 100)}`] : [])].concat(RULES.filter(([, , , , kind]) => applies(kind)).map(([id, name]) => `${name}: ${Math.round(feel()[id] * 100)}`));
-    const text = `${style().player}, ${now.bars} bars, ${SONGS[now.song].name}, ${bpm()} BPM, solo ${now.seed}\n${lines.join("\n")}`;
-    try { await navigator.clipboard.writeText(text); $("copied").textContent = "Copied. Paste it into the thread."; }
-    catch { $("copied").style.whiteSpace = "pre-line"; $("copied").textContent = `Select and copy this:\n${text}`; }
-  });
+    <dialog id="save-dialog" class="save-dialog" aria-labelledby="save-dialog-title">
+      <div class="save-fields">
+        <h2 id="save-dialog-title">Save song</h2>
+        <label>Title<input id="song-editor-title" type="text" placeholder="My tune" maxlength="60" autocomplete="off"></label>
+        <label>Key<input id="song-editor-key" type="text" placeholder="C minor" maxlength="40" autocomplete="off"></label>
+        <div class="save-actions">
+          <button id="save-cancel" class="secondary-button" type="button">Cancel</button>
+          <button id="save-song" class="secondary-button is-main" type="button">Save song</button>
+        </div>
+      </div>
+    </dialog>
+    <div hidden>
+      <strong id="song-editor-status">New</strong>
+      <span id="song-key"></span>
+        <select id="song-editor-form">
+          <option value="aaba32">32-bar AABA</option>
+          <option value="abac32">32-bar ABAC</option>
+          <option value="blues12">12-bar Blues</option>
+          <option value="rhythm32">Rhythm Changes</option>
+          <option value="sixteen16">16-bar Tune</option>
+          <option value="vamp8">Modal/Vamp</option>
+          <option value="customUser">Custom form</option>
+        </select>
+      <span id="song-editor-sections-wrap"><input id="song-editor-sections" type="text" value="A:8, A:8, B:8, A:8"></span>
+      <span id="song-editor-hint"></span>
+      <button id="use-song-draft" type="button">Use now</button>
+      <input id="root-edit-enabled" type="checkbox">
+    </div>
 
-  function paintPlay() {
-    const on = Player.isOn();
-    $("play").innerHTML = on ? STOP : PLAY;
-    $("play").classList.toggle("on", on);
-    $("play").setAttribute("aria-label", on ? "Stop" : "Play");
-    if (!on) $("say").textContent = trading() ? "Press play. The band plays two bars, then it's your turn." : "Press play, then move the sliders. Two bars of band lead into each solo.";
-  }
-  function follow() {
-    const at = Player.where();
-    if (at === null) { bars.forEach((bar) => { bar.classList.remove("lit"); bar.querySelector("em").style.display = "none"; }); return; }
-    requestAnimationFrame(follow);
-    const { beats } = plan;
-    $("say").textContent = at < 0 ? "Band playing in." : `${style().player} soloing, bar ${Math.min(now.bars, Math.floor(at / beats) + 1)} of ${now.bars}.`;
-    bars.forEach((bar, index) => {
-      const here = at >= 0 && Math.floor(at / beats) === index;
-      bar.classList.toggle("lit", here);
-      const head = bar.querySelector("em");
-      head.style.display = here ? "block" : "none";
-      if (here) head.style.left = `${(at / beats - index) * 100}%`;
-    });
-  }
-  $("play").addEventListener("click", async () => {
-    if (Player.isOn() || trade) { if (trade) stopTrade(); else Player.stop(); paintPlay(); return; }
-    if (trading()) { startTrade(); return; }
-    await Player.start(() => plan, () => { if (now.fresh) another(); });
-    paintPlay();
-    follow();
-  });
-
-  // ---- Trading ----
-  const HEAR = [["mic", "Microphone"], ["tap", "Tapping"], ["example", "Example drummer"]];
-  const WANT = [["auto", "Surprise me"], ["copy", "Copying"], ["answer", "Answering"], ["contrast", "Contrasting"]];
-  const TIPS = {
-    mic: "Works with drums, a practice pad, clapping or any instrument. Wear headphones so it only hears you. The sound is worked out on this device and never saved or sent.",
-    tap: "Play the pad below when it's your turn.",
-    example: "Hear a made-up drummer trade, to try it without playing."
-  };
-  const DRUM = { low: "kick", mid: "snare", high: "ride" };
-  const LANE = { high: 8, mid: 40, low: 72 };
-  let mic = null;
-  let yours = [];
-  let late = null; // how far behind your hits arrive, learned as you play
-  let lastKind = null;
-  const buttonsIn = (box, list, key) => list.forEach(([id, name]) => {
-    const button = make("button", { type: "button" }, name);
-    button.dataset.value = id;
-    button.addEventListener("click", () => { now[key] = id; if (key === "hear" && trade) { stopTrade(); paintPlay(); } $("why").textContent = ""; showAll(); });
-    $(box).append(button);
-  });
-  buttonsIn("with", HEAR, "hear");
-  buttonsIn("want", WANT, "want");
-  $("modes").querySelectorAll("button").forEach((button) => button.addEventListener("click", () => {
-    if (trade) stopTrade(); else Player.stop();
-    now.mode = button.dataset.value;
-    paintPlay();
-    showAll();
-  }));
-  $("click").addEventListener("click", () => { now.click = !now.click; if (trade) { stopTrade(); paintPlay(); } showAll(); });
-
-  function showTrade() {
-    const on = trading();
-    if (on && now.bars === 32) now.bars = 4;
-    pressed($("modes"), now.mode);
-    pressed($("with"), now.hear);
-    pressed($("want"), now.want);
-    $("trade").hidden = !on;
-    document.querySelector(".work").classList.toggle("trading", on);
-    ["another", "fresh", "long", "about"].forEach((id) => { $(id).hidden = on; });
-    document.querySelector(".fits").hidden = on;
-    if (!on) return;
-    $("pad").hidden = now.hear !== "tap";
-    $("click").textContent = now.click ? "Hi-hat on 2 and 4 in your turn" : "Silence in your turn";
-    $("click").setAttribute("aria-pressed", String(now.click));
-    $("tip").textContent = TIPS[now.hear];
-    $("you-title").textContent = now.hear === "example" ? "Example drummer" : "You";
-    $("them-title").textContent = style().player;
-    if (!trade) drawYours([]);
-  }
-  function drawYours(notes, idea = null) {
-    const { beats } = SONGS[now.song];
-    yours = Array.from({ length: now.bars }, (_, index) => {
-      const pic = make("div", { className: "pic" });
-      notes.filter(({ at }) => Math.floor(at / beats) === index).forEach((note) => pic.append(dot(note, index, beats)));
-      pic.append(make("em"));
-      return make("div", { className: idea?.bar === index ? "bar idea" : "bar" }, make("small", {}, idea?.bar === index ? "The idea" : ""), make("b", {}, "", make("span", {}, String(index + 1))), pic);
-    });
-    $("yours").style.gridTemplateColumns = now.bars === 2 ? "1fr 1fr" : "";
-    $("yours").replaceChildren(...yours);
-  }
-  function dot({ at, colour, loud }, index, beats) {
-    const mark = make("i", { className: loud === false ? "hit" : "hit loud" });
-    mark.style.left = `${Math.min(97, ((at - index * beats) / beats) * 100)}%`;
-    mark.style.top = `${LANE[colour] || 40}%`;
-    return mark;
-  }
-
-  // Every hit comes through here, whether it was heard, tapped or made up.
-  function heardHit({ time, db, level, colour = "mid" }) {
-    if (!trade) return;
-    trade.all.push({ time, db, level, colour });
-    const { you } = trade;
-    if (!you) return;
-    const at = ((time - (late ?? 0) - you.start) * trade.bpm) / 60;
-    const index = Math.floor(at / trade.beats);
-    if (at < -0.2 || index >= trade.bars || !yours[Math.max(0, index)]) return;
-    yours[Math.max(0, index)].querySelector(".pic").append(dot({ at: Math.max(0, at), colour }, Math.max(0, index), trade.beats));
-  }
-
-  const POSITIONS = { "": 0, e: 0.25, t: 1 / 3, i: 0.5, T: 2 / 3, a: 0.75 };
-  const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
-  function onTurn(turn) {
-    if (!trade) return;
-    if (turn.kind === "lead") trade.lead = turn;
-    if (turn.kind !== "you") return;
-    // If the band's drums reached the microphone, that shows exactly how far behind it runs.
-    if (trade.lead?.heard && now.hear === "mic") {
-      const heard = [...new Set(trade.lead.heard.map((when) => Math.round(when * 100) / 100))];
-      let found = { count: 0 };
-      for (let lag = 0; lag <= 0.26; lag += 0.005) {
-        const gaps = heard.map((when) => trade.all.map(({ time }) => time - when - lag).find((gap) => Math.abs(gap) < 0.018)).filter((gap) => gap !== undefined);
-        if (gaps.length > found.count) found = { count: gaps.length, lag: lag + middle(gaps) };
-      }
-      if (found.count >= 5 && found.count > heard.length * 0.5) { late = Math.max(0, found.lag); trade.settled = true; }
-      trade.lead = null;
-    }
-    trade.you = turn;
-    trade.pending = true;
-    trade.all = trade.all.filter(({ time }) => time > turn.start - 0.1);
-    if (now.hear === "example") playExample(turn);
-  }
-  // A one-bar idea said twice, a change, then a closing bar.
-  function playExample(turn) {
-    const { beats, bpm: speed, bars: count } = trade;
-    const swing = FormClickWalking.offBeat(speed, Boolean(SONGS[now.song].straight));
-    const roll = (list) => list[Math.floor(Math.random() * list.length)];
-    const ideas = ["0K 0&s 1&S 3K 3&S", "0S 1&K 2S 2&s 3K", "0&S 1K 1&S 3S", "0S 0&s 1S 2&K 3&S", "0K 1S 1&s 2S 3&R", "0s 0ts 0TS 1K 2s 2ts 2TS 3K", "0R 1&S 2&K 3S"];
-    const idea = roll(ideas), other = roll(ideas);
-    const order = count === 2 ? [idea, roll(["0S 1K", "0S 0&S 2K"])] : Array.from({ length: count }, (_, bar) => (bar === count - 1 ? roll(["0S 0&S 1&K 2S", "0K 1S 2S 3K 3&S"]) : bar % 4 === 2 ? other : idea));
-    order.forEach((text, bar) => text.split(" ").forEach((token) => {
-      const [, beat, part, drum] = /^(\d)([&tT]?)(\w)$/.exec(token);
-      if (Number(beat) >= beats) return;
-      const at = bar * beats + Number(beat) + (part === "&" ? swing : POSITIONS[part]);
-      const colour = { k: "low", s: "mid", r: "high" }[drum.toLowerCase()];
-      const level = drum === drum.toLowerCase() ? 0.35 : 0.85;
-      trade.example.push({ time: turn.start + (at * 60) / speed, level, colour });
-    }));
-  }
-  function answer() {
-    const { you } = trade;
-    trade.pending = false;
-    // The example is known ahead of time, so only count what has been played by now, as with a real player.
-    const time = Player.context().currentTime;
-    const hits = trade.all.filter((hit) => hit.time <= time).map((hit) => ({ ...hit, at: ((hit.time - you.start) * trade.bpm) / 60 })).filter(({ at }) => at > -0.15);
-    const song = SONGS[now.song];
-    const heard = FormClickReplying.hear(hits, { bars: trade.bars, beatsPerBar: trade.beats, bpm: trade.bpm, straight: Boolean(song.straight), late: late ?? 0.02, settled: Boolean(trade.settled) });
-    if (heard.notes.length > 5 && now.hear !== "example") { late = trade.settled ? late * 0.6 + heard.late * 0.4 : heard.late; trade.settled = true; }
-    const reply = FormClickReplying.choose(heard, { want: now.want, before: lastKind });
-    lastKind = ["copy", "answer", "contrast"].includes(reply.kind) ? reply.kind : null;
-    now.seed = 1 + Math.floor(Math.random() * 100000);
-    plan = Player.plan({ style: style(), song, bars: trade.bars, bpm: trade.bpm, seed: now.seed, turn: 0, feel: { ...feel(), ...reply.feel }, band: now.band, shape: false, reply, from: you.bar + trade.bars });
-    trade.reply = { heard, reply };
-    return plan;
-  }
-  function explain({ heard, reply }) {
-    const value = { ...POSITIONS, "&": 0.62 };
-    drawYours(heard.notes.map((note) => ({ ...note, at: note.beat + value[note.part] })), heard.idea);
-    draw();
-    const name = style().player.split(" ").at(-1);
-    const [whose, you] = now.hear === "example" ? ["the drummer's", "The drummer was"] : ["your", "You were"];
-    const pause = reply.wait ? " They wait half a beat before coming in." : "";
-    $("why").textContent = {
-      own: `Not enough to go on, so ${name} plays their own idea.`,
-      copy: `${name} copies ${whose} rhythm from bar ${(heard.idea?.bar ?? 0) + 1}, then changes the ending.${pause}`,
-      answer: `${name} starts with ${whose} rhythm from bar ${(heard.idea?.bar ?? 0) + 1} and finishes it another way.${pause}`,
-      contrast: heard.perBar > 4.5 ? `${you} busy, so ${name} leaves space.${pause}` : `${you} sparing, so ${name} fills the space.${pause}`
-    }[reply.kind];
-  }
-  const TROUBLE = {
-    MicrophoneDenied: "The microphone wasn't allowed. In Chrome, click the lock icon by the address, set Microphone to Allow, reload, then press play and choose Allow. Or use Tapping.",
-    MicrophoneBlockedByPage: "The microphone can't be used here. Open this page in a browser, or use Tapping.",
-    MicrophoneNotFound: "No microphone was found. Plug one in, or use Tapping.",
-    MicrophoneBusy: "Another app is using the microphone. Close it and press play again.",
-    MicrophoneUnsupported: "This browser can't listen. Use Tapping instead."
-  };
-  let starting = 0;
-  async function startTrade() {
-    const mine = ++starting;
-    $("why").textContent = "";
-    const audio = Player.context();
-    audio.resume();
-    if (now.hear === "mic") {
-      $("say").textContent = "Asking for the microphone.";
-      try {
-        const opened = await FormClickListening.openMicrophone(audio, { onOnset: heardHit, onLevel: (value) => { $("level").value = Math.min(1, Math.sqrt(value)); },
-          onEnded: () => { stopTrade(); paintPlay(); $("say").textContent = "The microphone stopped. Press play to start again."; } });
-        if (mine !== starting) { opened.stop(); return; }
-        mic = opened;
-        const { inputLatency = 0, baseLatency = 0, outputLatency = 0 } = mic.settings;
-        late ??= Math.min(0.12, (inputLatency || 0.02) + (outputLatency || baseLatency || 0));
-      } catch (error) { if (mine === starting) $("say").textContent = `${TROUBLE[error.name] || "The microphone didn't start. Press play to try again, or use Tapping."} (${error.name || "error"})`; return; }
-      $("level-box").hidden = false;
-    } else late = 0;
-    const { beats } = SONGS[now.song];
-    trade = { all: [], example: [], you: null, settled: now.hear !== "mic", style: now.style, song: now.song, bars: now.bars, bpm: bpm(), beats };
-    drawYours([]);
-    await Player.trade({ bpm: trade.bpm, beats, bars: trade.bars, click: now.click, onTurn, answer,
-      first: () => Player.plan({ style: style(), song: SONGS[now.song], bars: trade.bars, bpm: trade.bpm, seed: 1, turn: 0, feel: feel(), band: true, shape: false }) });
-    paintPlay();
-    followTrade();
-  }
-  function stopTrade() {
-    starting += 1;
-    trade = null;
-    late = null;
-    if (mic) mic.stop();
-    mic = null;
-    $("level-box").hidden = true;
-    Player.stop();
-    [...bars, ...yours].forEach((bar) => { bar.classList.remove("lit"); bar.querySelector("em").style.display = "none"; });
-  }
-  function followTrade() {
-    const place = trade && Player.tradeTurn(trade.bpm);
-    if (!place) return;
-    requestAnimationFrame(followTrade);
-    const { turn, at } = place;
-    const name = style().player;
-    const example = now.hear === "example";
-    // Give the example drummer's hits to the drums and to the listener as they fall due.
-    const time = Player.context().currentTime;
-    trade.example = trade.example.filter((hit) => {
-      if (hit.time > time + 0.05) return true;
-      Player.hit(DRUM[hit.colour], hit.level, hit.time);
-      heardHit(hit);
-      return false;
-    });
-    if (trade.shown !== turn) {
-      trade.shown = turn;
-      if (turn.kind === "you") drawYours(trade.all.map((hit) => ({ ...hit, at: Math.max(0, ((hit.time - (late ?? 0) - turn.start) * trade.bpm) / 60) })));
-      if (turn.kind === "them") explain(trade.reply);
-    }
-    const beat = Math.floor(Math.max(0, at)) % trade.beats + 1;
-    const bar = Math.max(0, Math.floor(at / trade.beats));
-    $("say").textContent = turn.kind === "lead" ? `Band playing in. ${example ? "The drummer" : "You"} start${example ? "s" : ""} in ${Math.max(1, 2 - bar)} ${bar ? "bar" : "bars"}.`
-      : turn.kind === "you" ? `${example ? "Example drummer" : "Your turn"}, bar ${Math.min(trade.bars, bar + 1)} of ${trade.bars}, beat ${beat}.` : `${name}, bar ${Math.min(trade.bars, bar + 1)} of ${trade.bars}.`;
-    [[yours, "you"], [bars, "them"]].forEach(([row, kind]) => row.forEach((box, index) => {
-      const here = turn.kind === kind && at >= 0 && bar === index;
-      box.classList.toggle("lit", here);
-      const head = box.querySelector("em");
-      head.style.display = here ? "block" : "none";
-      if (here) head.style.left = `${(at / trade.beats - index) * 100}%`;
-    }));
-  }
-  function tap(colour, stamp) {
-    if (!trade || now.hear !== "tap") return;
-    const audio = Player.context();
-    const ago = Math.min(0.1, Math.max(0, (performance.now() - stamp) / 1000)); // when it was pressed, not when the page got round to it
-    Player.hit(DRUM[colour], 0.7);
-    heardHit({ time: audio.currentTime - ago - (audio.outputLatency || 0), level: 0.7, colour });
-    $("pad").classList.add("down");
-    setTimeout(() => $("pad").classList.remove("down"), 80);
-  }
-  $("pad").addEventListener("pointerdown", (event) => { event.preventDefault(); tap("mid", event.timeStamp); });
-  addEventListener("keydown", (event) => {
-    const colour = { KeyF: "low", KeyJ: "mid", Space: "high" }[event.code];
-    if (!colour || event.repeat || event.metaKey || event.ctrlKey || !trade || now.hear !== "tap") return;
-    event.preventDefault();
-    tap(colour, event.timeStamp);
-  });
-
-  const nameOf = (id) => styles.find((item) => item.id === id).player;
-  $("fits").append(make("thead", {}, make("tr", {}, ...["Song", ...GROUPS.map(([name]) => name)].map((name) => make("th", { scope: "col" }, name)))),
-    make("tbody", {}, ...KINDS.map(([name, song]) => make("tr", {}, make("th", { scope: "row" }, name), ...GROUPS.map(([, instrument]) => make("td", {}, nameOf(rankStyles(instrument, song)[0].id)))))));
-
-  $("play").innerHTML = PLAY;
-  showAll();
-  const script = (src) => new Promise((done, fail) => document.body.append(Object.assign(document.createElement("script"), { src, onload: done, onerror: fail })));
-  Promise.all(["piano-samples.js", "bass-samples.js", "drum-samples.js", "sax-samples.js"].map(script))
-    .then(() => Player.load((share) => { $("say").textContent = `Loading the sounds, ${Math.round(share * 100)}%.`; }))
-    .then(() => { $("play").disabled = false; paintPlay(); })
-    .catch(() => { $("say").textContent = "The sounds didn't load. Reload the page to try again."; });
-}
-</script>
-</body>
+    <script src="bass-samples.js?v=3.6"></script>
+    <script src="piano-samples.js?v=3.6"></script>
+    <script src="drum-samples.js?v=3.6"></script>
+    <script src="sax-samples.js?v=3.6"></script>
+    <script src="brush-samples.js?v=3.6"></script>
+    <script src="walking.js?v=3.6"></script>
+    <script src="comping.js?v=3.6"></script>
+    <script src="drumming.js?v=3.6"></script>
+    <script src="soloing.js?v=3.6"></script>
+    <script src="library.js?v=3.6"></script>
+    <script src="core.js?v=3.6"></script>
+    <script src="app.js?v=3.6"></script>
+    <script src="library-ui.js?v=3.6"></script>
+    <script src="player.js?v=3.6"></script>
+    <script src="tour.js?v=3.6"></script>
+  </body>
 </html>
