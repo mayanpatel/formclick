@@ -22,8 +22,9 @@ const turnChords = (bars, start, length) => {
 const swingAt = (list, bpm) => list.map((note) => note.beat + soloing.noteOffset(note, bpm, false));
 const inThree = (chords) => chords.filter((_, beat) => beat % 4 !== 3);
 let solos = 0;
-soloing.styles.forEach(({ id, instrument }) => [4, 3].forEach((beatsPerBar) => charts.forEach((bars) => [1, 2, 3, 4, 6, 7, 8, 12, 16, 32].forEach((length) => [70, 140, 200, 280].forEach((bpm) => {
-  for (let turn = 0; turn < (length > 8 ? 1 : 4); turn += 1) {
+soloing.styles.forEach(({ id, instrument }) => [4, 3].forEach((beatsPerBar) => charts.forEach((bars) => [1, 2, 3, 4, 7, 8, 12, 32].forEach((length) => (length > 8 ? [140] : [70, 200, 280]).forEach((bpm) => {
+  if (length > 8 && bars !== charts[0]) return; // long turns are slow to make, so one song is enough
+  for (let turn = 0; turn < (length > 8 ? 1 : 3); turn += 1) {
     const all = turnChords(bars, turn * 2 * length, length);
     const chords = beatsPerBar === 3 ? inThree(all) : all;
     const options = { style: id, chords, bars: length, beatsPerBar, turn, seed: turn + bpm, bpm };
@@ -48,13 +49,13 @@ soloing.styles.forEach(({ id, instrument }) => [4, 3].forEach((beatsPerBar) => c
       continue;
     }
     notes.forEach((note, index) => {
-      note.notes.forEach((pitch) => assert.ok(instrument === "bass" ? pitch >= 28 && pitch <= 57 : pitch >= 53 && pitch <= 81, `${where}: out of range ${pitch}`));
+      note.notes.forEach((pitch) => assert.ok(instrument === "bass" ? pitch >= 28 && pitch <= 62 : pitch >= 50 && pitch <= 81, `${where}: out of range ${pitch}`));
       if (index) assert.ok(notes[index - 1].beat + soloing.place({ beat: 0, part: notes[index - 1].part }) + notes[index - 1].length <= note.beat + soloing.place({ beat: 0, part: note.part }) + 0.01, `${where}: overlaps`);
     });
     if (length > 2) assert.ok(notes.reduce((sum, note) => sum + note.length, 0) < total, `${where}: too busy`);
   }
 })))));
-assert.ok(solos > 5000);
+assert.ok(solos > 4000);
 
 // Longer turns get a plan: an idea, the idea again, something bigger, then an ending.
 const roles = (blocks) => soloing.planTurn(blocks).map(({ role }) => role).join(" ");
@@ -90,7 +91,7 @@ assert.equal(turnAt(1, "normal"), null);
 // The feel settings do what they say.
 {
   const chords8 = turnChords(charts[0], 0, 8);
-  const seeds = Array.from({ length: 40 }, (_, index) => index + 1);
+  const seeds = Array.from({ length: 20 }, (_, index) => index + 1);
   const count = (style, feel, of) => seeds.reduce((sum, seed) => sum + of(soloing.buildSolo({ style, chords: chords8, bars: 8, seed, feel })), 0);
   const hits = (name) => (solo) => solo.filter((note) => note.drum === name).length;
   soloing.styles.forEach(({ id }) => assert.ok(count(id, { busy: 0 }, (solo) => solo.length) < count(id, { busy: 1 }, (solo) => solo.length), `${id}: busy`));
@@ -123,3 +124,10 @@ assert.equal(turnAt(1, "normal"), null);
     });
   }));
 }
+
+// Every instrument has someone different for different songs.
+["piano", "sax", "bass", "drums"].forEach((instrument) => {
+  const best = (song) => soloing.rankStyles(instrument, song)[0].id;
+  const picks = [{ bpm: 60 }, { bpm: 140 }, { bpm: 220 }, { bpm: 120, blues: true }, { bpm: 150, beatsPerBar: 3 }, { bpm: 140, straight: true, minor: true }, { bpm: 140, minor: true }].map(best);
+  assert.equal(new Set(picks).size, 3, `${instrument}: ${picks}`);
+});

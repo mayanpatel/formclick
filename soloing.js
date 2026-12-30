@@ -79,6 +79,36 @@
         lifts: ["1* 1&- 2- 2&^! 3- 3&- 4^ 4&- 5- 5&^!~", "1* 1&+ 2+ 2&^ 3- 3&- 4+ 4&+ 5^!~ 7- 7&-", "2* 2&+ 3+ 3&+ 4+ 4&+ 5^!~ 6&- 7- 7&-"],
         ends: ["1* 1&- 2- 2&+ 3-~ 4&- 5- 5&- 6-~", "2* 2&- 3- 3&- 4-~ 5&+ 6-~", "1&* 2+ 2&- 3- 3&+ 4-~ 6-~"]
       }
+    },
+    {
+      id: "monk", instrument: "piano", name: "Angular", player: "Thelonious Monk",
+      low: 55, high: 80, centre: 67, outside: 0.2, displaces: true, sparse: true, crushed: true, wholeTone: true, touch: 1.06, late: 0.014,
+      4: {
+        short: ["1&*!d. 2&=!d.", "1*!. 2&^!~", "2*. 2&=. 3v!d~", "1&*! 2v. 3&^!d."],
+        ideas: ["1*!d. 2&=!d. 4^!~", "2&*. 3=. 3&=! 5v!d~", "1&* 2^!. 4v. 4&^!d~", "1*!. 3&=!. 5v 5&^!~", "2*! 2&-. 5=! 5&-d~"],
+        lifts: ["1*! 1&- 2- 2&- 3- 3&- 4- 4&- 5-!d~", "1&*!d. 2&=!d. 3&=!d. 5v! 5&^!. 7v~", "1* 1t+ 1T+ 2+ 2t+ 2T+ 3+!d. 5v!d~", "1*!. 2^!. 3&v!. 5^!d. 6&=!d."],
+        ends: ["1&*! 2v. 3&^!d. 5v!d~", "1*!d. 2&=!d. 5v!. 6&=!.", "2* 2&-! 4v!d~ 7-!.", "1&*. 2=. 2&=! 5v!d."]
+      }
+    },
+    {
+      id: "rollins", instrument: "sax", name: "One idea", player: "Sonny Rollins",
+      low: 52, high: 77, centre: 63, outside: 0.3, thematic: true, slide: 0.2, touch: 1.02, late: 0.012, vibrato: true,
+      4: {
+        short: ["1&*. 2-!~", "1*! 2&=. 3v!.", "2&*. 3-!.", "1*. 1&=. 2&v!~"],
+        ideas: ["1&*. 2-!. 3&=. 4-!~ 6*.", "1*!. 2&*. 3-!. 5*. 5&-!~", "2&*. 3-!. 4&=. 5-!. 6&=.", "1*. 1&=. 2&v!~ 5*. 5&=. 6&^!~", "1&*! 2&v. 3&^! 5- 5&-."],
+        lifts: ["1*!. 1&=. 2+!. 2&=. 3+!. 3&=. 4+!. 5v~ 6&^!. 7-", "1* 1&+ 2+ 2&+! 3&=!. 4&=!. 5&- 6- 6&- 7-~", "1&*! 2- 2&- 3^! 3&- 4- 4&^! 5- 5&- 6-~"],
+        ends: ["1&*. 2-!. 3&=. 4-!. 5&*. 6-!.", "1* 1&+ 2- 2&-!. 4v!. 5&^. 6-!~", "1&*. 2-!. 4*. 4&-! 6v!~"]
+      }
+    },
+    {
+      id: "lafaro", instrument: "bass", name: "High and quick", player: "Scott LaFaro",
+      low: 38, high: 60, centre: 53, outside: 0.2, touch: 0.94, late: 0.004, vibrato: true,
+      4: {
+        short: ["1* 1t+ 1T+ 2^!~", "1&* 2^! 2t- 2T- 3-", "2* 2t- 2T- 3- 3&^~"],
+        ideas: ["1* 1t+ 1T+ 2^! 2t- 2T- 3- 3t- 3T- 4-~ 5&^!~", "1&* 2+ 2&^! 3- 3t- 3T- 4- 5^ 5t- 5T- 6-~", "2* 2t+ 2T+ 3^!~ 4&- 5- 5t- 5T- 6-~", "1*! 1&- 2^ 2&- 3^! 3&- 4- 4t- 4T- 5-~"],
+        lifts: ["1* 1t+ 1T+ 2+ 2t+ 2T+ 3^! 3t- 3T- 4- 4t- 4T- 5^! 5t- 5T- 6- 6&- 7-~", "1* 1&+ 2+ 2&^ 3- 3t+ 3T+ 4+ 4&^!~ 6- 6t- 6T- 7-", "1&* 2+ 2t+ 2T+ 3^! 3&- 4^! 4&- 5^!~ 6&- 7- 7&-"],
+        ends: ["1*! 1t- 1T- 2- 2t- 2T- 3^ 3&- 4- 4&- 5-!~", "1&* 2^! 2t- 2T- 3- 3&- 4- 4&^ 5-~ 6&-.", "1* 1t+ 1T+ 2^!~ 3&- 4- 4t- 4T- 5- 6v!~"]
+      }
     }
   ];
   const waltz = {
@@ -140,6 +170,31 @@
         rollEnds: ["1/z:2 3/L 4/K+C"],
         across: ["1/S 2/H", "1/S 1&/H 2/L"],
         time: ["1/d 2/d+p 2&/d 3/d"]
+      }
+    },
+    {
+      id: "elvin", instrument: "drums", name: "Rolling triplets", player: "Elvin Jones", crosses: true, late: 0.012,
+      4: {
+        calls: ["1/s 1t/S 1T/K 2/s 2t/H 2T/K 3/s 3t/L 3T/K 4/S", "1/S 1t/s 1T/K 2t/S 2T/K 3/H 3T/K 4t/L 4T/K", "1/K 1t/S 1T/S 2/K 2t/H 2T/H 3/K 3t/L 3T/L 4/K", "1t/S 1T/K 2t/S 2T/K 3/H 3t/h 3T/L 4/K 4T/S", "1/S+K 1T/L 2t/H 2T/K 3/s 3t/S 3T/K 4T/S"],
+        tails: ["3/s 3t/S 3T/K 4/s 4t/L 4T/K", "3t/H 3T/L 4/K 4T/S", "3/S 3T/K 4t/L 4T/L", "3/H 3t/h 3T/K 4/L 4t/l 4T/K"],
+        bridges: ["1/S 1t/H 1T/K 2/S 2t/H 2T/K 3/S 3t/L 3T/K 4/S 4t/L 4T/K", "1/H+K 1t/s 1T/s 2/L 2t/s 2T/K 3/H 3t/s 3T/s 4/L+K 4T/S", "1/K 1t/L 1T/L 2/K 2t/H 2T/H 3/K 3t/S 3T/S 4/K+C 4T/S"],
+        ends: ["1/S 1t/H 1T/K 2/S 2t/L 2T/K 3/S 3t/S 3T/K 4/L 4T/S 5/C+K", "1/K 1t/H 1T/H 2/K 2t/L 2T/L 3/K 3t/S 3T/S 4/K 4t/L 4T/L 5/C+K", "1/S+K 1T/L 2t/H 2T/K 3/S 3T/L 4t/S 4T/K+C"],
+        rolls: ["1/z:2 3t/H 3T/L 4/K 4T/S", "1/L 1T/K 2/z:2 4/S 4T/K"],
+        longRolls: ["1/z:4 5/H 5t/H 5T/K 6/L 6t/L 6T/K 7/S 7T/K 8/S", "1/K 1T/L 2/z:5 7/H 7T/L 8/K 8T/S"],
+        rollEnds: ["1/z:3 4/S 4t/L 4T/L 5/C+K", "1/S 1t/H 1T/K 2/z:2 4/L 4T/K 5/C+K"],
+        across: ["1/S 1t/H 1T/K 2/L 2T/K 3t/S 3T/K", "1/H 1T/L 2t/S 2T/K 3/S", "1/S+K 1T/H 2/L 2t/L 2T/K 3/s 3T/S"],
+        time: ["1/d 1T/k 2/d+p 2T/d 3/d 3t/s 4/d+p 4T/d", "1/d 2/d+p 2t/S 2T/d 3/d 3T/K 4/d+p 4T/d+s"]
+      },
+      3: {
+        calls: ["1/s 1t/S 1T/K 2/s 2t/H 2T/K 3/L 3T/K", "1/S 1T/K 2t/H 2T/K 3/L 3T/S", "1/K 1t/S 1T/S 2/K 2t/H 2T/H 3/L"],
+        tails: ["3/S 3t/L 3T/K", "3/H 3T/K", "3t/L 3T/L"],
+        bridges: ["1/S 1t/H 1T/K 2/S 2t/L 2T/K 3/S 3t/L 3T/K", "1/K 1t/L 1T/L 2/K 2t/H 2T/H 3/K+C 3T/S"],
+        ends: ["1/S 1t/H 1T/K 2/S 2t/L 2T/K 3/L 3T/S 4/C+K", "1/K 1t/H 1T/H 2/K 2t/L 2T/L 3/S 3T/K+C"],
+        rolls: ["1/z:2 3/L 3T/K"],
+        longRolls: ["1/z:4 5/H 5t/H 5T/K 6/L 6T/K"],
+        rollEnds: ["1/z:2 3/S 3t/L 3T/L 4/C+K"],
+        across: ["1/S 1T/K 2t/L 2T/K", "1/H 1t/H 1T/K 2/L"],
+        time: ["1/d 1T/k 2/d+p 2T/d 3/d 3t/s"]
       }
     }
   ];
@@ -336,7 +391,7 @@
     const blocks = plan.map((part, index) => {
       const { role, theme: number, at, last } = part;
       const isShort = bars <= 4 && deal([true, true, false], seed * 7 + 9, pair);
-      const theme = themeOf(number, isShort);
+      const theme = themeOf(style.thematic ? 0 : number, isShort);
       const again = (list) => (theme.once ? [...list, ...moveBy(changeEnd(list), beatsPerBar)] : list);
       const rolls = [random(), random()]; // always drawn, so later blocks don't change when this one does
       let block;
@@ -350,12 +405,12 @@
         block = theme.notes;
         if (style.sequence) shift = rolls[1] < 0.6 ? 3 : -3; // the same shape, higher or lower
         else if (style.displaces) block = displace(block, 1, size);
-        else if (!style.plain && rolls[1] < 0.5) block = decorate(block);
+        else if (!style.plain && !style.sparse && !style.thematic && rolls[1] < 0.5) block = decorate(block);
         block = again(style.sequence ? block : changeEnd(block));
       } else if (role === "reply") {
         // A few quiet words, then space.
         block = moveBy(parse(deal(words.short, seed * 7 + 6, turn + index)), rolls[0] < 0.5 && !style.plain ? beatsPerBar : 0);
-      } else if ((role === "lift" || role === "peak") && style.sequence && rolls[0] < 0.35) {
+      } else if ((role === "lift" || role === "peak") && (style.sequence || style.thematic) && rolls[0] < (style.thematic ? 0.7 : 0.35)) {
         block = again(theme.notes); // builds by taking the idea higher
         shift = role === "peak" ? 6 : 4;
       } else if (role === "lift" || role === "peak") block = parse(deal(words.lifts, seed * 7 + 8, turn + index));
@@ -367,7 +422,7 @@
     blocks.forEach((block) => {
       block.notes = settle(thin(block.notes, bpm, straight, style.instrument === "bass" ? 215 : 235), block, size, total);
     });
-    joinUp(blocks, { size, total, straight, share: 0.5 * (style.plain ? 0.8 : 1.3), random: chance(3), bpm });
+    joinUp(blocks, { size, total, straight, share: 0.5 * (style.plain ? 0.8 : style.sparse ? 0.3 : 1.3), random: chance(3), bpm });
     leanLine(blocks, { style, words, bars, beatsPerBar, total, bpm, straight, lean, some, fresh: (at) => parse(deal(words.ideas, seed * 7 + 5, pair + at)) });
 
     // Then the notes themselves.
@@ -408,7 +463,7 @@
       const slides = slide && note.accent && note.length > 0.35 && roomBefore && bpm < 210 && luck[1] < slide * (note.slide ? 1.8 : 0.5);
       if (slide && note.length > 0.3 && bpm < 230 && !note.chromatic) canSlide.push({ key: index, index, on: slides, later: note.accent ? 0 : 1 });
       const pitches = [note.pitch];
-      if (note.double && style.instrument !== "sax" && (note.length > 0.6 || style.plain)) pitches.unshift(...under(note, style));
+      if (note.double && style.instrument !== "sax" && (note.length > 0.6 || style.plain || style.crushed)) pitches.unshift(...under(note, style));
       return {
         beat: note.beat, part: note.part, notes: pitches, length: note.length, velocity, accent: note.accent, grace: slides ? note.pitch - 1 : null,
         late: style.late, push, bend: 70 + 80 * feel.slides, vibrato: Boolean(style.vibrato), drift: (luck[2] - 0.5) * 0.01,
@@ -567,8 +622,8 @@
   // A second note below: a third or sixth on the piano, and on the bass the root an octave down or a fifth.
   function under(note, style) {
     const { chord } = note.harmony;
-    const gaps = style.instrument === "bass" ? [12, 7] : [3, 4, 8, 9, 5];
-    const gap = gaps.find((step) => note.pitch - step >= (style.instrument === "bass" ? 28 : style.low - 5) && chord.tones.has(mod(note.pitch - step)));
+    const gaps = style.crushed ? [1, 2, 4] : style.instrument === "bass" ? [12, 7] : [3, 4, 8, 9, 5];
+    const gap = gaps.find((step) => note.pitch - step >= (style.instrument === "bass" ? 28 : style.low - 5) && (chord.tones.has(mod(note.pitch - step)) || (style.crushed && (step === 1 || chord.scale.has(mod(note.pitch - step))))));
     return gap ? [note.pitch - gap] : [];
   }
 
@@ -614,6 +669,7 @@
           if (!isNinth) continue;
           cost = isEnd ? 1.2 : 0.3;
         } else if (chord.scale.has(pc) && !clashes) cost = (onBeat ? 0.65 : 0) + (near.length && !near.some((other) => other.scale.has(pc)) ? 0.8 : 0);
+        else if (style.wholeTone && !chord.minor3 && chord.steps.seventh === 10 && step % 2 === 0) cost = 0.3; // the whole-tone sound on a dominant chord
         else if (isBlue) cost = onBeat ? 0.7 : 0.25;
         else {
           cost = (onBeat ? 1.5 : 0.8) + (note.accent ? 1.5 : 0) + outsideCost;
@@ -691,8 +747,8 @@
     const bridge = (at) => pick(words.bridges, 8, turn + at);
     const newTail = (notes, at) => [...notes.filter((note) => note.beat < 2), ...pick(words.tails, 6, turn + at)];
     // The same rhythm, starting an off-beat later.
-    const shift = (notes) => notes.filter((note) => note.part === "" || note.part === "&")
-      .map((note) => (note.part === "" ? { ...note, part: "&" } : { ...note, part: "", beat: note.beat + 1 })).filter((note) => note.beat < beatsPerBar);
+    const shift = (notes) => (style.crosses ? spread(notes) : notes.filter((note) => note.part === "" || note.part === "&")
+      .map((note) => (note.part === "" ? { ...note, part: "&" } : { ...note, part: "", beat: note.beat + 1 })).filter((note) => note.beat < beatsPerBar));
     // The loud notes go round the kit.
     const spread = (notes) => {
       let count = 0;
@@ -729,7 +785,7 @@
       const two = (first, second) => [...first, ...moveBy(second, beatsPerBar)];
       let notes;
       if ((role === "lift" || role === "peak") && draw[0] < (role === "peak" ? 0.7 : 0.55)) notes = pick(words.longRolls, 9, turn + index);
-      else if ((role === "lift" || role === "repeat") && draw[1] < (role === "lift" ? 0.5 : 0.18)) notes = crossing(index);
+      else if ((role === "lift" || role === "repeat") && draw[1] < (role === "lift" ? 0.5 : 0.18) * (style.crosses ? 2 : 1)) notes = crossing(index);
       else if (role === "reply" && bars >= 16 && draw[2] < 0.65) notes = two(pick(words.time, 11, index), pick(words.time, 11, index + 1)); // back to the ride for a breath
       else if (melodic) {
         const reply = answer(theme + (answering ? 1 : 0));
@@ -796,7 +852,7 @@
       }
       return note.hits.map(({ drum, loud }) => ({
         beat: note.beat, part: note.part, drum, late, push: behind, drift: (touch() - 0.5) * 0.008,
-        velocity: Math.min(1, (loud ? (level[drum] || 0.8) + (note.part === "" && note.beat % beatsPerBar === 0 && drum !== "crash" ? 0.05 : 0) : softly[drum] || 0.2 + feel.soft * 0.2) + (push[note.role] || 0) + (touch() - 0.5) * 0.08)
+        velocity: (style.crosses ? 0.85 : 1) * Math.min(1, (loud ? (level[drum] || 0.8) + (note.part === "" && note.beat % beatsPerBar === 0 && drum !== "crash" ? 0.05 : 0) : softly[drum] || 0.2 + feel.soft * 0.2) + (push[note.role] || 0) + (touch() - 0.5) * 0.08)
       }));
     }).sort((a, b) => a.beat + (a.at ?? place({ beat: 0, part: a.part })) - b.beat - (b.at ?? place({ beat: 0, part: b.part })));
     solo.plan = outline(blocks, beatsPerBar, total);
@@ -915,6 +971,28 @@
     return kept.length > 1 ? kept : null;
   }
 
+  // Who a song suits, best first. This is a judgement about each player's best-known records, kept simple on purpose:
+  // the feel counts most, then the kind of tune, then the tempo.
+  const suits = {
+    kelly: ({ blues, straight, bpm }) => (blues ? 4 : 0) + (!straight && bpm >= 160 ? 2.5 : 1),
+    evans: ({ beatsPerBar, minor, bpm }) => (beatsPerBar === 3 ? 4 : 0) + (bpm < 100 ? 3.5 : 0) + (minor && bpm < 160 ? 2.5 : 0.5),
+    monk: ({ blues, minor, straight, bpm }) => (blues && bpm < 130 ? 5 : 0) + (!straight && !minor && bpm >= 100 && bpm < 160 ? 3 : 0),
+    cannonball: ({ blues, straight, bpm }) => (blues ? 4 : 0) + (!straight && bpm >= 170 ? 3 : 1),
+    desmond: ({ beatsPerBar, minor, bpm }) => (beatsPerBar === 3 ? 3.5 : 0) + (bpm < 100 ? 3.5 : 0) + (minor && bpm < 170 ? 2 : 0.5),
+    rollins: ({ straight, minor, blues, bpm }) => (straight ? 4 : 0) + (!blues && !minor && bpm >= 100 && bpm < 170 ? 2.5 : 0),
+    chambers: ({ blues, straight, bpm }) => (blues ? 2 : 0) + (!straight && bpm >= 120 ? 2 : 0) + (bpm >= 170 ? 1 : 0),
+    haden: ({ bpm, straight }) => (bpm < 100 ? 4 : 0) + (straight ? 2.5 : 0.5),
+    lafaro: ({ beatsPerBar, minor, straight, bpm }) => (beatsPerBar === 3 ? 4 : 0) + (minor && !straight && bpm < 170 ? 2.5 : 0.5),
+    philly: ({ straight, blues, bpm }) => (!straight && bpm >= 100 ? 2 : 0) + (blues ? 1 : 0) + (!straight && bpm >= 170 ? 1.5 : 0),
+    roach: ({ straight, bpm }) => (straight ? 4 : 0) + (bpm < 100 ? 2 : 0.5),
+    elvin: ({ beatsPerBar, minor, straight, bpm }) => (beatsPerBar === 3 ? 4 : 0) + (minor && !straight && bpm < 170 ? 2.5 : 0.5)
+  };
+  function rankStyles(instrument, { bpm = 140, beatsPerBar = 4, straight = false, blues = false, minor = false } = {}) {
+    const song = { bpm, beatsPerBar, straight, blues, minor };
+    return [...styles, ...drumStyles].filter((style) => style.instrument === instrument)
+      .map(({ id, player }) => ({ id, player, score: suits[id](song) })).sort((a, b) => b.score - a.score);
+  }
+
   const list = [...styles, ...drumStyles].map(({ id, instrument, name, player }) => ({ id, instrument, name, player }));
-  return { buildSolo, defaultFeel, noteOffset, thinComping, planTurn, place, styles: list };
+  return { buildSolo, rankStyles, defaultFeel, noteOffset, thinComping, planTurn, place, styles: list };
 });
