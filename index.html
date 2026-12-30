@@ -10,10 +10,10 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <title>FormClick</title>
-    <link rel="stylesheet" href="styles.css?v=3.5">
-    <link rel="stylesheet" href="library.css?v=3.5">
-    <link rel="stylesheet" href="player.css?v=3.5">
-    <link rel="stylesheet" href="tour.css?v=3.5">
+    <link rel="stylesheet" href="styles.css?v=3.6">
+    <link rel="stylesheet" href="library.css?v=3.6">
+    <link rel="stylesheet" href="player.css?v=3.6">
+    <link rel="stylesheet" href="tour.css?v=3.6">
   </head>
   <body class="page player">
     <main class="app-shell">
@@ -89,6 +89,7 @@
                 <option value="12">+1 octave</option>
               </select></label></div></div>
           <div class="sound" data-sound="Piano"><label class="sound-name" for="piano-volume-mute">Piano</label><button id="piano-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute piano"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="piano-volume" type="range" min="0" max="100" step="1" value="65" aria-label="Piano volume"><output aria-hidden="true">65</output><div class="sound-more"><div class="switch" role="group" aria-label="Piano rhythm"><button type="button" data-piano-style="auto" aria-pressed="true">Auto</button><button type="button" data-piano-style="held" aria-pressed="false">Held chords</button></div></div></div>
+          <div class="sound" data-sound="Drums"><label class="sound-name" for="drums-volume-mute">Drums</label><button id="drums-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute drums"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="drums-volume" type="range" min="0" max="100" step="1" value="0" aria-label="Drums volume"><output aria-hidden="true">0</output><div class="sound-more"><div class="switch" role="group" aria-label="Drum sound"><button type="button" data-drums-style="sticks" aria-pressed="false">Sticks</button><button type="button" data-drums-style="brushes" aria-pressed="false">Brushes</button></div></div></div>
           <div class="sound" data-sound="Click"><label class="sound-name" for="click-volume-mute">Click</label><button id="click-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute click"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="click-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Click volume"><output aria-hidden="true">70</output></div>
           <div class="sound" data-sound="Cues"><label class="sound-name" for="cue-volume-mute">Cues</label><button id="cue-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute cues"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="cue-volume" type="range" min="0" max="100" step="1" value="85" aria-label="Cues volume"><output aria-hidden="true">85</output></div>
         </div><div hidden><select id="bass-style">
@@ -241,16 +242,19 @@
       <input id="root-edit-enabled" type="checkbox">
     </div>
 
-    <script src="bass-samples.js?v=3.5"></script>
-    <script src="piano-samples.js?v=3.5"></script>
-    <script src="walking.js?v=3.5"></script>
-    <script src="comping.js?v=3.5"></script>
-    <script src="soloing.js?v=3.5"></script>
-    <script src="library.js?v=3.5"></script>
-    <script src="core.js?v=3.5"></script>
-    <script src="app.js?v=3.5"></script>
-    <script src="library-ui.js?v=3.5"></script>
-    <script src="player.js?v=3.5"></script>
-    <script src="tour.js?v=3.5"></script>
+    <script src="bass-samples.js?v=3.6"></script>
+    <script src="piano-samples.js?v=3.6"></script>
+    <script src="drum-samples.js?v=3.6"></script>
+    <script src="brush-samples.js?v=3.6"></script>
+    <script src="walking.js?v=3.6"></script>
+    <script src="comping.js?v=3.6"></script>
+    <script src="drumming.js?v=3.6"></script>
+    <script src="soloing.js?v=3.6"></script>
+    <script src="library.js?v=3.6"></script>
+    <script src="core.js?v=3.6"></script>
+    <script src="app.js?v=3.6"></script>
+    <script src="library-ui.js?v=3.6"></script>
+    <script src="player.js?v=3.6"></script>
+    <script src="tour.js?v=3.6"></script>
   </body>
 </html>

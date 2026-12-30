@@ -2,7 +2,7 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v3.5
+## Current Milestone: v3.6
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords.
 
@@ -10,7 +10,8 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Songs:** 50 built-in standards, search by title or composer, your own saved songs, and songs imported from a chart file on your device.
 - **Bass:** Roots (whole or quarter notes) or a Walking line built from the chords, played with recorded bass notes.
 - **Piano:** Auto comping or Held chords, played with recorded piano notes.
-- **Mixer:** one row each for Bass, Piano, Click and Cues. Zero is off. The mixer stays as you left it when you change songs.
+- **Drums:** a jazz drummer, off until you turn it up in the Mixer. Ride, hi-hat foot, comping that changes from chorus to chorus, fills into new sections and a crash at the top. Straight tunes get closed hi-hat and rim click. Play it with sticks or brushes. It needs no chords.
+- **Mixer:** one row each for Bass, Piano, Drums, Click and Cues. Zero is off. The mixer stays as you left it when you change songs.
 - **Edit, Chords:** up to four chords in a bar, picked by root, type and extension.
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
@@ -80,6 +81,11 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.6: Jazz drummer
+
+- Drums join the bass and piano in the Mixer, off until you turn them up, with a Sticks or Brushes choice.
+- The drummer comps with the piano, fills into new sections, and lays out on your turn when trading.
 
 ### v3.5: Five-path tour
 
@@ -439,4 +445,6 @@ Done when:
 
 - Bass: [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts) acoustic bass by Frank Wen, distributed by Benjamin Gleitzman, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Piano: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, notes shortened and compressed for this app, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Drums: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios, played by Austin McMahon, hits shortened and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Brushes: [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums) by Karoryfer Samples, hits and sweeps shortened, mixed and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Typeface: [Inter](https://github.com/rsms/inter) by The Inter Project Authors, [SIL Open Font License](https://openfontlicense.org).
