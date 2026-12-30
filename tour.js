@@ -78,7 +78,7 @@
     }
   });
 
-  // Five practice problems. "band" says whether the bass and piano play.
+  // Five practice problems. "band" says whether the bass and piano play. Drums join them if they were on.
   const paths = [
     {
       title: "Learn a song",
@@ -333,6 +333,7 @@
       path.bandReady = true;
       setSound("Bass", path.band);
       setSound("Piano", path.band);
+      setSound("Drums", path.band && Boolean(before.controls?.drumsEnabled)); // only if the player had them on
     }
     if (state.isEditing && !step.edits) setEditing(false);
     step.already = step.done();
