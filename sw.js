@@ -12,6 +12,7 @@ const appFiles = [
   "./piano-samples.js?v=3.5",
   "./walking.js?v=3.5",
   "./comping.js?v=3.5",
+  "./soloing.js?v=3.5",
   "./library.js?v=3.5",
   "./core.js?v=3.5",
   "./app.js?v=3.5",

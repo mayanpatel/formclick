@@ -181,6 +181,7 @@ const els = {
   songKey: document.querySelector("#song-key"),
   clearCurrentSong: document.querySelector("#clear-current-song"),
   practiceMode: document.querySelector("#practice-mode"),
+  tradeSolo: document.querySelector("#trade-solo"),
   clickGaps: document.querySelector("#click-gaps"),
   sectionLoop: document.querySelector("#section-loop"),
   mapBell: document.querySelector("#map-bell"),
@@ -244,6 +245,9 @@ const state = {
   activeBeatIndex: 0,
   playbackBeatOffset: 0,
   playingLoop: "off",
+  solo: null,
+  soloKey: "",
+  soloSeed: 1,
   nextNoteTime: 0,
   audioClockTime: 0,
   audioClockProgressMs: 0,
@@ -969,7 +973,7 @@ function getPianoOutput() {
   return state.pianoOutput;
 }
 
-function playPianoChord(time, notes, duration, velocity) {
+function playPianoChord(time, notes, duration, velocity, level = 1) {
   const audio = state.audioContext;
   const samples = state.pianoSamples?.[velocity > 0.74 ? "firm" : "soft"];
   const volume = Number(els.pianoVolume.value) / 100;
@@ -990,7 +994,7 @@ function playPianoChord(time, notes, duration, velocity) {
     source.buffer = buffer;
     source.playbackRate.setValueAtTime(Math.pow(2, (note - sampleNote) / 12), time);
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(PIANO_LEVEL * volume * velocity * balance, start + 0.004);
+    gain.gain.linearRampToValueAtTime(PIANO_LEVEL * level * volume * velocity * balance, start + 0.004);
     gain.gain.setTargetAtTime(0, Math.max(releaseTime, start + 0.03), 0.075); // the damper settles rather than cutting off
     source.connect(gain);
     gain.connect(output);
@@ -998,6 +1002,52 @@ function playPianoChord(time, notes, duration, velocity) {
     source.stop(releaseTime + 0.6);
   });
   return true;
+}
+
+// The piano's solo for the band's turn this beat belongs to, or null when it should just accompany.
+function getSoloTurn(position) {
+  const loop = getActiveLoopRange();
+  const turn = els.tradeSolo.value === "piano" && state.beatsPerBar === 4
+    ? core.getBandTurn(position, els.practiceMode.value, loop) : null;
+  if (!turn) {
+    return null;
+  }
+
+  const bars = getLoopChords();
+  const fast = state.bpm >= 230 ? 3 : state.bpm >= 185 ? 2 : 1;
+  const key = JSON.stringify([bars, turn, fast, isStraightFeel(), state.soloSeed]);
+  if (state.soloKey !== key) {
+    state.soloKey = key;
+    const chords = [];
+    for (let bar = 0; bar <= turn.bars; bar += 1) {
+      const names = bars[(turn.startBar + bar) % bars.length] || ["?"];
+      chords.push(...Array.from({ length: bar < turn.bars ? 4 : 1 }, (_, beat) => names[beat] || ""));
+    }
+    state.solo = window.FormClickSoloing.buildSolo(chords, { turn: turn.index, seed: state.soloSeed, bpm: state.bpm, straight: isStraightFeel() });
+  }
+  if (!state.solo) {
+    return null;
+  }
+
+  const barsPlayed = (position.chorus - 1) * loop.bars + position.barIndex - loop.start;
+  return { notes: state.solo, beat: (barsPlayed - turn.startBar) * 4 + position.beatInBar - 1, beats: turn.bars * 4 };
+}
+
+function scheduleSolo({ notes, beat, beats }, time) {
+  const beatDuration = getBeatDuration();
+  notes.forEach((note) => {
+    // A last note on beat 1 of the player's turn is set going from the beat before, while it's still the band's.
+    const early = note.beat === beats ? 1 : 0;
+    if (note.beat - early !== beat) {
+      return;
+    }
+
+    const start = time + (early + window.FormClickSoloing.noteOffset(note, state.bpm, isStraightFeel())) * beatDuration;
+    if (note.grace) {
+      playPianoChord(Math.max(time, start - 0.055), [note.grace], 0.05, 0.5);
+    }
+    playPianoChord(start, [note.note], note.length * beatDuration, note.velocity, 1.35); // one note has to carry as far as a chord
+  });
 }
 
 function schedulePiano(position, time) {
@@ -1016,8 +1066,17 @@ function schedulePiano(position, time) {
 
   const beatDuration = getBeatDuration();
   const offBeat = window.FormClickWalking.offBeat(state.bpm, isStraightFeel());
+  const solo = getSoloTurn(position);
+  if (solo) {
+    scheduleSolo(solo, time);
+  }
   getCompingHits(position).forEach((hit, half) => {
-    if (hit) {
+    if (hit && solo) {
+      const notes = window.FormClickSoloing.thinComping(solo.notes, solo.beat, half, hit.notes);
+      if (notes) {
+        playPianoChord(time + half * offBeat * beatDuration, notes, Math.min(hit.length, 0.7) * beatDuration, hit.velocity * 0.72);
+      }
+    } else if (hit) {
       playPianoChord(time + half * offBeat * beatDuration, hit.notes, hit.length * beatDuration, hit.velocity);
     }
   });
@@ -1221,6 +1280,7 @@ async function startMetronome(options = {}) {
   state.isPlaying = true;
   state.usesAudio = false;
   state.playingLoop = els.sectionLoop.value;
+  state.soloSeed = 1 + Math.floor(Math.random() * 100000); // different solos each time you press play
 
   if (state.audioNeedsReset) {
     discardAudioContext();
@@ -2957,6 +3017,7 @@ function getPracticeSnapshot() {
       bassOctave: els.bassOctave.value,
       bassEnabled: els.rootEditEnabled.checked,
       practiceMode: els.practiceMode.value,
+      tradeSolo: els.tradeSolo.value,
       clickGaps: els.clickGaps.value,
       sectionLoop: els.sectionLoop.value,
       mapBell: els.mapBell.checked
@@ -3030,6 +3091,7 @@ function applyPracticeSnapshot(snapshot) {
   renderTradingModeOptions();
   setSelectValue(els.practiceMode, getOfferedTradingMode(snapshot.controls?.practiceMode, getTradingOptionsForForm()));
   setSelectValue(els.clickGaps, snapshot.controls?.clickGaps ?? "off");
+  setSelectValue(els.tradeSolo, snapshot.controls?.tradeSolo ?? "piano");
   setSelectValue(els.clickMode, snapshot.controls?.clickMode === "barline" ? "beatOne" : snapshot.controls?.clickMode);
   setSelectValue(els.countIn, snapshot.controls?.countIn);
   // Settings saved before the menu was shortened move to the nearest choice that's left.
@@ -3237,7 +3299,7 @@ function bindEvents() {
     }
     state.playingLoop = els.sectionLoop.value;
   });
-  [els.practiceMode, els.sectionLoop, els.clickGaps].forEach((control) => {
+  [els.practiceMode, els.tradeSolo, els.sectionLoop, els.clickGaps].forEach((control) => {
     control.addEventListener("change", () => {
       state.lastTradingVisualKey = "";
       renderPosition();
