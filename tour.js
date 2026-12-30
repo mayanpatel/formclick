@@ -109,6 +109,20 @@
       end: ["That's a song learned in pieces", "When each section feels easy, play the whole chorus without looking."]
     },
     {
+      title: "Practise rudiments in time",
+      sub: "Stop speeding up or slowing down without the click.",
+      mini: ["", "", "out", "out", "", "", "out", "out"],
+      band: false,
+      quiet: true, // no cues and no song to choose, just the click in 4/4
+      steps: [
+        tempo(80, "Start slow enough to play evenly. Speed comes later."),
+        menu("click-mode", "Click", "Quarters", ["quarter"], "You'll hear every beat, so you know exactly where the click comes back."),
+        menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "The click plays two bars, then goes silent for two."),
+        start("Play a paradiddle: right left right right, left right left left. Play two even notes per click, and keep going when it goes silent.")
+      ],
+      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off."]
+    },
+    {
       title: "Improve your phrasing",
       sub: "Start with one bar and build up to a whole chorus.",
       mini: ["dot", "dot", "dot", "dot", "dot", "", "dot", ""],
@@ -135,15 +149,33 @@
           at: () => {
             if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
             if (state.editTab !== "cues") return [document.querySelector('[data-edit-tab="cues"]'), "Tap Cues"];
+            const phrases = getCuePhrases();
+            // The first phrase is four whole bars. The second is taken to its third bar, then cut to one beat there.
             if (state.cueFrom !== null) {
-              const last = Math.floor(state.cueFrom / state.beatsPerBar / 4) * 4 + 3;
+              const from = Math.floor(state.cueFrom / state.beatsPerBar);
+              const last = from + (phrases.length ? 2 : 3);
               return [state.barCells[last], `Tap bar ${last + 1}, where it ends`];
+            }
+            if (phrases.length > 1) {
+              const [, second] = phrases;
+              const last = Math.floor(second.start / state.beatsPerBar) + 2;
+              const beatOne = state.cueStart === second.start && !els.cueEditor.hidden && document.querySelector("#pick-cue-end button");
+              const why = "A phrase can end on any beat. This one is 2 bars and 1 beat long.";
+              return beatOne
+                ? [beatOne, `Tap 1, to end on beat 1 of bar ${last + 1}`, why]
+                : [state.barCells[last], `Tap bar ${last + 1} to change where it ends`, why];
             }
             // The next four bars without a colour
             const free = [0, 4, 8, 12, 16, 20, 24, 28].find((bar) => [0, 1, 2, 3].every((step) => !getPhrasesInBar(bar + step).length)) ?? 0;
-            return [state.barCells[free], `Tap bar ${free + 1}, where the ${getCuePhrases().length ? "second" : "first"} phrase starts`];
+            return [state.barCells[free], `Tap bar ${free + 1}, where the ${phrases.length ? "second" : "first"} phrase starts${phrases.length ? " on beat 1" : ""}`];
           },
-          done: () => state.cueFrom === null && getCuePhrases().length > 1
+          // Ending somewhere else altogether is the player's own choice, so that counts too.
+          done: () => {
+            const [, second] = getCuePhrases();
+            if (state.cueFrom !== null || !second) return false;
+            const last = Math.floor(second.start / state.beatsPerBar) + 2;
+            return second.end === last * state.beatsPerBar + 1 || Math.floor((second.end - 1) / state.beatsPerBar) !== last;
+          }
         },
         {
           why: "Your version goes in My songs with the phrases marked, so you can come back to it.",
@@ -172,20 +204,6 @@
         live(menu("practice-mode", "Trading", "Choruses", ["tradeChoruses"], "When you come back in together every time, try this. You each get all 12 bars."))
       ],
       end: ["Did you come back in with the band?", "If not, sing the tune quietly while you solo. It tells you where you are in the 12 bars."]
-    },
-    {
-      title: "Practise rudiments in time",
-      sub: "Stop speeding up or slowing down without the click.",
-      mini: ["", "", "out", "out", "", "", "out", "out"],
-      band: false,
-      quiet: true, // no cues and no song to choose, just the click in 4/4
-      steps: [
-        tempo(80, "Start slow enough to play evenly. Speed comes later."),
-        menu("click-mode", "Click", "Quarters", ["quarter"], "You'll hear every beat, so you know exactly where the click comes back."),
-        start("Play a paradiddle: right left right right, left right left left. Play two even notes per click."),
-        live(menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "When it feels even, try this. The click plays two bars, then goes silent for two. Keep playing."))
-      ],
-      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off."]
     }
   ];
 
@@ -386,11 +404,7 @@
     layer.classList.remove("is-playing-step", "is-waiting");
     layer.classList.add("is-listening");
     showLayer(document.body);
-    const following = paths[paths.indexOf(path) + 1];
-    const actions = [];
-    if (following) actions.push(button("Try the next one", () => begin(following), "is-main"));
-    actions.push(button("See the list", openMenu, following ? "" : "is-main"));
-    actions.push(button("Finish", finish, "is-plain is-last"));
+    const actions = [button("Back to tour options", openMenu, "is-main"), button("Finish", finish, "is-plain is-last")];
     drawCard(...path.end, actions);
     dock();
   }
@@ -457,7 +471,7 @@
       showLayer(document.body);
       return;
     }
-    const [target, title] = waiting ? [$("start-stop"), "Now play"] : current.at();
+    const [target, title, why = current.why] = waiting ? [$("start-stop"), "Now play"] : current.at();
     if (!target) return;
     const home = target.closest("dialog[open]") || document.body;
     const fresh = shown !== title;
@@ -469,12 +483,12 @@
       layer.classList.toggle("is-waiting", waiting);
       layer.classList.toggle("is-playing-step", Boolean(current.live || waiting));
       if (waiting) {
-        drawCard(title, current.why, [onward("Next", "is-main"), leave]);
+        drawCard(title, why, [onward("Next", "is-main"), leave]);
       } else if (current.already) {
         drawCard("Already done", current.why, [onward("Next", "is-main"), leave]);
       } else {
         const actions = current.start || target.closest("dialog[open]") ? [leave] : [onward("Skip step", "is-plain"), leave];
-        drawCard(title, current.why, actions);
+        drawCard(title, why, actions);
       }
       // A phone's screen is short, so beside the chord editor the card is just its title and buttons.
       layer.classList.toggle("is-compact", target.id === "bar-editor" && window.innerWidth <= 560 && window.innerHeight < 800);
