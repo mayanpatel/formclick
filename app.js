@@ -515,19 +515,19 @@ function shouldMuteClickSupport(position) {
   return isTradingMuteBar(position);
 }
 
-// Whether this player sits out for now: always on your turn and, when trading for solos, on the band's turn too,
-// where only the soloist is heard.
+// Whether this player sits out for now: always on your turn, during a drum solo, and while playing a solo of their own.
 function isSittingOut(player, position) {
   if (shouldMuteClickSupport(position)) {
     return true;
   }
 
   if (els.practiceMode.value === "normal" || position.isCountIn || els.tradeWith.value === "band") {
-    return false; // "Whole band" comps as usual
+    return false;
   }
 
-  // Bass, drum and sax solos are played by scheduleSolo. The piano plays its own left hand under its solo.
-  return !(player === "piano" && getSoloTurn(position)?.instrument === "piano");
+  // The rest of the band backs a soloist. Drums solo alone, and the piano plays its own left hand under its solo.
+  const soloist = getSoloTurn(position)?.instrument;
+  return soloist === "drums" || (soloist === player && player !== "piano");
 }
 
 function getAudioContextConstructor() {
@@ -1842,7 +1842,10 @@ function getNextSectionLabel(position) {
 function getTradingLabel(position) {
   const mode = getSelectedOptionLabel(els.practiceMode).toLowerCase();
   const soloist = position.isCountIn ? null : getSoloTurn(position)?.instrument;
-  return `Trading ${mode}: ${isTradingMuteBar(position) ? "you" : soloist || "band"}`;
+  const partner = els.tradeWith.value;
+  const isOff = { piano: !state.pianoEnabled, bass: !els.rootEditEnabled.checked, drums: !state.drumsEnabled, sax: els.saxVolume.value === "0" };
+  const muted = partner === "single" ? Object.values(isOff).every(Boolean) && "all" : isOff[partner] && partner; // muted later, so say why it's quiet
+  return `Trading ${mode}: ${isTradingMuteBar(position) ? "you" : muted ? `${muted} muted` : soloist || "band"}`;
 }
 
 // The style menu lists the chosen player's styles. Auto picks musicians who suit the song, and so does taking turns.
@@ -3645,15 +3648,22 @@ function bindEvents() {
     else if (player === "drums") state.drumsEnabled = on;
     else setBassEnabled(on);
   };
-  // One player: only they are switched on. One at a time: everyone is, to take turns. Whole band: your own mix.
+  // Whole band: your own mix. Drums: only they play. Anyone else needs the band switched on behind them.
   const gatherBand = () => {
     const chosen = els.tradeWith.value;
     Object.keys(isPlayerOn).forEach((player) => {
       const own = state.beforeTrading?.[player] ?? isPlayerOn[player]();
-      switchPlayer(player, chosen === "band" ? own : chosen === "single" || player === chosen);
+      switchPlayer(player, chosen === "band" ? own : chosen !== "drums" || player === "drums");
     });
   };
+  // Picking a partner who's muted in the mixer brings them back at the level they had.
+  const unmuteSax = () => {
+    if (els.practiceMode.value !== "normal" && ["sax", "single"].includes(els.tradeWith.value) && els.saxVolume.value === "0") {
+      document.querySelector("#sax-volume-mute").click();
+    }
+  };
   const bandChanged = () => {
+    unmuteSax();
     renderSoloStyles();
     renderCustomRootLabels();
     renderActiveSummaries();
