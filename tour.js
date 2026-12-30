@@ -23,7 +23,7 @@
   };
   const level = (name) => document.querySelector(`[data-sound="${name}"]`);
   const isOn = (name) => level(name).querySelector("input").value !== "0";
-  const turnOn = (name) => { if (!isOn(name)) level(name).querySelector(".mute").click(); };
+  const setSound = (name, on) => { if (isOn(name) !== on) level(name).querySelector(".mute").click(); };
   const fold = (name) => document.querySelector(`[data-fold="${name}"]`);
   const isOpen = (name) => fold(name).getAttribute("aria-expanded") === "true";
   const closeShelves = () => document.querySelectorAll('[data-fold][aria-expanded="true"]').forEach((node) => node.click());
@@ -54,62 +54,84 @@
     at: () => (isOpen("setup") ? [$(id).closest(".chip"), `Tap ${name} and choose ${choice}`] : [fold("setup"), `Open Set up to find ${name}`]),
     done: () => good.includes($(id).value)
   });
-  const mixer = (next, why, done) => ({
+  const start = (why) => ({ start: true, why, at: () => [$("start-stop"), "Press play"], done: () => false });
+  const mixer = (name, on, title, why) => ({
     why,
-    at: () => (isOpen("mixer") ? next() : [fold("mixer"), "Open the Mixer"]),
-    done
+    at: () => (isOpen("mixer") ? [level(name).querySelector(".mute"), title] : [fold("mixer"), "Open the Mixer"]),
+    done: () => isOn(name) === on
   });
-  const start = (why) => ({ start: true, why, at: () => [$("start-stop"), "Press play"], done: isPlaying });
-  const autumn = (why = "We'll use one tune for most of the tour, so you can get to know its shape.") => song("Autumn Leaves", why);
+  // A step taken while the music keeps going.
+  const live = (step) => Object.assign(step, { live: true });
 
-  // Any song will do, including the one already loaded.
-  const anySong = (why) => ({
+  // The tempo has to rest on the number, so a slider dragged past it doesn't count.
+  const tempo = (bpm, why) => ({
     why,
-    enter() { this.looked = false; },
-    at() {
-      if (!$("library").open) return [$("song-button"), "Tap the song name"];
-      this.looked = true;
-      return [$("library"), "Choose any song"];
-    },
-    done() { return Boolean(this.looked && !$("library").open && state.songPresetKey); }
+    enter() { this.since = 0; },
+    at: () => (isOpen("tempo") ? [$("tempo-panel"), `Set the tempo to ${bpm}`] : [fold("tempo"), `Tap the tempo to set it to ${bpm}`]),
+    done() {
+      if (state.bpm !== bpm) {
+        this.since = 0;
+        return false;
+      }
+      this.since ||= performance.now();
+      return performance.now() - this.since > 700;
+    }
   });
-  const pianoOn = (why) => mixer(() => [level("Piano").querySelector(".mute"), "Turn on the Piano"], why, () => isOn("Piano"));
 
+  // Five practice problems. "band" says whether the bass and piano play.
   const paths = [
     {
-      title: "I get lost in the tune",
-      sub: "Hear a band, a steady click and a sound at each new section.",
-      mini: ["dot", "", "", "", "dot", "", "", ""],
+      title: "Learn a song",
+      sub: "Loop the hard part, then play the whole tune.",
+      mini: ["faint", "faint", "faint", "faint", "", "", "", ""],
+      loop: true,
+      band: true,
       steps: [
-        autumn("The chart is split into eight-bar sections. The letters show which one you're in."),
-        mixer(() => [level("Piano").querySelector(".mute"), "Turn on the Piano"], "Bass and piano together let you hear the chords change.", () => isOn("Piano")),
-        menu("click-mode", "Click", "Quarters", ["quarter"], "You'll hear a click on every beat. That's the most help it can give."),
-        start("You get one bar of clicks to count you in.")
+        song("Autumn Leaves", "Pick a tune you know by ear. There are 50 here. Choose file, below the list, imports your own."),
+        {
+          why: "See a chord that differs from your version? Change it here. Save song keeps your copy.",
+          edits: true,
+          whole: true,
+          enter() { this.looked = false; },
+          at() {
+            if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
+            if (state.editTab !== "chords") return [document.querySelector('[data-edit-tab="chords"]'), "Tap Chords"];
+            if (state.selectedBarIndex === null) return [state.barCells[0], "Tap bar 1 to see its chord"];
+            this.looked = true;
+            return [$("bar-editor"), "Change it if you like, then tap OK"];
+          },
+          done() { return Boolean(this.looked && state.selectedBarIndex === null); }
+        },
+        menu("section-loop", "Loop", "B", ["2"], "Loop repeats one section, so you practise the hard part more often. B is bars 17 to 24."),
+        start("Read the chart the first few times. Then look away and listen for where B starts again."),
+        live(menu("section-loop", "Loop", "Off", ["off"], "When B feels easy, play the whole tune. Once through is called a chorus. Listen for B coming."))
       ],
-      listen: ["Follow the gold square", "A cue sounds on each blue dot, where a new section starts. If it's too fast, tap the BPM number to slow it down."],
-      ease: menu("click-mode", "Click", "2 & 4", ["twoFour"], "With the click on 2 and 4, you keep beats 1 and 3 yourself. Next time, set Cues to Chorus so only the top of the tune is marked.")
+      end: ["That's a song learned in pieces", "When each section feels easy, play the whole chorus without looking."]
     },
     {
-      title: "My phrases don't land",
-      sub: "Practise in chunks of 1, 2 or 4 bars and finish on the cue.",
-      mini: ["dot", "", "dot", "", "dot", "", "dot", ""],
+      title: "Improve your phrasing",
+      sub: "Start with one bar and build up to a whole chorus.",
+      mini: ["dot", "dot", "dot", "dot", "dot", "", "dot", ""],
+      band: false,
       steps: [
-        autumn(),
-        menu("cue-interval", "Cues", "4 bars", ["1", "2", "4"], "A cue will sound at the start of every four bars. You can also pick 1 or 2 bars for shorter ideas.", "choose 1, 2 or 4 bars"),
-        start("Listen once through, then start playing phrases.")
+        song("The Days of Wine and Roses", "One chorus, once through the whole tune, is 32 bars. You'll build up to playing all of it."),
+        menu("cue-interval", "Cues", "1 bar", ["1"], "You'll hear a sound at the start of every bar. One bar is your first phrase length."),
+        start("Solo one bar at a time. Start a new idea on each sound."),
+        live(menu("cue-interval", "Cues", "2 bars", ["2"], "When one bar feels natural, try two. Start on one sound and finish as the next arrives."))
       ],
-      listen: ["Finish your phrase on the cue", "Start an idea after one cue and aim to land it on the next. Try it with one simple rhythm first."],
-      ease: menu("cue-interval", "Cues", "8 bars", ["8"], "Now you have to feel the halfway point yourself. After that, try Chorus, then Off.")
+      end: ["Keep making it longer", "Next try 4 bars, then 8, then Chorus, which sounds only at the start of all 32. Move up when you stop counting."]
     },
     {
-      title: "I don't play with the melody",
-      sub: "Colour the melody's phrases on the chart and hear where they start and end.",
+      title: "Map the melody",
+      sub: "Mark each phrase, then play with the melody so the band can follow.",
       mini: ["blue", "blue", "blue", "blue", "violet", "violet", "violet", "violet"],
       map: true,
+      band: true,
       steps: [
-        autumn("Sing the melody to yourself. You're about to mark its first two phrases."),
+        song("Autumn Leaves", "Pick a tune you can sing. The app plays the chords but not the melody, so you sing it."),
         {
-          why: "Each phrase gets its own colour. One sound marks its start and another marks its end.",
+          why: "A phrase is one sentence of the melody. Each gets a colour, and a sound at its start and end.",
+          edits: true,
           at: () => {
             if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
             if (state.editTab !== "cues") return [document.querySelector('[data-edit-tab="cues"]'), "Tap Cues"];
@@ -124,7 +146,8 @@
           done: () => state.cueFrom === null && getCuePhrases().length > 1
         },
         {
-          why: "Your copy goes in My songs with its melody map, ready for next time.",
+          why: "Your version goes in My songs with the phrases marked, so you can come back to it.",
+          edits: true,
           at: () => {
             if ($("save-dialog").open) return [$("save-dialog"), "Tap Save song"];
             if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
@@ -132,103 +155,44 @@
           },
           done: () => isLocalSongKey(state.songPresetKey) && !hasUnsavedChanges() && !$("save-dialog").open
         },
-        start("The melody map plays as the band goes round.")
+        start("Sing along. Play the melody's rhythm on your snare, and stop when each phrase stops."),
+        live(mixer("Cues", false, "Mute the Cues", "When you start and stop with the colours, mute the sounds. Keep singing, so the melody leads you."))
       ],
-      listen: ["Play around the phrases", "Leave space while the melody would be moving, and fill when it rests. Use Edit, Cues to mark more phrases."],
-      ease: mixer(() => [level("Cues").querySelector(".mute"), "Mute the Cues"], "The colours stay on the chart, so you can still see the phrases. Later, try it without looking.", () => !isOn("Cues"))
+      end: ["Can the band follow you?", "Yes, if someone could name the tune from your drumming alone. Use Edit, Cues to mark the rest of it."]
     },
     {
-      title: "I lean on the click",
-      sub: "The click drops out. Find out if you're still in time when it comes back.",
-      mini: ["", "", "out", "out", "", "", "out", "out"],
-      steps: [
-        autumn("The tune carries on while the click is silent, so you have to keep your place too."),
-        mixer(() => [level(isOn("Bass") ? "Bass" : "Piano").querySelector(".mute"), `Mute the ${isOn("Bass") ? "Bass" : "Piano"}`], "They would keep time for you while the click is out.", () => !isOn("Bass") && !isOn("Piano")),
-        menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "You'll get two bars with the click, then two bars on your own."),
-        start("Keep playing straight through the gaps.")
-      ],
-      listen: ["Does the click land with you?", "If it comes back early, you slowed down. If it comes back late, you rushed."],
-      ease: menu("click-gaps", "Click gaps", "4 on, 4 off", ["4"], "Longer gaps give you more time to drift. After that, set Click to Beat 1 so you hear even less.")
-    },
-    {
-      title: "I have no band to trade with",
-      sub: "The band plays four bars, then stops and leaves four for you.",
+      title: "Trade with a band",
+      sub: "Solo for four bars, then come back in on time.",
       mini: ["", "", "", "", "you", "you", "you", "you"],
+      band: true,
       steps: [
-        song("Blue Monk", "We'll use Blue Monk for this one. It's a 12-bar blues, a common form for trading."),
-        menu("practice-mode", "Trading", "4s", ["trade4"], "The band plays four bars, then everything stops for your four. The blue bars are yours."),
-        start("The band goes first.")
+        song("Blue Monk", "This is a blues. It's only 12 bars long, so it's a good first tune for trading solos."),
+        menu("practice-mode", "Trading", "4s", ["trade4"], "The band plays four bars, then everything stops for your four, even the click."),
+        start("The band starts. Solo in the blue bars. They move each time through, so watch the chart at first."),
+        live(menu("practice-mode", "Trading", "Choruses", ["tradeChoruses"], "When you come back in together every time, try this. You each get all 12 bars."))
       ],
-      listen: ["Fill the blue bars", "Nothing plays while you solo, so count the four bars. A 12-bar blues has three groups of four, so your turns swap each chorus."],
-      ease: menu("practice-mode", "Trading", "Choruses", ["tradeChoruses"], "The band plays a whole chorus, then you get all 12 bars to yourself. Now it's just you and the form.")
+      end: ["Did you come back in with the band?", "If not, sing the tune quietly while you solo. It tells you where you are in the 12 bars."]
     },
     {
-      more: true,
-      title: "One section trips me up",
-      sub: "Loop it until it feels easy.",
-      mini: ["faint", "faint", "faint", "faint", "", "", "", ""],
+      title: "Practise rudiments in time",
+      sub: "Stop speeding up or slowing down without the click.",
+      mini: ["", "", "out", "out", "", "", "out", "out"],
+      band: false,
+      quiet: true, // no cues and no song to choose, just the click in 4/4
       steps: [
-        autumn("We'll loop its B section, bars 17 to 24."),
-        menu("section-loop", "Loop", "B", ["2"], "Only those eight bars will play, over and over."),
-        start("The rest of the chart fades back.")
+        tempo(80, "Start slow enough to play evenly. Speed comes later."),
+        menu("click-mode", "Click", "Quarters", ["quarter"], "You'll hear every beat, so you know exactly where the click comes back."),
+        start("Play a paradiddle: right left right right, left right left left. Play two even notes per click."),
+        live(menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "When it feels even, try this. The click plays two bars, then goes silent for two. Keep playing."))
       ],
-      listen: ["Stay in the loop", "Go round until you stop needing to look at the chart."],
-      ease: menu("section-loop", "Loop", "Off", ["off"], "Put the section back in the tune and see if you still know when it's coming.")
-    },
-    {
-      more: true,
-      title: "Play with songs, or add my own",
-      sub: "Pick a standard, import a chart file or type in your own chords.",
-      mini: ["paint", "paint", "paint", "paint", "paint", "paint", "paint", "paint"],
-      ask: ["Which would you like?", "You can come back and try the others."],
-      routes: [
-        {
-          name: "Pick a standard",
-          steps: [anySong("There are 50 built in. Search by title or composer, or scroll the list."), pianoOn("Bass and piano play the song's chords."), start("You get one bar of clicks to count you in.")],
-          listen: ["Play along", "Tap the song name to change tune at any time. The Mixer sets how loud each part is, and zero turns it off."]
-        },
-        {
-          name: "Add my own chords",
-          custom: true,
-          steps: [
-            song("Custom", "This gives you an empty chart. Set up, Form changes its length."),
-            {
-              why: "Each bar can hold up to four chords. The other bars work the same way.",
-              at: () => {
-                if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
-                if (state.editTab !== "chords") return [document.querySelector('[data-edit-tab="chords"]'), "Tap Chords"];
-                return state.selectedBarIndex === null ? [state.barCells[0], "Tap bar 1"] : [$("pick-letter"), "Pick the chord's root"];
-              },
-              done: () => Object.keys(getCurrentFormCustomRoots()).length > 0
-            },
-            pianoOn("Bass and piano will play the chords you've added."),
-            start("Bars without chords stay quiet, apart from the click.")
-          ],
-          listen: ["That's your own tune", "Add the rest of the chords, then use Edit, Save song to keep it in My songs."]
-        },
-        {
-          name: "Import a chart file",
-          steps: [
-            {
-              why: "File format shows how the file should be laid out. It stays on this device.",
-              canSkip: true,
-              at: () => ($("library").open ? [$("library-import"), "Tap Choose file"] : [$("song-button"), "Tap the song name"]),
-              done: () => Object.keys(importedSongs.songs).length > 0
-            },
-            anySong("Your songs are under Imported."),
-            pianoOn("Bass and piano play the song's chords."),
-            start("You get one bar of clicks to count you in.")
-          ],
-          listen: ["Play along", "Your imported songs stay in the song list on this device."]
-        }
-      ]
+      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off."]
     }
   ];
 
   let path = null;
   let steps = [];
   let index = 0;
-  let mode = ""; // "step", "ticking", "listening" or "ease"
+  let mode = ""; // "step", "ticking" or "listening"
   let shown = "";
   let place = "";
   let wrong = "";
@@ -274,7 +238,7 @@
   const pick = (item) => {
     const node = make("button", "tour-pick");
     node.type = "button";
-    const mini = make("span", `mini${item.title.startsWith("One section") ? " is-loop" : ""}`);
+    const mini = make("span", `mini${item.loop ? " is-loop" : ""}`);
     mini.setAttribute("aria-hidden", "true");
     item.mini.forEach((kind, bar) => {
       const cell = make("i", kind);
@@ -287,8 +251,7 @@
     node.addEventListener("click", () => begin(item));
     return node;
   };
-  list.append(make("p", "tour-end", "Most help"), ...paths.filter((item) => !item.more).map(pick), make("p", "tour-end", "Least help"), make("p", "tour-end", "Any time"), ...paths.filter((item) => item.more).map(pick));
-  list.children[7].style.marginTop = "12px";
+  list.append(...paths.map(pick));
   const foot = make("div", "tour-foot");
   foot.append(make("span", "", "Find this again under Tour, at the bottom of the page."), button("Skip", () => menuBox.close()));
   menuBox.append(head, list, foot);
@@ -321,18 +284,15 @@
     choose(els.clickMode, "twoFour");
     choose(els.countIn, "1");
     const hasMap = [...els.cueInterval.options].some((option) => option.value === "map");
-    choose(els.cueInterval, item.map && hasMap ? "map" : "8");
-    turnOn("Click");
-    turnOn("Cues");
+    choose(els.cueInterval, item.quiet ? "off" : item.map && hasMap ? "map" : "8");
+    if (item.quiet) choose(els.timeSignature, "4");
+    setSound("Click", true);
+    setSound("Cues", true);
     window.scrollTo(0, 0);
     path = item;
-    if (item.routes) {
-      ask(item);
-      return;
-    }
-    layer.classList.remove("is-listening", "is-asking");
-    // A tune that's already loaded doesn't need its own step. The empty chart does, because it has to be empty.
-    steps = item.steps.filter((step) => !(step.song && step.done()));
+    path.bandReady = false;
+    layer.classList.remove("is-listening");
+    steps = item.steps;
     index = 0;
     mode = "step";
     shown = "";
@@ -345,66 +305,57 @@
     frame = requestAnimationFrame(follow);
   }
 
-  // The last option leads to three short guides.
-  function ask(item) {
-    mode = "listening";
-    wrong = "";
-    layer.classList.remove("is-placing");
-    layer.classList.add("is-listening", "is-asking");
-    showLayer(document.body);
-    drawCard(...item.ask, [
-      ...item.routes.map((route) => button(route.name, () => begin(Object.assign(route, { title: item.title, isRoute: true })))),
-      button("Back to the list", openMenu, "is-plain")
-    ]);
-    dock();
-  }
-
   function enter() {
-    const step = mode === "ease" ? path.ease : steps[index];
+    const step = steps[index];
     step.enter?.();
     wrong = "";
     shown = "";
-    step.already = step.done();
-    // The band is part of every path except the custom chart, where turning it on is a step.
-    if (!step.song && !path.custom && mode === "step" && !path.bandReady) {
+    // Choosing a song can switch the bass on, so the band is set once the song is in.
+    if (!step.song && !path.bandReady) {
       path.bandReady = true;
-      if (!isOn("Bass")) turnOn("Bass");
+      setSound("Bass", path.band);
+      setSound("Piano", path.band);
     }
+    if (state.isEditing && !step.edits) setEditing(false);
     step.already = step.done();
+    layer.classList.toggle("is-playing-step", Boolean(step.live));
+    layer.classList.remove("is-waiting");
     if (step.start) {
-      if (state.isEditing) setEditing(false);
       closeShelves();
       window.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" });
     }
   }
 
   function next() {
+    if (step().live) closeShelves();
+    if (index === steps.length - 1) {
+      listen();
+      return;
+    }
     index += 1;
     mode = "step";
     enter();
   }
 
+  const step = () => steps[index];
+
   function complete(step) {
     mode = "ticking";
+    layer.classList.remove("is-compact");
     layer.classList.add("is-done");
     drawCard("Done", "", [], true);
     window.setTimeout(() => {
       layer.classList.remove("is-done");
       if (!path) return;
-      if (step === path.ease) {
-        closeShelves();
-        listen(true);
-      } else if (step.start) listen(false);
-      else next();
+      next();
     }, 750);
   }
 
   function drawCard(title, text, actions, tick = false) {
     const top = make("div", "tour-top");
     if (mode === "listening") top.append(make("span", "", path.title));
-    else if (path.ease && steps.length === index) top.append(make("span", "", "Less help"));
     else {
-      top.append(make("span", "", `Step ${index + 1} of ${steps.length}`));
+      top.append(make("span", "", `${steps[index].live || layer.classList.contains("is-waiting") ? "While it plays, step" : "Step"} ${index + 1} of ${steps.length}`));
       const dots = make("span", "tour-dots");
       dots.setAttribute("aria-hidden", "true");
       steps.forEach((_, at) => dots.append(make("i", at < index || (tick && at === index) ? "is-done" : at === index ? "is-here" : "")));
@@ -428,42 +379,30 @@
     place = "";
   }
 
-  function listen(eased) {
+  function listen() {
     index = steps.length;
     mode = "listening";
     wrong = "";
+    layer.classList.remove("is-playing-step", "is-waiting");
     layer.classList.add("is-listening");
     showLayer(document.body);
-    const following = path.isRoute ? null : paths[paths.indexOf(path) + 1];
+    const following = paths[paths.indexOf(path) + 1];
     const actions = [];
-    if (!eased && path.ease) actions.push(button("This feels easy", takeAway, "is-main"));
-    else if (following) actions.push(button("Try the next one", () => begin(following), "is-main"));
-    actions.push(button("See the list", openMenu, actions.length ? "" : "is-main"));
+    if (following) actions.push(button("Try the next one", () => begin(following), "is-main"));
+    actions.push(button("See the list", openMenu, following ? "" : "is-main"));
     actions.push(button("Finish", finish, "is-plain is-last"));
-    const [title, text] = !eased ? path.listen
-      : path.ease.select === "section-loop" ? ["Back in the full tune", path.ease.why]
-        : ["Same tune, less help", path.ease.why];
-    drawCard(title, text, actions);
+    drawCard(...path.end, actions);
     dock();
   }
 
-  function takeAway() {
-    mode = "ease";
-    index = steps.length;
-    layer.classList.remove("is-listening");
-    enter();
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(follow);
-  }
-
   // Out of the way of the chart while it plays.
+  const corner = () => {
+    const wide = window.innerWidth - card.offsetWidth;
+    return [Math.round(wide - (wide > 60 ? 24 : 12)), Math.round(window.innerHeight - card.offsetHeight - 16 - parseFloat(getComputedStyle(layer).paddingBottom || 0))];
+  };
   function dock() {
-    const box = { width: card.offsetWidth, height: card.offsetHeight };
-    if (layer.classList.contains("is-asking")) {
-      card.style.transform = `translate(${Math.round((window.innerWidth - box.width) / 2)}px, ${Math.round((window.innerHeight - box.height) / 2)}px)`;
-      return;
-    }
-    card.style.transform = `translate(${Math.round(window.innerWidth - box.width - (window.innerWidth - box.width > 60 ? 24 : 12))}px, ${Math.round(window.innerHeight - box.height - 16 - parseFloat(getComputedStyle(layer).paddingBottom || 0))}px)`;
+    const [left, top] = corner();
+    card.style.transform = `translate(${left}px, ${top}px)`;
   }
 
   function finish() {
@@ -495,8 +434,7 @@
     mode = "";
     before = null;
     usedBefore = true;
-    paths.flatMap((item) => [item, ...(item.routes || [])]).forEach((item) => { item.bandReady = false; });
-    layer.classList.remove("is-listening", "is-done", "is-asking");
+    layer.classList.remove("is-listening", "is-done", "is-playing-step", "is-waiting", "is-compact");
     hideLayer();
     if (layer.parentElement !== document.body) document.body.append(layer);
     document.body.classList.remove("tour-on");
@@ -506,9 +444,11 @@
   function follow() {
     if (!path || mode === "listening") return;
     frame = requestAnimationFrame(follow);
-    const step = mode === "ease" || (mode === "ticking" && index === steps.length) ? path.ease : steps[index];
-    if (mode !== "ticking" && !step.already && step.done()) {
-      complete(step);
+    const current = steps[index];
+    // Once it plays, the start step waits, so what to play can be read.
+    const waiting = Boolean(current.start) && isPlaying();
+    if (mode !== "ticking" && !current.start && !current.already && current.done()) {
+      complete(current);
       return;
     }
     if (mode === "ticking") {
@@ -517,26 +457,31 @@
       showLayer(document.body);
       return;
     }
-    const [target, title] = step.at();
+    const [target, title] = waiting ? [$("start-stop"), "Now play"] : current.at();
     if (!target) return;
     const home = target.closest("dialog[open]") || document.body;
     const fresh = shown !== title;
     if (fresh) {
       if (layer.parentElement !== home) layer.classList.add("is-placing");
       showLayer(home);
-      if (step.already) {
-        drawCard("Already done", step.why, [button("Next", () => { if (mode === "ease") { closeShelves(); listen(true); } else next(); }, "is-main"), button("Leave tour", finish, "is-plain is-last")]);
+      const leave = button("Leave tour", () => { target.closest("dialog[open]")?.close(); finish(); }, "is-plain is-last");
+      const onward = (name, style) => button(name, () => { target.closest("dialog[open]")?.close(); next(); }, style);
+      layer.classList.toggle("is-waiting", waiting);
+      layer.classList.toggle("is-playing-step", Boolean(current.live || waiting));
+      if (waiting) {
+        drawCard(title, current.why, [onward("Next", "is-main"), leave]);
+      } else if (current.already) {
+        drawCard("Already done", current.why, [onward("Next", "is-main"), leave]);
       } else {
-        const skipStep = button("Skip step", () => { target.closest("dialog[open]")?.close(); if (mode === "ease") { closeShelves(); listen(true); } else next(); }, "is-plain");
-        const actions = step.start ? [] : [skipStep];
-        if (target.closest("dialog[open]") && !step.canSkip) actions.length = 0;
-        actions.push(button("Leave tour", () => { target.closest("dialog[open]")?.close(); finish(); }, "is-plain is-last"));
-        drawCard(title, step.why, actions);
+        const actions = current.start || target.closest("dialog[open]") ? [leave] : [onward("Skip step", "is-plain"), leave];
+        drawCard(title, current.why, actions);
       }
+      // A phone's screen is short, so beside the chord editor the card is just its title and buttons.
+      layer.classList.toggle("is-compact", target.id === "bar-editor" && window.innerWidth <= 560 && window.innerHeight < 800);
       shown = title;
       bringIntoView(target);
     }
-    put(target, fresh);
+    put(target);
   }
 
   function bringIntoView(target) {
@@ -544,6 +489,8 @@
     const scroller = target.closest(".library-list");
     const behavior = calm.matches ? "auto" : "smooth";
     if (scroller) target.scrollIntoView({ block: "center", behavior: "auto" });
+    // The chord editor goes to the top of the screen, so the card can sit under it.
+    else if (steps[index]?.whole && box.height > 120 && box.bottom + card.offsetHeight + 16 > window.innerHeight) window.scrollTo({ top: window.scrollY + box.top - 8, behavior });
     else if (box.top < 12 || box.bottom > window.innerHeight - 12) window.scrollTo({ top: window.scrollY + box.top - window.innerHeight * 0.3, behavior });
   }
 
@@ -565,26 +512,29 @@
     // Taps only get through where the ring is.
     shield.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x}px ${y}px, ${right}px ${y}px, ${right}px ${bottom}px, ${x}px ${bottom}px, ${x}px ${y}px)`;
     const isBig = box.height > 120;
-    layer.classList.toggle("is-whole", box.height > 300); // the song list: no hand or pulse, any row will do
-    const handX = target.id === "library-import" ? box.left + box.width * 0.2 : isBig ? box.right - 60 : box.width > 240 ? box.right - 46 : box.left + box.width / 2 - 6;
+    layer.classList.toggle("is-whole", Boolean(steps[index]?.whole) && isBig); // the chord editor: no hand, anything in it can be tapped
+    const handX = isBig ? box.right - 60 : box.width > 240 ? box.right - 46 : box.left + box.width / 2 - 6;
     const handY = isBig ? box.bottom - 30 : box.top + box.height * 0.62;
     hand.style.transform = `translate(${Math.min(wide - 42, handX)}px, ${handY}px)`;
     const cardWide = card.offsetWidth;
-    const below = bottom + 34;
+    const below = bottom + (layer.classList.contains("is-whole") ? 8 : 34); // room for the hand
     const above = y - cardTall - 12;
     const top = below + cardTall <= tall - 8 ? below : above >= 8 ? above : Math.max(8, tall - cardTall - 8);
     const left = Math.min(wide - cardWide - 12, Math.max(12, box.left + box.width / 2 - cardWide / 2));
-    card.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    // While the music plays the card waits in the corner, clear of the chart, unless it would hide the control.
+    const [cornerLeft, cornerTop] = corner();
+    const docked = (steps[index]?.live || layer.classList.contains("is-waiting")) && (cornerTop > bottom + 8 || cornerLeft > right + 8);
+    card.style.transform = `translate(${docked ? cornerLeft : Math.round(left)}px, ${docked ? cornerTop : Math.round(top)}px)`;
     if (layer.classList.contains("is-placing")) requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.remove("is-placing")));
   }
 
   // Say what to do when a different choice was picked.
   document.addEventListener("change", (event) => {
-    if (!path || !["step", "ease"].includes(mode)) return;
-    const step = mode === "ease" ? path.ease : steps[index];
-    if (step.select !== event.target.id || step.done()) return;
-    step.already = false;
-    wrong = `You picked ${event.target.options[event.target.selectedIndex].textContent}. For this one, ${step.wrong}.`;
+    if (!path || mode !== "step") return;
+    const current = steps[index];
+    if (current.select !== event.target.id || current.done()) return;
+    current.already = false;
+    wrong = `You picked ${event.target.options[event.target.selectedIndex].textContent}. For this one, ${current.wrong}.`;
     shown = "";
   });
   window.addEventListener("resize", () => { if (mode === "listening") dock(); });

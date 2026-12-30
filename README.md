@@ -2,7 +2,7 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v3.4
+## Current Milestone: v3.6
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords.
 
@@ -15,8 +15,8 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Edit, Chords:** up to four chords in a bar, picked by root, type and extension.
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
-- **Practice tools:** click gaps, section loop, and trading. The band drops out for your turns.
-- **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem, and it points at each real control until you change it, then suggests which help to take away.
+- **Practice tools:** click gaps, section loop, and trading 2s, 4s, 8s or choruses. The band drops out for your turns.
+- **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, phrasing, the melody map, trading or rudiments in time), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
 ## Run
@@ -81,6 +81,19 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.6: Jazz drummer
+
+- Drums join the bass and piano in the Mixer, off until you turn them up, with a Sticks or Brushes choice.
+- The drummer comps with the piano, fills into new sections, and lays out on your turn when trading.
+
+### v3.5: Five-path tour
+
+- The tour now has five paths: learn a song, phrasing, the melody map, trading and rudiments in time. Each step says what to tap, then why or what to play.
+- After Press play the tour waits for Next, so there is time to read what to play.
+- Turning Loop off while playing now carries on from the bar you are on.
+- Trading offers 2s, 4s, 8s and Choruses on every song.
+- On a sideways iPad the bars stay large while editing.
 
 ### v3.4: Upright iPad
 

@@ -244,6 +244,7 @@ const state = {
   beatIndex: 0,
   activeBeatIndex: 0,
   playbackBeatOffset: 0,
+  playingLoop: "off",
   nextNoteTime: 0,
   audioClockTime: 0,
   audioClockProgressMs: 0,
@@ -470,7 +471,16 @@ function shouldPlayPhraseCue(position) {
 }
 
 function getTradingOptionsForForm() {
-  return core.getTradingOptions(getTotalBars());
+  return core.getTradingOptions(getCurrentForm());
+}
+
+// A saved "sections" choice carries on as 8s where the two are the same and only 8s is offered.
+function getOfferedTradingMode(value, options) {
+  if (options.some((option) => option.value === value)) {
+    return value;
+  }
+
+  return value === "tradeSections" ? "trade8" : "normal";
 }
 
 function renderTradingModeOptions() {
@@ -486,7 +496,7 @@ function renderTradingModeOptions() {
     els.practiceMode.append(option);
   });
 
-  els.practiceMode.value = options.some((option) => option.value === previousValue) ? previousValue : "normal";
+  els.practiceMode.value = getOfferedTradingMode(previousValue, options);
 }
 
 function isTradingMuteBar(position) {
@@ -1230,6 +1240,15 @@ function scheduleVisualBeat(beatIndex, delayMs) {
   state.visualTimeoutIds.add(timeoutId);
 }
 
+// Without this, the beat count would be read against the new length and jump to another bar.
+function keepBarAcrossLoopChange(from, to) {
+  const remap = (beatIndex) => core.remapBeatForLoop({ beatIndex, form: getCurrentForm(), beatsPerBar: state.beatsPerBar, from, to });
+  if (state.beatIndex >= 0) {
+    state.playbackBeatOffset = remap(state.beatIndex + state.playbackBeatOffset) - state.beatIndex;
+  }
+  state.activeBeatIndex = remap(state.activeBeatIndex);
+}
+
 function scheduleBeat(beatIndex, time) {
   const position = getPositionFromBeat(beatIndex);
   const accent = position.isCountIn || position.beatInBar === 1;
@@ -1320,6 +1339,7 @@ async function startMetronome(options = {}) {
   const generation = state.playbackGeneration;
   state.isPlaying = true;
   state.usesAudio = false;
+  state.playingLoop = els.sectionLoop.value;
 
   if (state.audioNeedsReset) {
     discardAudioContext();
@@ -2651,6 +2671,7 @@ function renderFormGrid() {
   state.barCells = [];
   state.currentBarCell = null;
   state.lastTradingVisualKey = "";
+  els.formGrid.style.setProperty("--rows", form.sections.length);
 
   form.sections.forEach((section) => {
     const row = document.createElement("div");
@@ -3129,7 +3150,7 @@ function applyPracticeSnapshot(snapshot) {
   renderSectionLoopOptions();
   setSelectValue(els.sectionLoop, snapshot.controls?.sectionLoop);
   renderTradingModeOptions();
-  setSelectValue(els.practiceMode, snapshot.controls?.practiceMode);
+  setSelectValue(els.practiceMode, getOfferedTradingMode(snapshot.controls?.practiceMode, getTradingOptionsForForm()));
   setSelectValue(els.clickGaps, snapshot.controls?.clickGaps ?? "off");
   setSelectValue(els.clickMode, snapshot.controls?.clickMode === "barline" ? "beatOne" : snapshot.controls?.clickMode);
   setSelectValue(els.countIn, snapshot.controls?.countIn);
@@ -3334,6 +3355,12 @@ function bindEvents() {
   });
   els.practiceMode.addEventListener("focus", () => {
     wasTrading = els.practiceMode.value !== "normal"; // loading a song can switch trading off
+  });
+  els.sectionLoop.addEventListener("change", () => {
+    if (state.isPlaying) {
+      keepBarAcrossLoopChange(state.playingLoop, els.sectionLoop.value);
+    }
+    state.playingLoop = els.sectionLoop.value;
   });
   [els.practiceMode, els.sectionLoop, els.clickGaps].forEach((control) => {
     control.addEventListener("change", () => {

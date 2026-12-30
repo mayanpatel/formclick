@@ -44,19 +44,13 @@ assert.equal(core.isTradingMuteBar(youBar, "trade4", loop), true);
 assert.equal(core.isTradingMuteBar({ ...bandBar, chorus: 2 }, "tradeChoruses", loop), true);
 assert.equal(core.isTradingMuteBar({ ...bandBar, section: { ...bandBar.section, index: 1 } }, "tradeSections", loop), true);
 
-assert.deepEqual(core.getTradingOptions(12).map((option) => option.value), [
-  "normal",
-  "trade4",
-  "trade2",
-  "tradeChoruses"
-]);
-assert.deepEqual(core.getTradingOptions(32).map((option) => option.value), [
-  "normal",
-  "trade4",
-  "trade8",
-  "tradeSections",
-  "tradeChoruses"
-]);
+const tradingValues = (...bars) => core.getTradingOptions({ sections: bars.map((count) => ({ bars: count })) }).map((option) => option.value);
+const everyForm = ["normal", "trade2", "trade4", "trade8", "tradeChoruses"];
+assert.deepEqual(tradingValues(4, 4), everyForm);
+assert.deepEqual(tradingValues(4, 4, 4), everyForm);
+assert.deepEqual(tradingValues(8, 8), everyForm);
+assert.deepEqual(tradingValues(8, 8, 8, 8), everyForm);
+assert.deepEqual(tradingValues(8, 8, 4, 8), ["normal", "trade2", "trade4", "trade8", "tradeSections", "tradeChoruses"]);
 
 assert.deepEqual(core.clampPhraseRange(7, 8, 12), {
   startBeat: 7,
@@ -112,7 +106,14 @@ const bluesTurns = (mode, choruses, sectionLoopValue = "off") => {
 };
 assert.equal(bluesTurns("trade4", 2), "band you band you band you");
 assert.equal(bluesTurns("trade2", 1), "band you band you band you");
+assert.equal(bluesTurns("trade8", 4), "band you band you band you", "8s carry over the end of a 12-bar chorus");
 assert.equal(bluesTurns("trade4", 4, "1"), "band you band you", "Trading alternates while a 4-bar section loops");
+
+// Turning a loop off keeps the bar: the second time round B (bar 21) stays bar 21
+const inB = { beatIndex: (8 + 4) * 4 + 2, form: aaba, beatsPerBar: 4, from: "2" };
+const afterOff = core.getPositionFromBeat({ beatIndex: core.remapBeatForLoop({ ...inB, to: "off" }), form: aaba, beatsPerBar: 4 });
+assert.deepEqual([afterOff.barIndex, afterOff.beatInBar], [20, 3]);
+assert.equal(core.remapBeatForLoop({ ...inB, to: "0" }), inB.beatIndex, "A loop elsewhere starts as before");
 
 const countInBeat = core.getPositionFromBeat({ beatIndex: -4, form: aaba, beatsPerBar: 4 });
 ["quarter", "twoFour", "beatOne", "barline", "off"].forEach((mode) => {
