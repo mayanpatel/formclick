@@ -27,7 +27,7 @@ const PLAYERS = (() => {
     elvin: { sum: "A rolling wave of triplets. Hands and feet as one big sound.", suits: "Waltzes and minor tunes",
       points: [["Rolling triplets", "Groups of three passed between the hands and the bass drum."], ["Leans on the middle one", "Pushes the second note of the triplet, which most drummers skip."], ["Three against four", "Plays three-beat ideas over four, so the bar line blurs."], ["Round the toms", "Moves the same pattern across the whole kit."]], },
     hancock: { sum: "Quick, open and curious. Long gaps, then a burst that goes somewhere new.", suits: "Fast modern swing, bossa and minor tunes",
-      points: [["Leaves big gaps", "About a bar of silence between phrases, more than the others measured.", WEIMAR], ["Runs in half steps", "Over a third of moves are to the very next note.", WEIMAR], ["Single lines", "Mostly one clear line of eighth notes."], ["Moves the beat", "Brings an idea back a beat early or late."]], },
+      points: [["Leaves big gaps", "About a bar of silence between phrases, more than the others.", WEIMAR], ["Runs in half steps", "Over a third of moves are to the very next note.", WEIMAR], ["Single lines", "Mostly one clear line of eighth notes."], ["Moves the beat", "Brings an idea back a beat early or late."]], },
     gordon: { sum: "Big, warm and in no hurry. Every note sounds meant.", suits: "Medium swing, blues and ballads",
       points: [["Behind the beat", "Sits back and lets the band pull the line along."], ["Big sound", "Large and spacious, even on quick lines."], ["Starts on the off-beat", "Nearly two thirds of phrases begin between beats.", WEIMAR]], },
     brown: { sum: "Sure-footed and bluesy. The groove never leaves, even in a solo.", suits: "Blues and medium swing",

@@ -155,7 +155,6 @@
 .player-row .habits { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
 .page .player-row .habits button, .player-row .habits button { min-height: 58px; justify-content: flex-start; padding: 5px 1px; font-size: 0.6875rem; }
 .player-row .habit-words { margin: 4px 0 2px; color: #d0cdc2; font-size: 0.8125rem; line-height: 1.35; }
-.player-row .measured { color: var(--muted); font-size: 0.6875rem; }
 /* First up, as icons */
 .card-head { display: flex; align-items: center; gap: 10px; color: var(--gold); }
 .card-head h3 { margin: 0; }
@@ -164,7 +163,6 @@
 .habits button .pic { color: var(--gold); }
 .page .habits button[aria-pressed="true"], .habits button[aria-pressed="true"] { border-color: var(--gold); }
 .profile .habit-words { min-height: 2.9em; margin-top: 8px; color: #d0cdc2; font-size: 0.875rem; }
-.profile .measured { color: var(--muted); font-size: 0.75rem; }
 .under-chart.icons { background: #222522; }
 @media (min-width: 620px) { .under-chart.icons .habits { grid-template-columns: repeat(4, 1fr); } }
 .trade-panel { gap: 6px; }
@@ -180,3 +178,9 @@
 .page .how .chip { display: flex; min-height: 56px; flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; padding-block: 6px; }
 .page .how .chip-name { font-size: 0.8125rem; text-align: start; }
 .page .how .chip-said { display: flex; align-items: center; justify-content: space-between; text-align: start; }
+/* whole band: a switch for each instrument behind you */
+.page .player-row button.band-switch { width: 100%; min-height: 48px; padding: 0 4px 0 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.band-switch[aria-checked="true"] > .pic { color: var(--gold); }
+.band-switch[aria-checked="true"] .switch-track { background: var(--gold); }
+.band-switch[aria-checked="true"] .switch-track i { background: #17130a; translate: 18px 0; }
+.band-switch b { color: var(--text); }

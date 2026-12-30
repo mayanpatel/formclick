@@ -152,7 +152,6 @@
     const about = PLAYERS[id];
     if (keep.id !== id) { keep.id = id; keep.index = 0; }
     const words = make("p", { className: "habit-words" });
-    const from = about.points.map((point) => point[2]).find(Boolean);
     const tiles = about.points.map(([point], index) => {
       const button = make("button", { type: "button" }, picture(HABITS[point], short ? 22 : 30), make("span", {}, (short && SHORT[point]) || point));
       button.addEventListener("click", () => { keep.index = index; mark(); });
@@ -163,7 +162,7 @@
       words.textContent = about.points[keep.index][1];
     }
     mark();
-    return [make("div", { className: "habits" }, ...tiles), words, from ? make("a", { className: "measured", href: from[1], target: "_blank", rel: "noopener" }, from[0]) : ""];
+    return [make("div", { className: "habits" }, ...tiles), words];
   }
   function soloist() {
     if (!trading.on()) return null;
@@ -255,6 +254,23 @@
     }
     refresh();
   }
+  // With the whole band there's nobody to choose, only who plays behind you. The switches are the mixer's own mutes,
+  // and what's chosen here comes back the next time you trade with the whole band.
+  const MUTE = { piano: "#piano-volume-mute", bass: "#mixer-bass-volume-mute", drums: "#drums-volume-mute" };
+  const setPlaying = (instrument, on) => { if (Boolean(trading.isOn(instrument)) !== on) document.querySelector(MUTE[instrument]).click(); };
+  const bandMix = () => trading.on() && partner.get() === "band" && !document.body.classList.contains("tour-on");
+  function restoreBand() { if (bandMix()) Object.entries(trading.options.band || {}).forEach(([instrument, on]) => setPlaying(instrument, on)); }
+  Object.entries(MUTE).forEach(([instrument, id]) => document.querySelector(id).addEventListener("click", () => queueMicrotask(() => {
+    if (bandMix()) trading.set("band", { ...trading.options.band, [instrument]: Boolean(trading.isOn(instrument)) });
+  })));
+  function bandSwitch(instrument) {
+    const on = Boolean(trading.isOn(instrument));
+    const button = make("button", { type: "button", className: "row-top band-switch", role: "switch", ariaChecked: String(on) },
+      picture(instrument, 26), make("span", { className: "row-name" }, make("b", {}, INSTRUMENT[instrument]), make("small", {}, on ? "playing" : "muted")),
+      make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
+    button.addEventListener("click", () => { setPlaying(instrument, !on); refresh(); });
+    return button;
+  }
   function playerRow(instrument) {
     const mine = window.FormClickSoloing.styles.filter((style) => style.instrument === instrument);
     const node = make("div", { className: "player-row" });
@@ -276,9 +292,14 @@
       const key = JSON.stringify([how, dropped, muted, style, chosen, open, changing === instrument, away, trading.isOn(instrument)]);
       if (key === shown) return;
       shown = key;
-      node.hidden = how === "turns" ? false : how === "band" && muted;
+      // The sax only ever solos, so it has no place behind you.
+      node.hidden = how === "band" && instrument === "sax";
       node.classList.toggle("open", open);
       node.classList.toggle("away", away);
+      if (how === "band") {
+        if (!node.hidden) node.replaceChildren(bandSwitch(instrument));
+        return;
+      }
       if (away) {
         const add = make("button", { type: "button", className: "change" }, "Add a drummer");
         add.addEventListener("click", () => choosePlayer("drums", chosen));
@@ -288,8 +309,7 @@
       let [title, sub] = style ? [shortName(trading.playerName(style)), style_(trading.playerName(style))] : [INSTRUMENT[instrument], "Auto"];
       if (dropped) [title, sub] = [INSTRUMENT[instrument], "sitting out"];
       else if (muted) [title, sub] = [INSTRUMENT[instrument], "muted in the mixer"];
-      else if (how === "band") [title, sub] = [INSTRUMENT[instrument], "in the band"];
-      const face = make("button", { type: "button", className: "row-name", ariaExpanded: String(open), disabled: how === "band" || dropped || muted }, make("b", {}, title), make("small", {}, sub));
+      const face = make("button", { type: "button", className: "row-name", ariaExpanded: String(open), disabled: dropped || muted }, make("b", {}, title), make("small", {}, sub));
       face.addEventListener("click", () => {
         if (how === "one") partner.put(instrument);
         else openRow = open ? "" : instrument;
@@ -298,7 +318,7 @@
       });
       const change = make("button", { type: "button", className: "change", ariaExpanded: String(changing === instrument), ariaLabel: `Change the ${INSTRUMENT[instrument].toLowerCase()} player` }, "Change", icon(CHEV));
       change.addEventListener("click", () => { changing = changing === instrument ? null : instrument; refresh(); });
-      change.hidden = how === "band" || muted;
+      change.hidden = muted;
       const parts = [make("div", { className: "row-top" }, picture(instrument, 26), face, change)];
       if (changing === instrument && !change.hidden) {
         const playing = Object.keys(INSTRUMENT).filter((each) => trading.isOn(each) && !trading.options.dropped.includes(each));
@@ -354,7 +374,8 @@
     playing);
   paints.push(() => {
     // Replies only mean something when someone is listening, and the whole band doesn't answer back.
-    replies.hidden = trading.options.listen === "off" || partner.get() === "band";
+    replies.hidden = trading.options.listen === "off";
+    playing.hidden = partner.get() === "band"; // nobody solos, so there's no style to set
     voice.hidden = trading.options.listen !== "mic";
     // Carrying on the shape of a turn decides the reply by itself.
     want.hidden = trading.options.follow === "shape";
@@ -485,6 +506,8 @@
   const applySong = window.applySongPreset;
   window.applySongPreset = function (...args) { trading.clear(); return applySong.apply(this, args); };
   [els.practiceMode, els.tradeWith, els.sectionLoop].forEach((control) => control.addEventListener("change", soon));
+  // After the app has set the mix for the new choice.
+  [els.practiceMode, els.tradeWith].forEach((control) => control.addEventListener("change", () => queueMicrotask(restoreBand)));
 
   if (state.initialized) refresh();
   else window.addEventListener("formclick-songs", soon);
