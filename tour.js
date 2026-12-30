@@ -201,7 +201,7 @@
         song("Blue Monk", "This is a blues. It's only 12 bars long, so it's a good first tune for trading solos."),
         {
           why: "The band plays four bars, then everything stops for your four, even the click.",
-          at: () => (isOpen("setup") ? [document.querySelector(".trade-switch"), "Turn Trading on"] : [fold("setup"), "Open Set up to find Trading"]),
+          at: () => { const toggle = document.querySelector(".trade-switch"); return toggle.offsetParent ? [toggle, "Turn trading on"] : [$("trade-button"), "Tap Trade"]; },
           done: () => els.practiceMode.value === "trade4"
         },
         start("The band starts. Solo in the blue bars. They move each time through, so watch the chart at first."),
@@ -210,7 +210,7 @@
           // The length is in the trade panel, which opens over the chart on narrower screens.
           at: () => {
             const chorus = document.querySelector('.trade-panel [data-value="tradeChoruses"]');
-            return chorus.offsetParent ? [chorus, "Tap Chorus"] : [document.querySelector(".open-panel"), "Open Trade settings"];
+            return chorus.offsetParent ? [chorus, "Tap Chorus"] : [$("trade-button"), "Tap Trade"];
           },
           done: () => els.practiceMode.value === "tradeChoruses"
         })
