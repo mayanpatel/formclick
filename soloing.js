@@ -298,6 +298,12 @@
   // ---- Changing an idea without losing it ----
   // Each kept note remembers which note of the idea it was, so its pitch can stay as close as the new chord allows.
   const remember = (notes) => notes.map((note, index) => ({ ...note, from: index }));
+  const asNote = ({ beat, part, move, loud }) => ({ beat, part, move, accent: loud, held: false, short: false });
+  // Waits half a beat before coming in.
+  function holdBack(notes, late) {
+    const rest = notes.filter((note) => place(note) >= 0.45);
+    return rest.length === notes.length ? notes : rest.length && place(rest[0]) < 1 ? rest : [late(notes[0]), ...rest];
+  }
   const flip = { "+": "-", "-": "+", "^": "v", v: "^", "=": "+", "*": "*" };
   function changeEnd(notes) {
     const keep = Math.max(1, Math.ceil(notes.length * 0.6));
@@ -342,7 +348,7 @@
   // Moving away from halfway then edits it, one more place at a time, so a small move is a small change.
   const defaultFeel = { flow: 0.5, busy: 0.5, repeat: 0.5, across: 0.5, late: 0.5, outside: 0.5, slides: 0.5, cymbals: 0.5, rolls: 0.5, soft: 0.5 };
 
-  function buildSolo({ style: id, bars, beatsPerBar = 4, chords = [], turn = 0, seed = 1, bpm = 140, straight = false, feel = {}, shape = null, model = null, likeness = 0 }) {
+  function buildSolo({ style: id, bars, beatsPerBar = 4, chords = [], turn = 0, seed = 1, bpm = 140, straight = false, feel = {}, shape = null, model = null, likeness = 0, reply = null }) {
     const drums = drumStyles.find((style) => style.id === id);
     const own = drums || styles.find((item) => item.id === id);
     const like = model && !drums ? Math.min(1, Math.max(0, likeness)) : 0;
@@ -351,7 +357,7 @@
     if (!words || !Number.isInteger(bars) || bars < 1) return null;
     // Each kind of choice has its own run of chance, so changing one leaves the others as they were.
     const chance = (kind) => randomFrom(seed * 977 + turn * 53 + 11 + kind * 7919);
-    const shared = { style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel: { ...defaultFeel, ...feel }, shape, model, like,
+    const shared = { style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel: { ...defaultFeel, ...feel }, shape, model, like, reply: reply && reply.bar ? reply : null,
       lean: (name) => ((feel[name] ?? 0.5) - 0.5) * 2, // from -1 to 1
       // Picks a share of the places a rule could apply. Always the same ones first, so more only ever adds to them.
       some: (places, amount, salt) => places
@@ -362,7 +368,7 @@
   }
 
   // ---- Piano, bass and saxophone ----
-  function buildLine({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, model, like, lean, some }, chords) {
+  function buildLine({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, model, like, reply, lean, some }, chords) {
     const total = bars * beatsPerBar;
     const own = [];
     for (let beat = 0; beat <= total; beat += 1) {
@@ -380,7 +386,18 @@
     const answering = turn % 2 === 1; // turns go in pairs: the second starts from the first one's idea
     const plan = layOut(bars, beatsPerBar, shape);
     const themes = new Map();
+    // Replying to someone: their rhythm is the idea. A copy says it all back. An answer starts with it and finishes in this player's words.
+    const theirs = reply && reply.kind !== "contrast" && reply.kind !== "own" ? remember(reply.bar.map(asNote)) : null;
+    const finish = (at) => {
+      const tail = parse(deal(words.short, seed * 7 + 3, turn + at)).filter((note) => place(note) >= beatsPerBar / 2);
+      return [...theirs.filter((note) => place(note) < beatsPerBar / 2), ...(tail.length ? tail : closeOff(changeEnd(theirs)).filter((note) => place(note) >= beatsPerBar / 2))];
+    };
+    const replied = (role, last) => {
+      if (reply.kind === "copy") return role === "state" ? [...theirs, ...moveBy(reply.next.map(asNote), beatsPerBar)] : last ? [...theirs, ...moveBy(closeOff(changeEnd(theirs)), beatsPerBar)] : null;
+      return role === "state" || role === "whole" ? [...theirs, ...moveBy(role === "whole" ? closeOff(finish(0)) : finish(1), beatsPerBar)] : null;
+    };
     const themeOf = (number, isShort) => {
+      if (theirs && !themes.has(number)) themes.set(number, { notes: theirs, once: true, pitches: [] });
       if (!themes.has(number)) {
         const text = isShort ? deal(words.short, seed * 7 + 3, pair + number) : deal(words.ideas, seed * 7 + 5, pair + number);
         // In a short turn a one-bar idea is said twice, so it still gets its repeat.
@@ -399,6 +416,8 @@
       let block;
       let shift = 0;
       if (bars === 1) return { ...part, shift, theme: null, notes: parse(deal(words.short, seed * 7 + 3, turn)) };
+      const mine = theirs && replied(role, last);
+      if (mine) return { ...part, shift, theme, notes: mine, mine: true };
       if (role === "whole") {
         // Two bars: say the idea once and close it, or play one short phrase that finishes.
         block = theme.once ? [...theme.notes, ...moveBy(closeOff(answering ? changeEnd(theme.notes) : theme.notes), beatsPerBar)] : parse(deal(words.ends, seed * 7 + 4, turn));
@@ -406,7 +425,7 @@
       else if (role === "repeat") {
         block = theme.notes;
         if (style.sequence) shift = rolls[1] < 0.6 ? 3 : -3; // the same shape, higher or lower
-        else if (style.displaces) block = displace(block, 1, size);
+        else if (style.displaces) block = displace(block, 1, theme.once ? beatsPerBar : size);
         else if (!style.plain && !style.sparse && !style.thematic && rolls[1] < 0.5) block = decorate(block);
         block = again(style.sequence ? block : changeEnd(block));
       } else if (role === "reply") {
@@ -424,9 +443,10 @@
     blocks.forEach((block) => {
       block.notes = settle(thin(block.notes, bpm, straight, style.instrument === "bass" ? 215 : 235), block, size, total);
     });
-    joinUp(blocks, { size, total, straight, share: 0.5 * (style.plain ? 0.8 : style.sparse ? 0.3 : 1.3), random: chance(3), bpm });
+    joinUp(blocks, { size, total, straight, share: (reply ? 0.2 : 0.5) * (style.plain ? 0.8 : style.sparse ? 0.3 : 1.3), random: chance(3), bpm });
     keepMoving(blocks, { style, total, straight, bpm, some, flow: feel.flow });
     if (like) followModel(blocks, { model, like, turn, bars, beatsPerBar, total, bpm, straight, some });
+    if (reply?.wait) blocks[0].notes = holdBack(blocks[0].notes, (first) => ({ ...first, beat: 0, part: "&" }));
     leanLine(blocks, { style, words, bars, beatsPerBar, total, bpm, straight, lean, some, fresh: (at) => parse(deal(words.ideas, seed * 7 + 5, pair + at)) });
 
     // A recorded phrase covers more than an octave, peaks about a third of the way in and then comes down. So does this one.
@@ -610,7 +630,7 @@
     const gaps = line.slice(0, -1).map(({ note, block }, index) => {
       const next = line[index + 1];
       return { key: Math.round(place(note) * 4), note, next: next.note, block, crosses: next.block !== block, later: note.short ? 0.4 : note.part === "&" && (note.accent || note.held) ? 0.35 : 0, index, size: place(next.note) - place(note), closed: next.block !== block && breathes(next.block) };
-    }).filter(({ size, closed }) => size > 0.9 && size < 3.7 && !closed);
+    }).filter(({ size, closed, block }) => size > 0.9 && size < 3.7 && !closed && !blocks[block].mine);
     const chosen = new Set(some(gaps, share, 21));
     let since = 0;
     let up = false;
@@ -639,7 +659,7 @@
     });
     fill.forEach((extra, index) => { blocks[index].notes = [...blocks[index].notes, ...extra].sort(byPlace); });
     // Recorded phrases mostly end off the beat, with a last short note dropped in after it.
-    const stops = blocks.flatMap((block, index) => block.notes.map((note, at) => ({ key: Math.round(place(note) * 4) + 1, note, block, next: block.notes[at + 1] || blocks[index + 1]?.notes[0] })))
+    const stops = blocks.flatMap((block, index) => (block.mine ? [] : block.notes).map((note, at) => ({ key: Math.round(place(note) * 4) + 1, note, block, next: block.notes[at + 1] || blocks[index + 1]?.notes[0] })))
       .filter(({ note, next }) => note.part === "" && next && place(next) - place(note) > 1.5);
     some(stops, Math.min(1, flow * 1.3), 23).forEach(({ note, block }) => {
       Object.assign(note, { held: false, short: false });
@@ -713,7 +733,7 @@
       for (let from = Math.ceil(block.at); from + 2 <= Math.min(total - 2, block.at + block.room); from += 2) {
         const inside = block.notes.filter((note) => note.beat >= from && note.beat < from + 2);
         const shared = blocks.some((other) => other !== block && other.notes.some((note) => place(note) >= from - 0.1 && place(note) < from + 2));
-        if (!shared && inside.length >= 3 && inside[0].part === "" && inside[0].beat === from) list.push({ key: from, from, index, inside, later: { lift: 0, peak: 0, end: 0.3 }[block.role] ?? 0.6 });
+        if (!shared && !block.mine && inside.length >= 3 && inside[0].part === "" && inside[0].beat === from) list.push({ key: from, from, index, inside, later: { lift: 0, peak: 0, end: 0.3 }[block.role] ?? 0.6 });
       }
       return list;
     });
@@ -891,7 +911,8 @@
   }
 
   // ---- Drums ----
-  function buildDrumSolo({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, lean, some }) {
+  const asHit = ({ beat, part, loud, colour }) => ({ beat, part, roll: 0, accent: false, hits: [{ drum: { low: "kick", mid: "snare", high: "ride" }[colour], loud: loud || colour !== "mid" }] });
+  function buildDrumSolo({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, reply, lean, some }) {
     const pair = Math.floor(turn / 2);
     const answering = turn % 2 === 1;
     const total = bars * beatsPerBar;
@@ -899,7 +920,7 @@
     const call = (theme) => pick(words.calls, 3, pair + theme);
     const answer = (theme) => pick(words.answers, 5, pair + theme);
     const bridge = (at) => pick(words.bridges, 8, turn + at);
-    const newTail = (notes, at) => [...notes.filter((note) => note.beat < 2), ...pick(words.tails, 6, turn + at)];
+    const newTail = (notes, at) => [...notes.filter((note) => note.beat < 2), ...(words.tails ? pick(words.tails, 6, turn + at) : answer(at).filter((note) => note.beat >= 2))];
     // The same rhythm, starting an off-beat later.
     const shift = (notes) => (style.crosses ? spread(notes) : notes.filter((note) => note.part === "" || note.part === "&")
       .map((note) => (note.part === "" ? { ...note, part: "&" } : { ...note, part: "", beat: note.beat + 1 })).filter((note) => note.beat < beatsPerBar));
@@ -935,7 +956,9 @@
       const isEnd = role === "end" || role === "whole";
       const ending = draw[0] < (bars > 2 ? 0.35 : 0.2) ? pick(words.rollEnds, 9, turn) : pick(words.ends, 4, turn);
       if (bars === 1) return { ...part, notes: ending };
-      const idea = call(theme);
+      const theirs = reply && reply.kind !== "contrast" && reply.kind !== "own";
+      const idea = theirs ? reply.hits.map(asHit) : call(theme);
+      if (theirs && role === "state") return { ...part, notes: [...idea, ...moveBy(reply.kind === "copy" ? reply.nextHits.map(asHit) : newTail(idea, index), beatsPerBar)] };
       const two = (first, second) => [...first, ...moveBy(second, beatsPerBar)];
       let notes;
       if ((role === "lift" || role === "peak") && draw[0] < (role === "peak" ? 0.7 : 0.55)) notes = pick(words.longRolls, 9, turn + index);
@@ -958,6 +981,10 @@
     });
 
     const all = blocks.flatMap(({ role, notes, ...part }) => settle(thin(notes, bpm, straight, 260), part, beatsPerBar * 2, total, true).map((note) => ({ ...note, role })));
+    if (reply?.wait) {
+      const kept = holdBack(all, (first) => ({ ...first, beat: 0, part: "&", roll: 0, hits: first.hits }));
+      all.splice(0, all.length, ...kept);
+    }
     const isFree = (from, to) => !all.some((note) => place(note) > from && place(note) < to) && !all.some((note) => note.roll && place(note) < to && place(note) + note.roll > from);
 
     // Lead across each join rather than starting again from nothing.
