@@ -314,52 +314,47 @@
     });
     return node;
   }
-  const RULES = [["busy", "How busy", "Spacious", "Busy"], ["repeat", "Repeating ideas", "New ideas", "Repeats"], ["across", "Over the bar line", "Separate", "Connected"], ["late", "Behind the beat", "On top", "Laid back"]];
+  // Each slider says what its two ends sound like, and nothing else.
+  const RULES = [["busy", "How busy", "Spacious", "Busy"], ["repeat", "Repeating ideas", "New ideas", "Repeats"], ["across", "Over the bar line", "Stops at bar", "Runs over"], ["late", "Behind the beat", "On top", "Laid back"]];
   function fineTune() {
     const usual = window.FormClickSoloing.defaultFeel;
     const rows = RULES.map(([id, name, from, to]) => {
-      const input = make("input", { type: "range", min: 0, max: 100, step: 5, ariaLabel: name });
-      const out = make("output");
+      const input = make("input", { type: "range", min: 0, max: 100, step: 5, ariaLabel: `${name}: ${from} to ${to}` });
       input.addEventListener("input", () => { trading.set("feel", { ...trading.options.feel, [id]: Number(input.value) / 100 }); });
       input.addEventListener("change", (event) => event.stopPropagation());
       paints.push(() => {
         const value = Math.round((trading.options.feel[id] ?? usual[id] ?? 0.5) * 100);
         if (document.activeElement !== input || trading.options.feel[id] === undefined) input.value = value;
-        out.textContent = value === 50 ? "As written" : String(value);
       });
-      return make("div", { className: "tune-row" }, make("div", {}, make("span", {}, name), out), input, make("div", { className: "ends" }, make("span", {}, from), make("span", {}, to)));
+      return make("label", { className: "tune-row" }, make("span", {}, from), input, make("span", {}, to));
     });
-    const reset = make("button", { type: "button", className: "text-button" }, "Back to as written");
+    const reset = make("button", { type: "button", className: "text-button" }, "Reset");
     reset.addEventListener("click", () => { trading.set("feel", {}); refresh(); });
-    return make("details", { className: "fine" }, make("summary", {}, "Fine tune the sound", icon(CHEV)), make("p", { className: "note" }, "For every player. You'll hear it in the next solo."), ...rows, reset);
+    paints.push(() => { reset.hidden = !Object.keys(trading.options.feel).length; });
+    return make("details", { className: "fine" }, make("summary", {}, "Fine tune", icon(CHEV)), ...rows, reset);
   }
 
   // The whole set of settings. It sits beside the chart, or opens over it on narrower screens.
   const troubleNotes = [];
   const troubleNote = () => { const node = make("p", { className: "trouble", role: "status", hidden: true }); troubleNotes.push(node); return node; };
   const panelStatus = make("span", { className: "panel-status" });
-  const listenBits = make("div", { className: "stack" },
-    chip("I'm playing", () => [["drums", "Drums or claps"], ["notes", "Voice or one note at a time"]], option("voice").get, option("voice").put),
+  const voice = chip("I'm playing", () => [["drums", "Drums or claps"], ["notes", "Voice or one note at a time"]], option("voice").get, option("voice").put);
+  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, troubleNote());
+  const replies = make("div", { className: "stack" },
     chip("Replies", () => REPLIES, option("want").get, option("want").put),
     chip("Follows", () => [["idea", "My main idea"], ["shape", "My overall shape"]], option("follow").get, option("follow").put));
-  const answerSaid = make("span");
-  const fine = fineTune();
-  const answer = make("details", { className: "answer" }, make("summary", {}, make("span", {}, "They answer"), answerSaid, icon(CHEV)),
-    make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), listenBits, fine));
   const panel = make("div", { className: "trade-panel" },
     make("div", { className: "panel-head" }, make("h2", {}, "Trade"), panelStatus),
     segment("Trade length", () => lengths(), length.get, length.put),
+    hears,
     make("div", { className: "stack" }, make("h3", {}, "You trade with"),
       segment("Trade with", () => [["band", "Whole band"], ["single", "Take turns"], ["one", "One player"]], () => (["band", "single"].includes(partner.get()) ? partner.get() : "one"), (value) => { openRow = null; changing = null; partner.put(value === "one" ? "piano" : value); }),
       ...Object.keys(INSTRUMENT).map(playerRow)),
-    troubleNote(), answer);
+    replies, fineTune());
   paints.push(() => {
-    const deaf = partner.get() === "band";
-    listenBits.hidden = trading.options.listen === "off" || deaf;
-    listenBits.firstChild.hidden = trading.options.listen !== "mic";
-    const heard = SOURCES.find(([id]) => id === trading.options.listen)?.[1].replace("Microphone", "Mic") || "";
-    const reply = REPLIES.find(([id]) => id === trading.options.want)?.[1].toLowerCase() || "";
-    answerSaid.textContent = trading.options.listen === "off" || deaf ? heard : `${heard}, ${reply}`;
+    // Replies only mean something when someone is listening, and the whole band doesn't answer back.
+    replies.hidden = trading.options.listen === "off" || partner.get() === "band";
+    voice.hidden = trading.options.listen !== "mic";
     const now = status();
     panelStatus.textContent = now.kind === "you" ? `Your turn, ${plural(now.left, "bar")} left` : now.soon || "";
   });
