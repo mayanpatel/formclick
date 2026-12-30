@@ -1076,15 +1076,31 @@ function playDrum(time, drum, velocity, duration = 0) {
   source.connect(gain);
   connectToOutput(gain);
   if (duration) {
-    // A brush sweep swells just after the beat and runs on into the next one, so the sound never stops.
-    const end = time + duration * 1.25;
-    gain.gain.setValueAtTime(0, time);
-    gain.gain.linearRampToValueAtTime(loudness, time + duration * 0.2);
-    gain.gain.linearRampToValueAtTime(loudness * 0.45, time + duration);
-    gain.gain.linearRampToValueAtTime(0, end);
+    // A brush sweep is one stroke: it swells just after the beat, brightens as the brush speeds up, then falls away
+    // to a whisper that joins it to the next stroke.
+    const full = duration * 1.2;
+    const steps = 48;
+    const swell = Array.from({ length: steps + 1 }, (_, step) => {
+      const place = (step / steps) * 1.2;
+      return place < 0.16 ? Math.sin((place / 0.16) * Math.PI / 2) ** 2 : place < 0.9 ? Math.cos(((place - 0.16) / 0.74) * Math.PI / 2) ** 2 : 0;
+    });
+    const joined = swell.map((value, step) => {
+      const place = (step / steps) * 1.2;
+      return loudness * (0.86 * value + 0.14 * Math.min(1, place / 0.16, Math.max(0, (1.2 - place) / 0.2)));
+    });
+    const brush = audio.createBiquadFilter();
+    brush.type = "lowpass";
+    brush.Q.value = 0.3;
+    brush.frequency.value = 2200;
+    source.disconnect();
+    source.connect(brush);
+    brush.connect(gain);
+    gain.gain.value = 0;
+    gain.gain.setValueCurveAtTime(new Float32Array(joined), time, full);
+    brush.frequency.setValueCurveAtTime(new Float32Array(swell.map((value) => 2200 + 5800 * value)), time, full);
     source.loop = true; // only matters when a sweep is longer than its recording
-    source.start(time, Math.random() * Math.max(0, samples[index].buffer.duration - duration * 1.25 - 0.1));
-    source.stop(end + 0.02);
+    source.start(time, Math.random() * Math.max(0, samples[index].buffer.duration - full - 0.1));
+    source.stop(time + full + 0.02);
     return;
   }
   gain.gain.value = loudness;
