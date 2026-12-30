@@ -61,6 +61,7 @@
       const button = document.createElement("button");
       button.type = "button";
       button.className = "pill";
+      button.dataset.for = select.id;
       button.setAttribute("aria-label", `${text}, turn off`);
       button.innerHTML = '<span></span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2.500 2.500l7 7M9.500 2.500l-7 7"/></svg>';
       button.firstChild.textContent = text;
@@ -110,7 +111,7 @@
   // The mixer: a sound at zero is off, and comes back at the level it had before.
   let keeping = false; // true while a song is being loaded
   const levelsKey = "formclick-levels-v1";
-  const levels = { "mixer-bass-volume": 80, "piano-volume": 65, "click-volume": 70, "cue-volume": 85, ...readStorage(levelsKey, {}) };
+  const levels = { "mixer-bass-volume": 80, "piano-volume": 65, "drums-volume": 70, "sax-volume": 70, "click-volume": 70, "cue-volume": 85, ...readStorage(levelsKey, {}) };
   const sounds = [...document.querySelectorAll("[data-sound]")].map((row) => ({ row, name: row.dataset.sound, range: row.querySelector("input"), mute: row.querySelector(".mute"), label: row.querySelector(".sound-name"), out: row.querySelector("output") }));
   const players = {
     Bass: { on: () => els.rootEditEnabled.checked, set: (on) => { setBassEnabled(on); els.bassStyle.dispatchEvent(new Event("change")); } },
@@ -122,7 +123,8 @@
         renderPosition();
         renderActiveSummaries();
       }
-    }
+    },
+    Drums: { on: () => Boolean(state.drumsEnabled), set: (on) => { state.drumsEnabled = on; renderActiveSummaries(); } }
   };
 
   function keepLevel({ range }) {
@@ -197,11 +199,28 @@
     persistAppState();
   }));
 
+  const drumStyles = [...document.querySelectorAll("[data-drums-style]")];
+  function paintDrums() {
+    const style = state.drumsStyle === "brushes" ? "brushes" : "sticks";
+    drumStyles.forEach((button) => {
+      const chosen = button.dataset.drumsStyle === style;
+      button.setAttribute("aria-pressed", String(chosen && Boolean(state.drumsEnabled)));
+      button.classList.toggle("is-kept", chosen && !state.drumsEnabled);
+    });
+  }
+  drumStyles.forEach((button) => button.addEventListener("click", () => {
+    state.drumsStyle = button.dataset.drumsStyle;
+    if (!state.drumsEnabled) players.Drums.set(true);
+    paintDrums();
+    persistAppState();
+  }));
+
   function paintMixer() {
     if (!sounds.length) return;
     matchLevels();
     paintBass();
     paintPiano();
+    paintDrums();
   }
   rootLength?.addEventListener("change", () => {
     state.lastRootStyle = rootLength.value;
@@ -254,7 +273,7 @@
       if (keeping || !sounds.length || !state.initialized) return base.apply(this, args);
       keeping = true;
       const menus = [els.bassStyle, els.bassOctave];
-      const before = { on: els.rootEditEnabled.checked, piano: state.pianoEnabled, pianoStyle: state.pianoStyle, roots: state.lastRootStyle, values: [...menus, ...sounds.map(({ range }) => range)].map((control) => [control, control.value]) };
+      const before = { on: els.rootEditEnabled.checked, piano: state.pianoEnabled, pianoStyle: state.pianoStyle, drums: state.drumsEnabled, drumsStyle: state.drumsStyle, roots: state.lastRootStyle, values: [...menus, ...sounds.map(({ range }) => range)].map((control) => [control, control.value]) };
       try {
         return base.apply(this, args);
       } finally {
@@ -265,6 +284,8 @@
         }
         state.pianoEnabled = before.piano;
         state.pianoStyle = before.pianoStyle;
+        state.drumsEnabled = before.drums;
+        state.drumsStyle = before.drumsStyle;
         keeping = false;
         renderCustomRootLabels();
         renderActiveSummaries();

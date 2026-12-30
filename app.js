@@ -181,6 +181,8 @@ const els = {
   songKey: document.querySelector("#song-key"),
   clearCurrentSong: document.querySelector("#clear-current-song"),
   practiceMode: document.querySelector("#practice-mode"),
+  tradeWith: document.querySelector("#trade-with"),
+  soloStyle: document.querySelector("#solo-style"),
   clickGaps: document.querySelector("#click-gaps"),
   sectionLoop: document.querySelector("#section-loop"),
   mapBell: document.querySelector("#map-bell"),
@@ -200,6 +202,8 @@ const els = {
   bassStyle: document.querySelector("#bass-style"),
   bassVolume: document.querySelector("#mixer-bass-volume"),
   pianoVolume: document.querySelector("#piano-volume"),
+  saxVolume: document.querySelector("#sax-volume"),
+  drumsVolume: document.querySelector("#drums-volume"),
   bassOctave: document.querySelector("#bass-octave"),
   rootEditEnabled: document.querySelector("#root-edit-enabled"),
   currentSection: document.querySelector("#current-section"),
@@ -243,6 +247,11 @@ const state = {
   beatIndex: 0,
   activeBeatIndex: 0,
   playbackBeatOffset: 0,
+  playingLoop: "off",
+  solo: null,
+  soloKey: "",
+  soloCast: null,
+  soloSeed: 1,
   nextNoteTime: 0,
   audioClockTime: 0,
   audioClockProgressMs: 0,
@@ -469,7 +478,16 @@ function shouldPlayPhraseCue(position) {
 }
 
 function getTradingOptionsForForm() {
-  return core.getTradingOptions(getTotalBars());
+  return core.getTradingOptions(getCurrentForm());
+}
+
+// A saved "sections" choice carries on as 8s where the two are the same and only 8s is offered.
+function getOfferedTradingMode(value, options) {
+  if (options.some((option) => option.value === value)) {
+    return value;
+  }
+
+  return value === "tradeSections" ? "trade8" : "normal";
 }
 
 function renderTradingModeOptions() {
@@ -485,20 +503,31 @@ function renderTradingModeOptions() {
     els.practiceMode.append(option);
   });
 
-  els.practiceMode.value = options.some((option) => option.value === previousValue) ? previousValue : "normal";
+  els.practiceMode.value = getOfferedTradingMode(previousValue, options);
 }
 
 function isTradingMuteBar(position) {
-  return core.isTradingMuteBar(position, els.practiceMode.value, getActiveLoopRange());
+  return !position.isCountIn && trading.turnAt(trading.barOf(position))?.who === "you";
 }
 
+// Everything stops for a drummer's turn. Anyone else keeps the band behind them.
 function shouldMuteClickSupport(position) {
   return isTradingMuteBar(position);
 }
 
-// Bass and piano both stop for your turn. Their own switches decide who plays the rest.
-function shouldMuteBandSupport(position) {
-  return isTradingMuteBar(position);
+// Whether this player sits out for now: always on your turn, during a drum solo, and while playing a solo of their own.
+function isSittingOut(player, position) {
+  if (shouldMuteClickSupport(position)) {
+    return true;
+  }
+
+  if (!trading.on() || position.isCountIn) {
+    return false;
+  }
+
+  // The rest of the band backs a soloist. Drums solo alone, and the piano plays its own left hand under its solo.
+  const soloist = getSoloTurn(position)?.instrument;
+  return soloist === "drums" || (soloist === player && player !== "piano");
 }
 
 function getAudioContextConstructor() {
@@ -724,7 +753,16 @@ function findSampleStart(buffer) {
   return Math.max(0, onset / buffer.sampleRate - 0.003);
 }
 
-// Decoded buffers outlive any one audio context, so this runs once, before the first Start.
+// The sounds are 4 MB, so they load beside the app rather than ahead of it. Waits for one file, already here or on its way.
+function samplesArrive(name, file) {
+  if (window[name]) return Promise.resolve();
+  // Listening on the document, because the page may not have reached this file's tag yet.
+  return new Promise((resolve) => document.addEventListener("load", ({ target }) => {
+    if (target.src?.includes(file)) resolve();
+  }, true));
+}
+
+// Decoded buffers outlive any one audio context, so each of these runs once, when its sounds arrive.
 async function loadPianoSamples() {
   const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const sources = window.FormClickPianoSamples;
@@ -743,6 +781,46 @@ async function loadPianoSamples() {
     state.pianoSamples = samples;
   } catch (error) {
     console.warn("Piano samples unavailable", error);
+  }
+}
+
+async function loadSaxSamples() {
+  const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OfflineContext || !window.FormClickSaxSamples) {
+    return;
+  }
+
+  try {
+    const audio = new OfflineContext(1, 1, 44100);
+    state.saxSamples = Object.fromEntries(await Promise.all(Object.entries(window.FormClickSaxSamples).map(async ([note, base64]) => {
+      const buffer = await decodeAudio(audio, base64);
+      return [note, { buffer, startOffset: findSampleStart(buffer) }];
+    })));
+  } catch (error) {
+    console.warn("Saxophone samples unavailable", error);
+  }
+}
+
+async function loadDrumSamples() {
+  const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OfflineContext || !window.FormClickDrumSamples) {
+    return;
+  }
+
+  try {
+    const audio = new OfflineContext(1, 1, 44100);
+    const decodeKit = async (sources) => Object.fromEntries(await Promise.all(Object.entries(sources).map(async ([drum, hits]) => (
+      [drum, await Promise.all(hits.map(async ({ v, gain, data }) => {
+        const buffer = await decodeAudio(audio, data);
+        return { v, gain, buffer, startOffset: findSampleStart(buffer) };
+      }))]
+    ))));
+    const sticks = await decodeKit(window.FormClickDrumSamples);
+    const brushes = await decodeKit(window.FormClickBrushSamples || {});
+    // The feet play the same bass drum and hi-hat whatever the hands are holding.
+    state.drumSamples = { sticks, brushes: { kick: sticks.kick, pedal: sticks.pedal, ...brushes } };
+  } catch (error) {
+    console.warn("Drum samples unavailable", error);
   }
 }
 
@@ -767,7 +845,7 @@ async function loadBassSamples() {
   }
 }
 
-function playSampledBassNote(time, midiNote, duration, velocity) {
+function playSampledBassNote(time, midiNote, duration, velocity, vibrato = false) {
   const audio = state.audioContext;
   const sampleNotes = Object.keys(state.bassSamples).map(Number);
   if (!sampleNotes.length) {
@@ -786,6 +864,18 @@ function playSampledBassNote(time, midiNote, duration, velocity) {
   gain.gain.setValueAtTime(level, time);
   gain.gain.setTargetAtTime(0, releaseTime, 0.03);
 
+  if (vibrato && duration > 0.7) {
+    // A held note starts plain, then warms up.
+    const wobble = audio.createOscillator();
+    const depth = audio.createGain();
+    wobble.frequency.value = 5;
+    depth.gain.setValueAtTime(0, time + 0.3);
+    depth.gain.linearRampToValueAtTime(11, time + 0.8);
+    wobble.connect(depth).connect(source.detune);
+    wobble.start(time);
+    wobble.stop(releaseTime + 0.2);
+  }
+
   source.connect(gain);
   connectToOutput(gain);
   source.start(time, startOffset);
@@ -797,12 +887,12 @@ function playBassRoot(time, root, duration, velocity) {
   playBassMidi(time, bassBaseMidiNote + (bassRootSemitones[root] ?? 0) + getBassOctaveSemitones(), duration, velocity);
 }
 
-function playBassMidi(time, midiNote, duration, velocity) {
+function playBassMidi(time, midiNote, duration, velocity, vibrato = false) {
   if (!state.audioContext || !els.rootEditEnabled.checked || getBassVolume() === 0) {
     return;
   }
 
-  if (!playSampledBassNote(time, midiNote, duration, velocity)) {
+  if (!playSampledBassNote(time, midiNote, duration, velocity, vibrato)) {
     playKeyboardBassNote(time, 440 * Math.pow(2, (midiNote - 69) / 12), duration, velocity);
   }
 }
@@ -885,6 +975,7 @@ function getWalkingChords(barIndex) {
   return slots;
 }
 
+const SAX_LEVEL = 0.38;
 const PIANO_LEVEL = 0.47;
 
 // Built-in tunes usually played with even half-beats rather than swung ones.
@@ -959,7 +1050,7 @@ function getPianoOutput() {
   return state.pianoOutput;
 }
 
-function playPianoChord(time, notes, duration, velocity) {
+function playPianoChord(time, notes, duration, velocity, level = 1) {
   const audio = state.audioContext;
   const samples = state.pianoSamples?.[velocity > 0.74 ? "firm" : "soft"];
   const volume = Number(els.pianoVolume.value) / 100;
@@ -980,7 +1071,7 @@ function playPianoChord(time, notes, duration, velocity) {
     source.buffer = buffer;
     source.playbackRate.setValueAtTime(Math.pow(2, (note - sampleNote) / 12), time);
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(PIANO_LEVEL * volume * velocity * balance, start + 0.004);
+    gain.gain.linearRampToValueAtTime(PIANO_LEVEL * level * volume * velocity * balance, start + 0.004);
     gain.gain.setTargetAtTime(0, Math.max(releaseTime, start + 0.03), 0.075); // the damper settles rather than cutting off
     source.connect(gain);
     gain.connect(output);
@@ -988,6 +1079,168 @@ function playPianoChord(time, notes, duration, velocity) {
     source.stop(releaseTime + 0.6);
   });
   return true;
+}
+
+// Players here with a famous recording of the song.
+const famousPlayers = {
+  autumnLeavesGm: ["evans", "lafaro", "cannonball", "blakey"], // Portrait in Jazz, Somethin' Else
+  "std-someday-my-prince-will-come": ["evans", "lafaro"], // Portrait in Jazz
+  "std-what-is-this-thing-called-love": ["evans", "lafaro"], // Portrait in Jazz
+  "std-solar": ["evans", "lafaro"], // Sunday at the Village Vanguard
+  "std-so-what": ["evans", "cannonball", "chambers"], // Kind of Blue
+  "std-all-blues": ["evans", "cannonball", "chambers"], // Kind of Blue
+  "std-softly-as-in-a-morning-sunrise": ["kelly", "chambers", "rollins", "elvin"], // Kelly Blue, A Night at the Village Vanguard
+  "std-on-green-dolphin-street": ["kelly", "chambers"], // Kelly Blue
+  "std-bye-bye-blackbird": ["chambers", "philly"], // 'Round About Midnight
+  "std--round-midnight": ["monk", "chambers", "philly"],
+  "std-blue-monk": ["monk"],
+  "std-straight-no-chaser": ["monk"],
+  "std-st-thomas": ["rollins", "roach"], // Saxophone Colossus
+  "std-oleo": ["rollins"],
+  "std-a-night-in-tunisia": ["blakey"], // A Night in Tunisia
+  "std-stella-by-starlight": ["hancock"], // My Funny Valentine
+  "std-my-funny-valentine": ["hancock"], // My Funny Valentine
+  "std-body-and-soul": ["gordon"]
+};
+
+// Where each phrase of the melody starts and how long it lasts, in beats from bar 1. Never any notes.
+const melodyShapes = {
+  autumnLeavesGm: [[-3, 7], [5, 7], [13, 7], [21, 7], [29, 7], [37, 7], [45, 7], [53, 7], [62, 14], [77, 15], [93, 15], [109, 13]],
+  blueBossaCm: [[-1, 14], [15, 14], [31, 14], [47, 13]]
+};
+
+// The melody's phrases during this turn, so the solo can breathe where the tune does. Null when they aren't known.
+function getMelodyPhrases(turn, loop) {
+  const shape = state.beatsPerBar === 4 && melodyShapes[state.songPresetKey];
+  return shape ? window.FormClickSoloing.phrasesIn(shape, {
+    form: getTotalBars() * 4, loopStart: loop.start * 4, loopLength: loop.bars * 4, from: turn.startBar * 4, beats: turn.bars * 4
+  }) : null;
+}
+
+// What kind of song this is, for choosing musicians who suit it.
+function describeSong() {
+  const preset = songPresets[state.songPresetKey];
+  const form = getTotalBars();
+  const chordAt = (bar) => window.FormClickWalking.parseChord((getWalkingChords(bar) || []).find(Boolean)); // no chords until a song is chosen
+  const [first, fourth] = form % 12 ? [chordAt(0)] : [chordAt(0), chordAt(form / 3)]; // a blues moves up a fourth a third of the way in
+  const isBlues = first && fourth && (fourth.root - first.root + 12) % 12 === 5 && first.steps.third === 4
+    && (first.steps.seventh === 10 || /blues/i.test(preset?.title || ""));
+  const key = preset?.key || "";
+  return {
+    bpm: state.bpm,
+    beatsPerBar: state.beatsPerBar,
+    straight: isStraightFeel(),
+    blues: Boolean(isBlues),
+    minor: /minor|major/i.test(key) ? /minor/i.test(key) : first?.steps.third === 3,
+    known: famousPlayers[state.songPresetKey] || []
+  };
+}
+
+// The solo being played on the band's turn, and which beat of it this is.
+function getSoloTurn(position, early = false) {
+  const turn = position.isCountIn ? null : trading.turnAt(trading.barOf(position));
+  const solo = turn && trading.soloFor(turn, early);
+  return solo?.notes ? {
+    notes: solo.notes,
+    instrument: solo.instrument,
+    style: solo.player,
+    beat: (trading.barOf(position) - turn.start) * state.beatsPerBar + position.beatInBar - 1,
+    beats: turn.bars * state.beatsPerBar
+  } : null;
+}
+
+// One line, blown rather than struck: some notes run together, long ones warm up, and leaned-on ones can scoop up from below.
+function playSax(time, { notes: [pitch], length, velocity, grace, tied, vibrato }, beatDuration) {
+  const audio = state.audioContext;
+  const samples = state.saxSamples;
+  const volume = Number(els.saxVolume.value) / 100;
+  if (!audio || !samples || volume === 0) {
+    return;
+  }
+
+  const sampleNote = core.getNearestSampleNote(pitch, Object.keys(samples).map(Number));
+  const { buffer, startOffset } = samples[sampleNote];
+  const source = audio.createBufferSource();
+  const tone = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  const duration = length * beatDuration;
+  const level = SAX_LEVEL * volume * velocity * velocity;
+  const attack = tied ? 0.03 : 0.012;
+  const start = tied ? Math.max(audio.currentTime, time - 0.012) : time;
+  source.buffer = buffer;
+  source.playbackRate.setValueAtTime(Math.pow(2, (pitch - sampleNote) / 12), start);
+  tone.type = "lowpass"; // softer notes are darker
+  tone.frequency.value = 1500 + 5200 * velocity * velocity;
+  tone.Q.value = 0.2;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(level, start + attack);
+  if (duration > 0.45) {
+    gain.gain.linearRampToValueAtTime(level * 0.8, start + duration); // a held note relaxes
+  } else {
+    gain.gain.setValueAtTime(level, start + Math.max(attack, duration));
+  }
+  gain.gain.setTargetAtTime(0, start + Math.max(attack + 0.02, duration), 0.028);
+  if (grace) {
+    source.detune.setValueAtTime(-110, start);
+    source.detune.linearRampToValueAtTime(0, start + 0.09);
+  }
+  if (vibrato && duration > 0.4) {
+    const wobble = audio.createOscillator();
+    const depth = audio.createGain();
+    wobble.frequency.value = 5.3;
+    depth.gain.setValueAtTime(0, start + 0.22);
+    depth.gain.linearRampToValueAtTime(16, start + 0.6);
+    wobble.connect(depth);
+    depth.connect(source.detune);
+    wobble.start(start);
+    wobble.stop(start + duration + 0.2);
+  }
+  source.connect(tone);
+  tone.connect(gain);
+  gain.connect(getPianoOutput()); // the same small room as the piano
+  source.start(start, startOffset + (tied ? 0.09 : 0)); // a tied note skips the tongue
+  source.stop(start + duration + 0.25);
+}
+
+// Works out the band's next solo a bar early, because a whole chorus takes long enough to make its first notes late.
+function prepareSolo(beatIndex) {
+  if (!getSoloTurn(getPositionFromBeat(beatIndex))) {
+    getSoloTurn(getPositionFromBeat(beatIndex + state.beatsPerBar), true);
+  }
+}
+
+function scheduleSolo(position, time) {
+  const solo = position.isCountIn ? null : getSoloTurn(position);
+  if (!solo) {
+    return;
+  }
+
+  const beatDuration = getBeatDuration();
+  solo.notes.forEach((note) => {
+    // A last note on beat 1 of the player's turn is set going from the beat before, while it's still the band's.
+    const early = note.beat >= solo.beats ? 1 : 0;
+    if (note.beat - early !== solo.beat) {
+      return;
+    }
+
+    const start = time + (early + window.FormClickSoloing.noteOffset(note, state.bpm, isStraightFeel())) * beatDuration;
+    if (solo.instrument === "drums") {
+      playDrum(start, note.drum, note.velocity, 0, "sticks");
+      return;
+    }
+    if (solo.instrument === "sax") {
+      playSax(start, note, beatDuration);
+      return;
+    }
+    if (solo.instrument === "bass") {
+      note.notes.forEach((pitch) => playBassMidi(start, pitch, note.length * beatDuration, note.velocity * 1.15, note.vibrato));
+      return;
+    }
+    if (note.grace) {
+      playPianoChord(Math.max(time, start - 0.055), [note.grace], 0.05, 0.5);
+    }
+    playPianoChord(start, note.notes, note.length * beatDuration, note.velocity, note.notes.length > 1 ? 1.1 : 1.35); // one note has to carry as far as a chord
+  });
 }
 
 function schedulePiano(position, time) {
@@ -1000,16 +1253,118 @@ function schedulePiano(position, time) {
     return;
   }
 
-  if (shouldMuteBandSupport(position)) {
+  if (isSittingOut("piano", position)) {
     return;
   }
 
   const beatDuration = getBeatDuration();
   const offBeat = window.FormClickWalking.offBeat(state.bpm, isStraightFeel());
+  const solo = getSoloTurn(position);
+  const isMySolo = solo?.instrument === "piano";
   getCompingHits(position).forEach((hit, half) => {
-    if (hit) {
-      playPianoChord(time + half * offBeat * beatDuration, hit.notes, hit.length * beatDuration, hit.velocity);
+    if (hit && isMySolo) {
+      const notes = window.FormClickSoloing.thinComping(solo.notes, solo.beat, half, hit.notes);
+      if (notes) {
+        playPianoChord(time + half * offBeat * beatDuration, notes, Math.min(hit.length, 0.7) * beatDuration, hit.velocity * 0.72);
+      }
+    } else if (hit) {
+      playPianoChord(time + half * offBeat * beatDuration, hit.notes, hit.length * beatDuration, hit.velocity, solo?.instrument === "bass" ? 0.45 : solo ? 0.8 : 1); // lighter behind a solo, and much lighter behind a bass solo
     }
+  });
+}
+
+const DRUM_LEVEL = 1.6;
+
+// The drummer follows the form, so it plays even when a song has no chords yet.
+function getDrumHits(position) {
+  const loop = getActiveLoopRange();
+  const sections = getCurrentForm().sections;
+  const sectionBars = loop.active ? [loop.bars] : sections.map((section) => section.bars);
+  let piano = null;
+  if (state.pianoEnabled) {
+    getCompingHits(position);
+    piano = state.compingHits;
+  }
+  const options = { feel: window.FormClickComping.tempoFeel(state.bpm), even: isStraightFeel(), brushes: state.drumsStyle === "brushes" };
+  const key = JSON.stringify([sectionBars, state.beatsPerBar, position.chorus, options, piano ? state.compingKey : ""]);
+  if (state.drumsKey !== key) {
+    state.drumsKey = key;
+    state.drumHits = window.FormClickDrumming.buildDrums(sectionBars, state.beatsPerBar, position.chorus, { ...options, piano });
+  }
+  return state.drumHits[(position.barIndex - loop.start) * state.beatsPerBar + position.beatInBar - 1] || [];
+}
+
+function playDrum(time, drum, velocity, duration = 0, sound = state.drumsStyle) {
+  const audio = state.audioContext;
+  const samples = state.drumSamples?.[sound === "brushes" ? "brushes" : "sticks"][drum];
+  const volume = Number(els.drumsVolume.value) / 100;
+  if (!audio || !samples || volume === 0) {
+    return;
+  }
+
+  state.lastDrumSample = state.lastDrumSample || {};
+  const { index, gain: level } = window.FormClickDrumming.chooseSample(samples, velocity, Math.random, state.lastDrumSample[drum]);
+  state.lastDrumSample[drum] = index;
+  const source = audio.createBufferSource();
+  const gain = audio.createGain();
+  source.buffer = samples[index].buffer;
+  const loudness = DRUM_LEVEL * volume * level;
+  source.connect(gain);
+  connectToOutput(gain);
+  if (duration) {
+    // A brush sweep is one stroke: it swells just after the beat, brightens as the brush speeds up, then falls away
+    // to a whisper that joins it to the next stroke.
+    const full = duration * 1.2;
+    const steps = 48;
+    const swell = Array.from({ length: steps + 1 }, (_, step) => {
+      const place = (step / steps) * 1.2;
+      return place < 0.16 ? Math.sin((place / 0.16) * Math.PI / 2) ** 2 : place < 0.9 ? Math.cos(((place - 0.16) / 0.74) * Math.PI / 2) ** 2 : 0;
+    });
+    const joined = swell.map((value, step) => {
+      const place = (step / steps) * 1.2;
+      return loudness * (0.86 * value + 0.14 * Math.min(1, place / 0.16, Math.max(0, (1.2 - place) / 0.2)));
+    });
+    const brush = audio.createBiquadFilter();
+    brush.type = "lowpass";
+    brush.Q.value = 0.3;
+    brush.frequency.value = 2200;
+    source.disconnect();
+    source.connect(brush);
+    brush.connect(gain);
+    gain.gain.value = 0;
+    gain.gain.setValueCurveAtTime(new Float32Array(joined), time, full);
+    brush.frequency.setValueCurveAtTime(new Float32Array(swell.map((value) => 2200 + 5800 * value)), time, full);
+    source.loop = true; // only matters when a sweep is longer than its recording
+    source.start(time, Math.random() * Math.max(0, samples[index].buffer.duration - full - 0.1));
+    source.stop(time + full + 0.02);
+    return;
+  }
+  gain.gain.value = loudness;
+  source.start(time, samples[index].startOffset);
+}
+
+function scheduleDrums(position, time) {
+  if (!state.drumsEnabled) {
+    return;
+  }
+
+  if (position.isCountIn) {
+    getDrumHits({ ...position, barIndex: getActiveLoopRange().start }); // prepare the first chorus during the count-in
+    return;
+  }
+
+  if (isSittingOut("drums", position)) {
+    return;
+  }
+
+  const beatDuration = getBeatDuration();
+  const offBeat = window.FormClickWalking.offBeat(state.bpm, isStraightFeel());
+  const quiet = getSoloTurn(position)?.instrument === "bass" ? 0.4 : 1; // room for a bass solo
+  getDrumHits(position).forEach(({ drum, at, velocity, length = 0 }) => {
+    const place = at === 0.5 ? offBeat : at;
+    // The ride stays right on the beat. The snare sits a touch behind it, as a drummer's left hand does.
+    const late = drum === "snare" || drum === "cross" ? 0.004 + Math.random() * 0.005 : Math.random() * 0.003;
+    playDrum(time + place * beatDuration + late, drum, velocity * quiet, length * beatDuration);
   });
 }
 
@@ -1018,7 +1373,7 @@ function scheduleBass(position, time) {
     getWalkingEvent({ ...position, barIndex: getActiveLoopRange().start }); // prepare the first chorus during the count-in
   }
 
-  if (position.isCountIn || !els.rootEditEnabled.checked || shouldMuteBandSupport(position)) {
+  if (position.isCountIn || !els.rootEditEnabled.checked || isSittingOut("bass", position)) {
     return;
   }
 
@@ -1112,6 +1467,15 @@ function scheduleVisualBeat(beatIndex, delayMs) {
   state.visualTimeoutIds.add(timeoutId);
 }
 
+// Without this, the beat count would be read against the new length and jump to another bar.
+function keepBarAcrossLoopChange(from, to) {
+  const remap = (beatIndex) => core.remapBeatForLoop({ beatIndex, form: getCurrentForm(), beatsPerBar: state.beatsPerBar, from, to });
+  if (state.beatIndex >= 0) {
+    state.playbackBeatOffset = remap(state.beatIndex + state.playbackBeatOffset) - state.beatIndex;
+  }
+  state.activeBeatIndex = remap(state.activeBeatIndex);
+}
+
 function scheduleBeat(beatIndex, time) {
   const position = getPositionFromBeat(beatIndex);
   const accent = position.isCountIn || position.beatInBar === 1;
@@ -1140,6 +1504,10 @@ function scheduleBeat(beatIndex, time) {
 
   scheduleBass(position, time);
   schedulePiano(position, time);
+  scheduleDrums(position, time);
+  scheduleSolo(position, time);
+  prepareSolo(beatIndex);
+  trading.markBeat(beatIndex, time);
 
   const visualDelay = Math.max(0, (time - state.audioContext.currentTime) * 1000);
   scheduleVisualBeat(beatIndex, visualDelay);
@@ -1166,6 +1534,11 @@ function runScheduler() {
     state.audioNeedsReset = true;
     pauseForAudioInterruption();
     return;
+  }
+
+  // A reply waits for as much of the player's turn as it can, but is ready before its first note is due.
+  if (state.beatIndex >= 0 && state.nextNoteTime < audioTime + scheduler.scheduleAheadSeconds + 0.12) {
+    getSoloTurn(getPositionFromBeat(state.beatIndex + state.playbackBeatOffset));
   }
 
   while (state.nextNoteTime < audioTime + scheduler.scheduleAheadSeconds) {
@@ -1201,6 +1574,8 @@ async function startMetronome(options = {}) {
   const generation = state.playbackGeneration;
   state.isPlaying = true;
   state.usesAudio = false;
+  state.playingLoop = els.sectionLoop.value;
+  state.soloSeed = 1 + Math.floor(Math.random() * 100000); // different solos each time you press play
 
   if (state.audioNeedsReset) {
     discardAudioContext();
@@ -1234,6 +1609,8 @@ async function startMetronome(options = {}) {
   state.usesAudio = true;
   state.audioClockTime = audio.currentTime;
   state.audioClockProgressMs = nowMs();
+  trading.started(!Number.isFinite(initialBeatIndex));
+  prepareSolo(state.activeBeatIndex);
   state.nextNoteTime = audio.currentTime + 0.08;
   state.timerId = startLoop(runScheduler, scheduler.lookaheadMs);
   state.audioNeedsReset = false;
@@ -1266,6 +1643,7 @@ function stopMetronome({ preservePosition = false, resetAudio = true } = {}) {
   state.visualTimeoutIds.clear();
   state.isPlaying = false;
   state.usesAudio = false;
+  trading.stopped();
   if (resetAudio) {
     discardAudioContext();
     state.audioNeedsReset = false;
@@ -1422,10 +1800,22 @@ function getNextSectionLabel(position) {
   return `${nextSection.label} in ${barsUntilNext}`;
 }
 
-// "Trading 8s: you" while it's your turn, "Trading 8s: band" the rest of the time.
+// "Trading 8s: you" while it's your turn, then who is soloing, or "band" if nobody is.
 function getTradingLabel(position) {
   const mode = getSelectedOptionLabel(els.practiceMode).toLowerCase();
-  return `Trading ${mode}: ${isTradingMuteBar(position) ? "you" : "band"}`;
+  const soloist = position.isCountIn ? null : getSoloTurn(position)?.instrument;
+  const partner = els.tradeWith.value;
+  const isOff = { piano: !state.pianoEnabled, bass: !els.rootEditEnabled.checked, drums: !state.drumsEnabled, sax: els.saxVolume.value === "0" };
+  const muted = partner === "single" ? Object.values(isOff).every(Boolean) && "all" : isOff[partner] && partner; // muted later, so say why it's quiet
+  return `Trading ${mode}: ${isTradingMuteBar(position) ? "you" : muted ? `${muted} muted` : soloist || "band"}`;
+}
+
+// The style menu lists the chosen player's styles. Auto picks musicians who suit the song, and so does taking turns.
+function renderSoloStyles() {
+  const choices = window.FormClickSoloing.styles.filter((style) => style.instrument === els.tradeWith.value);
+  const chosen = choices.some((style) => style.id === els.soloStyle.value) ? els.soloStyle.value : "mix";
+  els.soloStyle.replaceChildren(new Option("Auto", "mix"), ...choices.map((style) => new Option(style.player, style.id)));
+  els.soloStyle.value = chosen;
 }
 
 function getSelectedOptionLabel(select) {
@@ -1459,6 +1849,10 @@ function renderActiveSummaries() {
   els.bassSummary.textContent = els.rootEditEnabled.checked ? `Bass: ${getSelectedOptionLabel(els.bassStyle)}` : "";
 
   const tradingActive = els.practiceMode.value !== "normal";
+  [els.tradeWith, els.soloStyle].forEach((control) => {
+    control.closest(".chip").hidden = !tradingActive || (control === els.soloStyle && ["band", "single"].includes(els.tradeWith.value));
+  });
+  document.querySelector('[data-sound="Sax"]').hidden = !tradingActive || !["single", "sax"].includes(els.tradeWith.value);
   els.tradingSummary.hidden = !tradingActive;
   els.tradingSummary.textContent = tradingActive ? getTradingLabel(getPositionFromBeat(state.activeBeatIndex)) : "";
   els.tradingSummary.classList.toggle("is-your-turn", tradingActive && isTradingMuteBar(getPositionFromBeat(state.activeBeatIndex)));
@@ -2532,6 +2926,7 @@ function renderFormGrid() {
   state.barCells = [];
   state.currentBarCell = null;
   state.lastTradingVisualKey = "";
+  els.formGrid.style.setProperty("--rows", form.sections.length);
 
   form.sections.forEach((section) => {
     const row = document.createElement("div");
@@ -2933,9 +3328,16 @@ function getPracticeSnapshot() {
       pianoEnabled: Boolean(state.pianoEnabled),
       pianoVolume: els.pianoVolume.value,
       pianoStyle: state.pianoStyle === "held" ? "held" : "auto",
+      drumsEnabled: Boolean(state.drumsEnabled),
+      drumsVolume: els.drumsVolume.value,
+      saxVolume: els.saxVolume.value,
+      beforeTrading: state.beforeTrading,
+      drumsStyle: state.drumsStyle === "brushes" ? "brushes" : "sticks",
       bassOctave: els.bassOctave.value,
       bassEnabled: els.rootEditEnabled.checked,
       practiceMode: els.practiceMode.value,
+      tradeWith: els.tradeWith.value,
+      soloStyle: els.soloStyle.value,
       clickGaps: els.clickGaps.value,
       sectionLoop: els.sectionLoop.value,
       mapBell: els.mapBell.checked
@@ -3007,8 +3409,11 @@ function applyPracticeSnapshot(snapshot) {
   renderSectionLoopOptions();
   setSelectValue(els.sectionLoop, snapshot.controls?.sectionLoop);
   renderTradingModeOptions();
-  setSelectValue(els.practiceMode, snapshot.controls?.practiceMode);
+  setSelectValue(els.practiceMode, getOfferedTradingMode(snapshot.controls?.practiceMode, getTradingOptionsForForm()));
   setSelectValue(els.clickGaps, snapshot.controls?.clickGaps ?? "off");
+  setSelectValue(els.tradeWith, snapshot.controls?.tradeWith === "off" ? "band" : snapshot.controls?.tradeWith ?? "band");
+  renderSoloStyles();
+  setSelectValue(els.soloStyle, snapshot.controls?.soloStyle ?? "mix");
   setSelectValue(els.clickMode, snapshot.controls?.clickMode === "barline" ? "beatOne" : snapshot.controls?.clickMode);
   setSelectValue(els.countIn, snapshot.controls?.countIn);
   // Settings saved before the menu was shortened move to the nearest choice that's left.
@@ -3029,6 +3434,11 @@ function applyPracticeSnapshot(snapshot) {
   els.pianoVolume.value = snapshot.controls?.pianoVolume ?? 65;
   state.pianoEnabled = snapshot.controls?.pianoEnabled ?? false;
   state.pianoStyle = snapshot.controls?.pianoStyle === "held" ? "held" : "auto";
+  els.drumsVolume.value = snapshot.controls?.drumsVolume ?? 70;
+  els.saxVolume.value = snapshot.controls?.saxVolume ?? 70;
+  state.beforeTrading = snapshot.controls?.beforeTrading ?? null;
+  state.drumsEnabled = snapshot.controls?.drumsEnabled ?? false;
+  state.drumsStyle = snapshot.controls?.drumsStyle === "brushes" ? "brushes" : "sticks";
 
   renderFormGrid();
   setSongPresetDisplay(songPresets[state.songPresetKey] || null);
@@ -3192,25 +3602,59 @@ function bindEvents() {
     restartIfPlaying();
   });
 
-  // Trading starts with the whole band. After that, the Bass and Piano switches are left as the player sets them.
-  let wasTrading = false;
+  // Trading brings in everyone but you. After that, the mixer is left as the player sets it.
+  const isPlayerOn = { piano: () => Boolean(state.pianoEnabled), bass: () => els.rootEditEnabled.checked, drums: () => Boolean(state.drumsEnabled) };
+  const switchPlayer = (player, on) => {
+    if (on === isPlayerOn[player]()) return;
+    if (player === "piano") state.pianoEnabled = on;
+    else if (player === "drums") state.drumsEnabled = on;
+    else setBassEnabled(on);
+  };
+  // Whole band: your own mix. Drums: only they play. Anyone else needs the band switched on behind them.
+  const gatherBand = () => {
+    const chosen = els.tradeWith.value;
+    Object.keys(isPlayerOn).forEach((player) => {
+      const own = state.beforeTrading?.[player] ?? isPlayerOn[player]();
+      switchPlayer(player, chosen === "band" ? own : chosen !== "drums" || player === "drums");
+    });
+  };
+  // Picking a partner who's muted in the mixer brings them back at the level they had.
+  const unmuteSax = () => {
+    if (els.practiceMode.value !== "normal" && ["sax", "single"].includes(els.tradeWith.value) && els.saxVolume.value === "0") {
+      document.querySelector("#sax-volume-mute").click();
+    }
+  };
+  const bandChanged = () => {
+    unmuteSax();
+    renderSoloStyles();
+    renderCustomRootLabels();
+    renderActiveSummaries();
+  };
   els.practiceMode.addEventListener("change", () => {
     const isTrading = els.practiceMode.value !== "normal";
-    if (isTrading && !wasTrading) {
-      state.pianoEnabled = true;
-      if (!els.rootEditEnabled.checked) {
-        setBassEnabled(true);
-      }
-      renderCustomRootLabels();
-      renderRootsNote();
+    if (isTrading && !state.beforeTrading) {
+      state.beforeTrading = Object.fromEntries(Object.entries(isPlayerOn).map(([player, isOn]) => [player, isOn()]));
+      gatherBand();
+    } else if (!isTrading && state.beforeTrading) {
+      Object.keys(isPlayerOn).forEach((player) => switchPlayer(player, state.beforeTrading[player] ?? isPlayerOn[player]()));
+      state.beforeTrading = null;
     }
-    wasTrading = isTrading;
-    renderActiveSummaries();
+    bandChanged();
   });
   els.practiceMode.addEventListener("focus", () => {
-    wasTrading = els.practiceMode.value !== "normal"; // loading a song can switch trading off
+    if (els.practiceMode.value === "normal") state.beforeTrading = null; // loading a song can switch trading off
   });
-  [els.practiceMode, els.sectionLoop, els.clickGaps].forEach((control) => {
+  els.tradeWith.addEventListener("change", () => {
+    gatherBand();
+    bandChanged();
+  });
+  els.sectionLoop.addEventListener("change", () => {
+    if (state.isPlaying) {
+      keepBarAcrossLoopChange(state.playingLoop, els.sectionLoop.value);
+    }
+    state.playingLoop = els.sectionLoop.value;
+  });
+  [els.practiceMode, els.tradeWith, els.soloStyle, els.sectionLoop, els.clickGaps].forEach((control) => {
     control.addEventListener("change", () => {
       state.lastTradingVisualKey = "";
       renderPosition();
@@ -3226,7 +3670,7 @@ function bindEvents() {
     }
     syncCueMenu();
   });
-  [els.clickMode, els.countIn, els.cueInterval, els.bassStyle, els.bassOctave, els.clickVolume, els.cueVolume, els.bassVolume, els.pianoVolume].forEach((control) => {
+  [els.clickMode, els.countIn, els.cueInterval, els.bassStyle, els.bassOctave, els.clickVolume, els.cueVolume, els.bassVolume, els.pianoVolume, els.drumsVolume, els.saxVolume].forEach((control) => {
     control.addEventListener("change", () => {
       renderActiveSummaries();
       if ([els.bassStyle, els.bassOctave, els.bassVolume].includes(control)) {
@@ -3251,8 +3695,10 @@ function bindEvents() {
 
 async function init() {
   setRuntimeStatus("Ready");
-  loadBassSamples();
-  loadPianoSamples();
+  samplesArrive("FormClickBassSamples", "bass-samples.js").then(loadBassSamples);
+  samplesArrive("FormClickPianoSamples", "piano-samples.js").then(loadPianoSamples);
+  Promise.all([samplesArrive("FormClickDrumSamples", "drum-samples.js"), samplesArrive("FormClickBrushSamples", "brush-samples.js")]).then(loadDrumSamples);
+  samplesArrive("FormClickSaxSamples", "sax-samples.js").then(loadSaxSamples);
   await loadSongPresets();
   setBpm(state.bpm);
   const restored = applyPracticeSnapshot(readStorage(storageKeys.current, null));

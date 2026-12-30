@@ -293,9 +293,10 @@
   .page .form-stage > .form-grid { display: flex; flex-direction: column; gap: 8px; }
   /* The chart stays the size that fits with the Mixer open, so opening a shelf doesn't resize it.
      402px is the player bar, the Mixer, the credits and the gaps between them. */
-  .page .form-stage > .form-grid:not(.is-editing) { min-height: calc(100dvh - 402px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .page .form-stage > .form-grid { min-height: calc(100dvh - 402px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   /* Rows share the height. A short form stops growing before its bars turn into towers. */
-  .page .form-grid > .section-row { flex: 1 0 auto; max-height: 190px; }
+  /* The bar editor opens inside the chart and adds to its height, so each row also keeps its own share */
+  .page .form-grid > .section-row { flex: 1 0 auto; max-height: 190px; min-height: min(190px, calc((100dvh - 402px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - (var(--rows) - 1) * 8px) / var(--rows))); }
   .page .form-grid > :not(.section-row) { flex: none; }
   /* The chord sits in the middle of its bar, with the bar number above it */
   .page .form-grid .bar-cell { grid-template-rows: auto minmax(0, 1fr); }

@@ -87,6 +87,7 @@ function createHarness() {
   const window = {
     AudioContext: FakeAudioContext,
     FormClickCore: require("../core.js"),
+    FormClickWalking: require("../walking.js"),
     setTimeout,
     clearTimeout,
     setInterval: () => 1,
@@ -103,15 +104,17 @@ function createHarness() {
   const source = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
   const initIndex = source.lastIndexOf("\ninit().catch");
   assert.ok(initIndex > 0, "Expected app initialization at the end of app.js");
-  ["walking.js", "comping.js", "library.js"].forEach((file) => vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context));
+  ["walking.js", "comping.js", "library.js", "trading.js"].forEach((file) => vm.runInContext(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), context));
   vm.runInContext(source.slice(0, initIndex), context);
-  vm.runInContext("renderPosition = () => {}; requestWakeLock = () => {}; releaseWakeLock = () => {}", context);
+  vm.runInContext("renderPosition = () => {}; prepareSolo = () => {}; requestWakeLock = () => {}; releaseWakeLock = () => {}", context);
   elements.get("#count-in").value = "1";
+  elements.get("#practice-mode").value = "normal";
 
   return {
     contexts,
     elements,
     state: vm.runInContext("state", context),
+    describeSong: vm.runInContext("describeSong", context),
     start: vm.runInContext("startMetronome", context),
     handleStartError: vm.runInContext("handleStartError", context),
     runScheduler: vm.runInContext("runScheduler", context)
@@ -182,4 +185,10 @@ test("a frozen playback clock resets audio on the first Resume", async () => {
   assert.equal(audio.state, "closed");
   assert.notEqual(app.state.audioContext, audio);
   assert.equal(app.state.isPlaying, true);
+});
+
+// The trade panel asks who suits the song as soon as trading is switched on, which can be before one is chosen.
+test("the song can be described before one is chosen", () => {
+  const app = createHarness();
+  assert.equal(app.describeSong().blues, false);
 });

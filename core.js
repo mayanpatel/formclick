@@ -92,6 +92,22 @@
     };
   }
 
+  // Changing the loop while playing keeps the bar you are on, when the new loop has that bar.
+  function remapBeatForLoop({ beatIndex, form, beatsPerBar, from, to }) {
+    if (beatIndex < 0) {
+      return beatIndex;
+    }
+
+    const position = getPositionFromBeat({ beatIndex, form, beatsPerBar, sectionLoopValue: from });
+    const loop = getLoopRange(form, to);
+    if (position.barIndex < loop.start || position.barIndex >= loop.start + loop.bars) {
+      return beatIndex;
+    }
+
+    const beatInLoop = (position.barIndex - loop.start) * beatsPerBar + position.beatInBar - 1;
+    return (position.chorus - 1) * loop.bars * beatsPerBar + beatInLoop;
+  }
+
   function isClickGapBeat(beatIndex, beatsPerBar, gapBars) {
     if (beatIndex < 0 || !Number.isInteger(gapBars) || gapBars < 1) {
       return false;
@@ -101,30 +117,16 @@
     return Math.floor(barNumber / gapBars) % 2 === 1;
   }
 
-  function getTradingOptions(totalBars) {
-    if (totalBars === 8 || totalBars === 12) {
-      return [
-        { value: "normal", label: "Off" },
-        { value: "trade4", label: "Trade 4s" },
-        { value: "trade2", label: "Trade 2s" },
-        { value: "tradeChoruses", label: "Trade choruses" }
-      ];
-    }
-
-    if (totalBars === 16) {
-      return [
-        { value: "normal", label: "Off" },
-        { value: "trade4", label: "Trade 4s" },
-        { value: "trade8", label: "Trade 8s" },
-        { value: "tradeChoruses", label: "Trade choruses" }
-      ];
-    }
+  function getTradingOptions(form) {
+    // On a longer form, "sections" only differs from 8s when a section isn't eight bars.
+    const unevenSections = getTotalBars(form) > 16 && form.sections.some((section) => section.bars !== 8);
 
     return [
       { value: "normal", label: "Off" },
+      { value: "trade2", label: "Trade 2s" },
       { value: "trade4", label: "Trade 4s" },
       { value: "trade8", label: "Trade 8s" },
-      { value: "tradeSections", label: "Trade sections" },
+      ...(unevenSections ? [{ value: "tradeSections", label: "Trade sections" }] : []),
       { value: "tradeChoruses", label: "Trade choruses" }
     ];
   }
@@ -132,6 +134,27 @@
   function getTradeBlockBars(mode) {
     const match = /^trade(2|4|8)$/.exec(mode);
     return match ? Number(match[1]) : 0;
+  }
+
+  // The band's turn this bar belongs to: where it starts and how long it is, counting bars from the top of the first
+  // chorus. index counts the band's turns. Null when it's the player's go or nobody is trading.
+  function getBandTurn(position, mode, loop, sectionCount = 2) {
+    if (position.isCountIn || mode === "normal" || isTradingMuteBar(position, mode, loop)) {
+      return null;
+    }
+
+    const chorusStart = (position.chorus - 1) * loop.bars;
+    if (mode === "tradeSections" && !loop.active) {
+      return { startBar: chorusStart + position.section.start, bars: position.section.bars, index: (position.chorus - 1) * Math.ceil(sectionCount / 2) + position.section.index / 2 };
+    }
+
+    const tradeBars = getTradeBlockBars(mode);
+    if (!tradeBars) {
+      return { startBar: chorusStart, bars: loop.bars, index: (position.chorus - 1) / 2 };
+    }
+
+    const block = Math.floor((chorusStart + position.barIndex - loop.start) / tradeBars);
+    return { startBar: block * tradeBars, bars: tradeBars, index: block / 2 };
   }
 
   function isTradingMuteBar(position, mode, loop) {
@@ -258,6 +281,8 @@
     getPositionFromBeat,
     getSectionForBar,
     getTotalBars,
+    remapBeatForLoop,
+    getBandTurn,
     getTradeBlockBars,
     getTradingOptions,
     isClickGapBeat,
