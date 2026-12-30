@@ -15,7 +15,7 @@
   // The beat after the block is the first beat of the player's turn, where a last note may land.
   const styles = [
     {
-      id: "kelly", instrument: "piano", name: "Bluesy", player: "Wynton Kelly",
+      id: "kelly", instrument: "piano", name: "Bluesy", player: "Piano 1: happy, bluesy",
       line: 0.36, low: 58, high: 78, centre: 69, outside: 0, blue: true, slide: 0.45, touch: 1, late: 0.018,
       4: {
         short: ["1&* 2+ 2&-!", "1*! 2&-.", "2&* 3+ 3&-~", "1* 1t+ 1T+ 2^! 2&-", "1&*. 2&=. 3^~", "1* 1&+ 2- 2&-!."],
@@ -25,7 +25,7 @@
       }
     },
     {
-      id: "evans", instrument: "piano", name: "Singing", player: "Bill Evans",
+      id: "evans", instrument: "piano", name: "Singing", player: "Piano 2: quiet, singing",
       line: 0.3, low: 60, high: 78, centre: 70, outside: 0.5, displaces: true, touch: 0.88, late: 0.012,
       4: {
         short: ["2* 2&+ 3+~", "1&* 2+ 2&^!~", "1* 1&- 2^~", "2&* 3- 3&^~"],
@@ -35,7 +35,7 @@
       }
     },
     {
-      id: "chambers", instrument: "bass", name: "Running lines", player: "Paul Chambers",
+      id: "chambers", instrument: "bass", name: "Running lines", player: "Bass 1: busy, flowing",
       line: 0.2, low: 33, high: 57, centre: 45, outside: -0.35, touch: 1, late: 0.01, endsLow: true,
       4: {
         short: ["1&* 2^ 2&+ 3+! 3&-", "1* 1&+ 2- 2&-!", "1*! 1&- 2- 2&+", "2&* 3+ 3&+! 4-"],
@@ -45,7 +45,7 @@
       }
     },
     {
-      id: "haden", instrument: "bass", name: "Simple song", player: "Charlie Haden",
+      id: "haden", instrument: "bass", name: "Simple song", player: "Bass 2: deep, simple",
       low: 29, high: 50, centre: 40, outside: 6, plain: true, touch: 0.95, late: 0.026, vibrato: true, endsLow: true,
       4: {
         short: ["1*~ 3+ 4-", "1* 2+ 3+~", "1*~ 2&- 3+~"],
@@ -61,7 +61,7 @@
       }
     },
     {
-      id: "cannonball", instrument: "sax", name: "Soulful", player: "Cannonball Adderley",
+      id: "cannonball", instrument: "sax", name: "Soulful", player: "Sax 1: joyful, soulful",
       line: 0.34, doubles: 0.45, low: 53, high: 80, centre: 67, outside: -0.25, blue: true, slide: 0.5, touch: 1, late: 0.008, vibrato: true,
       4: {
         short: ["1&* 2+ 2&^!~", "1*! 1t- 1T+ 2- 2&-!.", "2&* 3+ 3&-!~", "1* 1&+ 2+ 2&-!", "1&*! 2- 2&-~"],
@@ -71,7 +71,7 @@
       }
     },
     {
-      id: "desmond", instrument: "sax", name: "Lyrical", player: "Paul Desmond",
+      id: "desmond", instrument: "sax", name: "Lyrical", player: "Sax 2: light, lyrical",
       line: 0.45, doubles: 0.12, low: 58, high: 81, centre: 71, outside: 0.6, sequence: true, slide: 0.12, touch: 0.84, late: 0.022, vibrato: true,
       4: {
         short: ["2* 2&+ 3^~", "1* 2- 2&+ 3+~", "1&* 2- 2&^~", "1*~ 2&- 3+"],
@@ -81,7 +81,7 @@
       }
     },
     {
-      id: "monk", instrument: "piano", name: "Angular", player: "Thelonious Monk",
+      id: "monk", instrument: "piano", name: "Angular", player: "Piano 3: spiky, spacious",
       low: 55, high: 80, centre: 67, outside: 0.2, displaces: true, sparse: true, crushed: true, wholeTone: true, touch: 1.06, late: 0.014,
       4: {
         short: ["1&*!d. 2&=!d.", "1*!. 2&^!~", "2*. 2&=. 3v!d~", "1&*! 2v. 3&^!d."],
@@ -91,7 +91,7 @@
       }
     },
     {
-      id: "rollins", instrument: "sax", name: "One idea", player: "Sonny Rollins",
+      id: "rollins", instrument: "sax", name: "One idea", player: "Sax 3: patient, playful",
       line: 0.5, doubles: 0.12, low: 52, high: 77, centre: 63, outside: 0.3, thematic: true, slide: 0.2, touch: 1.02, late: 0.012, vibrato: true,
       4: {
         short: ["1&*. 2-!~", "1*! 2&=. 3v!.", "2&*. 3-!.", "1*. 1&=. 2&v!~"],
@@ -101,7 +101,7 @@
       }
     },
     {
-      id: "lafaro", instrument: "bass", name: "High and quick", player: "Scott LaFaro",
+      id: "lafaro", instrument: "bass", name: "High and quick", player: "Bass 3: high, restless",
       line: 0.3, low: 38, high: 60, centre: 53, outside: 0.2, touch: 0.94, late: 0.004, vibrato: true,
       4: {
         short: ["1* 1t+ 1T+ 2^!~", "1&* 2^! 2t- 2T- 3-", "2* 2t- 2T- 3- 3&^~"],
@@ -111,7 +111,7 @@
       }
     },
     {
-      id: "hancock", instrument: "piano", name: "Open and quick", player: "Herbie Hancock",
+      id: "hancock", instrument: "piano", name: "Open and quick", player: "Piano 4: open, curious",
       line: 0.4, low: 55, high: 81, centre: 70, outside: 0.05, displaces: true, touch: 0.97, late: 0.008,
       4: {
         short: ["1&* 2+ 2&- 3^!", "2* 2&- 3&^!.", "1&*. 2&=. 3+ 3&-~", "2&* 3- 3&- 4^!."],
@@ -121,7 +121,7 @@
       }
     },
     {
-      id: "gordon", instrument: "sax", name: "Big and relaxed", player: "Dexter Gordon",
+      id: "gordon", instrument: "sax", name: "Big and relaxed", player: "Sax 4: big, relaxed",
       line: 0.4, doubles: 0.16, low: 50, high: 77, centre: 62, outside: 0, blue: true, slide: 0.35, touch: 1.04, late: 0.034, vibrato: true,
       4: {
         short: ["1* 1&+ 2+ 2&^!~", "1*! 2- 2&-!~", "1&* 2+ 3-!~", "1*! 1&= 2^! 2&-~"],
@@ -131,7 +131,7 @@
       }
     },
     {
-      id: "brown", instrument: "bass", name: "Bluesy and solid", player: "Ray Brown",
+      id: "brown", instrument: "bass", name: "Bluesy and solid", player: "Bass 4: solid, bluesy",
       line: 0.24, low: 31, high: 57, centre: 45, outside: -0.2, blue: true, touch: 1.06, late: 0.006, endsLow: true,
       4: {
         short: ["1*! 1t- 1T+ 2+ 2&-!", "1&* 2+! 2&= 3-!~", "1*! 2t- 2T- 3-!", "1* 1&+ 2^! 2&-."],
@@ -153,7 +153,7 @@
   // One bar each. An idea is a call and, for some, the answer that belongs to it.
   const drumStyles = [
     {
-      id: "philly", instrument: "drums", name: "Snare talk", player: "Philly Joe Jones", shifts: true, late: 0.004,
+      id: "philly", instrument: "drums", name: "Snare talk", player: "Drums 1: crisp, witty", shifts: true, late: 0.004,
       4: {
         calls: ["1/S 1&/s 2/s 2&/S 3/K 3&/S 4&/K", "1&/S 2/s 2&/S 3&/K 4/S 4&/s", "1/S 1t/s 1T/s 2/K 2&/S 3&/S 4/K", "1/K 1&/S 2/s 2&/s 3/S 3&/K 4&/S", "1/X 1&/s 2/s 2&/X 3&/K 4/X", "1/S 1&/S 2&/K 3/s 3&/s 4/S 4&/K"],
         tails: ["3/S 3&/s 4/s 4&/S", "3/K 3&/S 4/S", "3/S 3t/s 3T/s 4/K 4&/S", "3&/S 4/K 4&/S", "3/K 3&/S 4/s 4&/S"],
@@ -178,7 +178,7 @@
       }
     },
     {
-      id: "roach", instrument: "drums", name: "Melodic", player: "Max Roach", late: 0.004,
+      id: "roach", instrument: "drums", name: "Melodic", player: "Drums 2: melodic, balanced", late: 0.004,
       4: {
         calls: ["1/S 1&/S 2&/H 3/H 3&/L", "1/S 2/S 2&/H 3&/L 4/L", "1&/S 2/S 3/H 3&/H 4/L", "1/S 1&/H 2/S 3/L 3&/L", "1/H 1&/H 2&/S 3&/H 4/L"],
         answers: ["1/S 1&/S 2&/K 3/K", "1/S 2&/K 3/K", "2/L 2&/K 3&/K", "1/S 1&/H 2/L 3/K 3&/K"],
@@ -203,7 +203,7 @@
       }
     },
     {
-      id: "elvin", instrument: "drums", name: "Rolling triplets", player: "Elvin Jones", crosses: true, late: 0.012,
+      id: "elvin", instrument: "drums", name: "Rolling triplets", player: "Drums 3: rolling triplets", crosses: true, late: 0.012,
       4: {
         calls: ["1/s 1t/S 1T/K 2/s 2t/H 2T/K 3/s 3t/L 3T/K 4/S", "1/S 1t/s 1T/K 2t/S 2T/K 3/H 3T/K 4t/L 4T/K", "1/K 1t/S 1T/S 2/K 2t/H 2T/H 3/K 3t/L 3T/L 4/K", "1t/S 1T/K 2t/S 2T/K 3/H 3t/h 3T/L 4/K 4T/S", "1/S+K 1T/L 2t/H 2T/K 3/s 3t/S 3T/K 4T/S"],
         tails: ["3/s 3t/S 3T/K 4/s 4t/L 4T/K", "3t/H 3T/L 4/K 4T/S", "3/S 3T/K 4t/L 4T/L", "3/H 3t/h 3T/K 4/L 4t/l 4T/K"],
@@ -228,7 +228,7 @@
       }
     },
     {
-      id: "blakey", instrument: "drums", name: "Rolls and thunder", player: "Art Blakey", late: 0.008,
+      id: "blakey", instrument: "drums", name: "Rolls and thunder", player: "Drums 4: dramatic rolls", late: 0.008,
       4: {
         calls: ["1/z:1.8 3/S 3&/K 4/S", "1/S 2&/S 3/K 4/z:0.9", "1/K 1t/H 1T/H 2/K 3/K 3t/L 3T/L 4/S", "1/X 2/X 2&/X 3&/K 4/S", "1/S 1&/S 2/z:1.8 4/S+K", "1/K 1T/S 2/K 2T/S 3/H 3T/L 4/K"],
         tails: ["3/z:1.8 4&/S", "3/K 3t/L 3T/L 4/S", "3/S 3&/K 4/S+K", "3/H 3T/H 4/L 4T/K"],
@@ -1281,7 +1281,7 @@
   // notes a bar, the average pitch and the share of notes that ring across the beat; and the solo's range and swing.
   const models = {
     soWhat: {
-      player: "cannonball", solo: "Cannonball Adderley on So What, from Kind of Blue (1959)", low: 52, high: 80, height: 66, swing: 1.85, sectionBars: 8,
+      player: "cannonball", solo: "a recorded saxophone solo on So What", low: 52, high: 80, height: 66, swing: 1.85, sectionBars: 8,
       sections: [[5.8, 65.7, 0.22], [8.4, 65.5, 0.12], [7.8, 67.6, 0.18], [5.9, 67.3, 0.15], [6.3, 64.1, 0.12], [8.5, 68.2, 0.09], [7.5, 66.9, 0.1], [5.6, 62.4, 0.11]]
         .map(([density, height, across]) => ({ density, height, across }))
     }
