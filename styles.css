@@ -1305,3 +1305,7 @@ input[type="number"]:hover {
   color: inherit;
 }
 
+
+/* until the app has loaded, say so rather than show half of it */
+.loading .app-shell { visibility: hidden; }
+.loading::before { position: fixed; inset: 0; display: grid; place-items: center; color: #aaa99f; content: "Loading FormClick"; font-size: 1rem; }

@@ -753,7 +753,16 @@ function findSampleStart(buffer) {
   return Math.max(0, onset / buffer.sampleRate - 0.003);
 }
 
-// Decoded buffers outlive any one audio context, so this runs once, before the first Start.
+// The sounds are 4 MB, so they load beside the app rather than ahead of it. Waits for one file, already here or on its way.
+function samplesArrive(name, file) {
+  if (window[name]) return Promise.resolve();
+  // Listening on the document, because the page may not have reached this file's tag yet.
+  return new Promise((resolve) => document.addEventListener("load", ({ target }) => {
+    if (target.src?.includes(file)) resolve();
+  }, true));
+}
+
+// Decoded buffers outlive any one audio context, so each of these runs once, when its sounds arrive.
 async function loadPianoSamples() {
   const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const sources = window.FormClickPianoSamples;
@@ -3686,10 +3695,10 @@ function bindEvents() {
 
 async function init() {
   setRuntimeStatus("Ready");
-  loadBassSamples();
-  loadPianoSamples();
-  loadDrumSamples();
-  loadSaxSamples();
+  samplesArrive("FormClickBassSamples", "bass-samples.js").then(loadBassSamples);
+  samplesArrive("FormClickPianoSamples", "piano-samples.js").then(loadPianoSamples);
+  Promise.all([samplesArrive("FormClickDrumSamples", "drum-samples.js"), samplesArrive("FormClickBrushSamples", "brush-samples.js")]).then(loadDrumSamples);
+  samplesArrive("FormClickSaxSamples", "sax-samples.js").then(loadSaxSamples);
   await loadSongPresets();
   setBpm(state.bpm);
   const restored = applyPracticeSnapshot(readStorage(storageKeys.current, null));
