@@ -435,7 +435,8 @@
   toggle.addEventListener("click", () => {
     const turningOn = !trading.on();
     const touring = document.body.classList.contains("tour-on");
-    const last = stored();
+    const saved = stored();
+    const last = lengths().some(([value]) => value === saved) ? saved : null; // "Sections" isn't offered on every song
     length.put(turningOn ? (!touring && last) || "trade4" : "normal");
     // The first time, everyone takes turns. The tour trades with the whole band.
     if (turningOn && !touring && !last) partner.put("single");

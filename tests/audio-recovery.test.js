@@ -87,6 +87,7 @@ function createHarness() {
   const window = {
     AudioContext: FakeAudioContext,
     FormClickCore: require("../core.js"),
+    FormClickWalking: require("../walking.js"),
     setTimeout,
     clearTimeout,
     setInterval: () => 1,
@@ -113,6 +114,7 @@ function createHarness() {
     contexts,
     elements,
     state: vm.runInContext("state", context),
+    describeSong: vm.runInContext("describeSong", context),
     start: vm.runInContext("startMetronome", context),
     handleStartError: vm.runInContext("handleStartError", context),
     runScheduler: vm.runInContext("runScheduler", context)
@@ -183,4 +185,10 @@ test("a frozen playback clock resets audio on the first Resume", async () => {
   assert.equal(audio.state, "closed");
   assert.notEqual(app.state.audioContext, audio);
   assert.equal(app.state.isPlaying, true);
+});
+
+// The trade panel asks who suits the song as soon as trading is switched on, which can be before one is chosen.
+test("the song can be described before one is chosen", () => {
+  const app = createHarness();
+  assert.equal(app.describeSong().blues, false);
 });

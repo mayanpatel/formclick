@@ -1112,7 +1112,7 @@ function getMelodyPhrases(turn, loop) {
 function describeSong() {
   const preset = songPresets[state.songPresetKey];
   const form = getTotalBars();
-  const chordAt = (bar) => window.FormClickWalking.parseChord(getWalkingChords(bar).find(Boolean));
+  const chordAt = (bar) => window.FormClickWalking.parseChord((getWalkingChords(bar) || []).find(Boolean)); // no chords until a song is chosen
   const [first, fourth] = form % 12 ? [chordAt(0)] : [chordAt(0), chordAt(form / 3)]; // a blues moves up a fourth a third of the way in
   const isBlues = first && fourth && (fourth.root - first.root + 12) % 12 === 5 && first.steps.third === 4
     && (first.steps.seventh === 10 || /blues/i.test(preset?.title || ""));
