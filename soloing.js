@@ -168,6 +168,55 @@
     return order[at % order.length];
   }
 
+  const scatter = (seed, key) => { const value = Math.sin(seed * 12.9898 + key * 78.233) * 43758.5453; return value - Math.floor(value); };
+
+  // Where the parts of the turn go. Normally every two bars. With the shape of a song's melody they start where its phrases
+  // start and stop where it breathes. A long phrase holds two parts. Only starts and lengths are known, never the notes.
+  function layOut(bars, beatsPerBar, shape) {
+    const total = bars * beatsPerBar;
+    const size = beatsPerBar * 2;
+    if (bars === 1) return [{ role: "whole", theme: 0, at: 0, room: total, last: true }];
+    if (!shape) {
+      const plan = planTurn(Math.floor(bars / 2));
+      return plan.map((part, index) => {
+        const last = index === plan.length - 1;
+        return { ...part, at: index * size + (last ? (bars % 2) * beatsPerBar : 0), room: size, last };
+      });
+    }
+    const parts = [];
+    shape.forEach(({ start, length }) => {
+      const from = Math.max(0, start);
+      const to = Math.min(total, start + length);
+      if (to - from < 2) return;
+      const pieces = Math.max(1, Math.round((to - from) / size));
+      for (let piece = 0; piece < pieces; piece += 1) {
+        const at = from + piece * size;
+        parts.push({ at, room: piece === pieces - 1 ? to - at : size, joined: piece > 0 });
+      }
+    });
+    if (!parts.length) return layOut(bars, beatsPerBar, null);
+    // The start of a phrase that the turn cuts off is no place to finish, so the one before gets the ending and room to land.
+    if (parts.length > 2 && parts.at(-1).room < size * 0.75 && !parts.at(-1).joined) {
+      parts.pop();
+      parts.at(-1).room = total - parts.at(-1).at;
+    }
+    const plan = planTurn(parts.length);
+    return parts.map((part, index) => ({ ...part, ...plan[index], shaped: true, last: index === parts.length - 1 }));
+  }
+
+  // Moves a part written from beat 1 to its place. The ending is lined up with the end of the turn instead.
+  function settle(notes, { at, room, last, shaped }, size, total, toTheEnd = false) {
+    if (!shaped) return moveBy(notes, at);
+    const moved = moveBy(notes, last && (toTheEnd || room < size) ? total - size : at - notes[0].beat);
+    const end = last ? total + 0.1 : at + room - 0.3;
+    const kept = moved.filter((note) => place(note) > at - 0.01 && place(note) < end)
+      .map((note) => (note.roll ? { ...note, roll: Math.min(note.roll, at + room - note.beat) } : note));
+    if (!kept.length) kept.push({ ...notes[0], beat: at, part: "" });
+    if (place(kept[0]) > at + 0.1) kept[0] = { ...kept[0], beat: at, part: "" }; // comes in with the tune
+    if (last && !toTheEnd && room >= size) Object.assign(kept.at(-1), { held: true, short: false }); // rings on, as the tune's last note does
+    return kept;
+  }
+
   // What each two-bar block of the turn is for. "theme" counts the ideas used, and the last chapter returns to the first.
   function planTurn(blocks) {
     const as = (theme, ...roles) => roles.map((role) => ({ role, theme }));
@@ -234,22 +283,29 @@
     return kept;
   }
 
-  // How the rules lean, each from 0 to 1. Halfway is how each style is written.
+  // How the rules lean, each from 0 to 1. Halfway is how each style is written, and the solo is always made that way first.
+  // Moving away from halfway then edits it, one more place at a time, so a small move is a small change.
   const defaultFeel = { busy: 0.5, repeat: 0.5, across: 0.5, late: 0.5, outside: 0.5, slides: 0.5, cymbals: 0.5, rolls: 0.5, soft: 0.5 };
 
-  function buildSolo({ style: id, bars, beatsPerBar = 4, chords = [], turn = 0, seed = 1, bpm = 140, straight = false, feel = {} }) {
+  function buildSolo({ style: id, bars, beatsPerBar = 4, chords = [], turn = 0, seed = 1, bpm = 140, straight = false, feel = {}, shape = null }) {
     const drums = drumStyles.find((style) => style.id === id);
     const style = drums || styles.find((item) => item.id === id);
     const words = style?.[beatsPerBar] || (style && !drums && beatsPerBar === 3 ? waltz : null);
     if (!words || !Number.isInteger(bars) || bars < 1) return null;
     // Each kind of choice has its own run of chance, so changing one leaves the others as they were.
     const chance = (kind) => randomFrom(seed * 977 + turn * 53 + 11 + kind * 7919);
-    const shared = { style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel: { ...defaultFeel, ...feel } };
+    const shared = { style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel: { ...defaultFeel, ...feel }, shape,
+      lean: (name) => ((feel[name] ?? 0.5) - 0.5) * 2, // from -1 to 1
+      // Picks a share of the places a rule could apply. Always the same ones first, so more only ever adds to them.
+      some: (places, amount, salt) => places
+        .map((item) => ({ item, order: scatter(seed * 31 + turn * 7 + salt * 101, item.key) + (item.later || 0) }))
+        .sort((a, b) => a.order - b.order).slice(0, amount <= 0 ? 0 : Math.ceil(places.length * Math.min(1, amount))).map(({ item }) => item)
+    };
     return drums ? buildDrumSolo(shared) : buildLine(shared, chords);
   }
 
   // ---- Piano, bass and saxophone ----
-  function buildLine({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel }, chords) {
+  function buildLine({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, lean, some }, chords) {
     const total = bars * beatsPerBar;
     const own = [];
     for (let beat = 0; beat <= total; beat += 1) {
@@ -265,8 +321,7 @@
     const size = beatsPerBar * 2;
     const pair = Math.floor(turn / 2);
     const answering = turn % 2 === 1; // turns go in pairs: the second starts from the first one's idea
-    const spare = bars % 2; // an odd bar is left as a breath before the finish
-    const plan = bars === 1 ? [{ role: "whole", theme: 0 }] : planTurn(Math.floor(bars / 2));
+    const plan = layOut(bars, beatsPerBar, shape);
     const themes = new Map();
     const themeOf = (number, isShort) => {
       if (!themes.has(number)) {
@@ -278,21 +333,19 @@
     };
 
     // First the rhythm of the whole turn, block by block.
-    const blocks = plan.map(({ role, theme: number }, index) => {
-      const last = index === plan.length - 1;
-      const at = index * size + (last ? spare * beatsPerBar : 0);
+    const blocks = plan.map((part, index) => {
+      const { role, theme: number, at, last } = part;
       const isShort = bars <= 4 && deal([true, true, false], seed * 7 + 9, pair);
       const theme = themeOf(number, isShort);
       const again = (list) => (theme.once ? [...list, ...moveBy(changeEnd(list), beatsPerBar)] : list);
       const rolls = [random(), random()]; // always drawn, so later blocks don't change when this one does
       let block;
       let shift = 0;
-      if (bars === 1) return { role, last, at: 0, shift, theme: null, notes: parse(deal(words.short, seed * 7 + 3, turn)) };
+      if (bars === 1) return { ...part, shift, theme: null, notes: parse(deal(words.short, seed * 7 + 3, turn)) };
       if (role === "whole") {
         // Two bars: say the idea once and close it, or play one short phrase that finishes.
         block = theme.once ? [...theme.notes, ...moveBy(closeOff(answering ? changeEnd(theme.notes) : theme.notes), beatsPerBar)] : parse(deal(words.ends, seed * 7 + 4, turn));
       } else if (role === "state") block = again(answering ? changeEnd(theme.notes) : theme.notes);
-      else if (role === "repeat" && rolls[0] < (0.5 - feel.repeat) * 1.8) block = parse(deal(words.ideas, seed * 7 + 5, pair + number + 2)); // moves on instead
       else if (role === "repeat") {
         block = theme.notes;
         if (style.sequence) shift = rolls[1] < 0.6 ? 3 : -3; // the same shape, higher or lower
@@ -302,32 +355,28 @@
       } else if (role === "reply") {
         // A few quiet words, then space.
         block = moveBy(parse(deal(words.short, seed * 7 + 6, turn + index)), rolls[0] < 0.5 && !style.plain ? beatsPerBar : 0);
-      } else if ((role === "lift" || role === "peak") && rolls[0] < (feel.repeat - 0.5) * 1.6 + (style.sequence ? 0.35 : 0)) {
+      } else if ((role === "lift" || role === "peak") && style.sequence && rolls[0] < 0.35) {
         block = again(theme.notes); // builds by taking the idea higher
         shift = role === "peak" ? 6 : 4;
       } else if (role === "lift" || role === "peak") block = parse(deal(words.lifts, seed * 7 + 8, turn + index));
       else block = parse(deal(words.ends, seed * 7 + 4, turn));
-      return { role, last, at, shift, theme: block.some((note) => note.from !== undefined) ? theme : null, notes: block };
+      return { ...part, shift, theme: block.some((note) => note.from !== undefined) ? theme : null, notes: block };
     });
 
-    // Then how busy it is, and how the blocks join up.
-    const fuller = chance(2);
+    // Then how the blocks join up, and any lean the listener has asked for.
     blocks.forEach((block) => {
-      const draw = [fuller(), fuller(), ...block.notes.map(fuller)];
-      if (draw[0] < (feel.busy - 0.5) * 1.8 && !style.plain) block.notes = decorate(block.notes);
-      if (draw[1] < (feel.busy - 0.75) * 3) block.notes = decorate(block.notes);
-      if (feel.busy < 0.5) block.notes = spaceOut(block.notes, (0.5 - feel.busy) * 1.3, draw.slice(2));
-      block.notes = moveBy(thin(block.notes, bpm, straight, style.instrument === "bass" ? 215 : 235), block.at);
+      block.notes = settle(thin(block.notes, bpm, straight, style.instrument === "bass" ? 215 : 235), block, size, total);
     });
-    joinUp(blocks, { size, total, straight, share: feel.across * (style.plain ? 0.8 : 1.3), random: chance(3), bpm });
+    joinUp(blocks, { size, total, straight, share: 0.5 * (style.plain ? 0.8 : 1.3), random: chance(3), bpm });
+    leanLine(blocks, { style, words, bars, beatsPerBar, total, bpm, straight, lean, some, fresh: (at) => parse(deal(words.ideas, seed * 7 + 5, pair + at)) });
 
     // Then the notes themselves.
     const notes = [];
     const noise = (beat, part, pitch) => { const value = Math.sin(seed * 12.9898 + turn * 4.1414 + beat * 78.233 + part.length * 3.7 + pitch * 37.719) * 43758.5453; return value - Math.floor(value); };
-    const outside = (style.outside || 0) + (0.5 - feel.outside) * 2.6;
-    blocks.forEach(({ role, theme, last, at, shift, notes: block }, index) => {
-      const ready = block.map((note) => ({ ...note, role, theme }));
-      const rest = at + size + (role === "lift" || role === "peak" ? 0 : 1);
+    const outside = style.outside || 0;
+    blocks.forEach(({ role, theme, last, at, room, shift, notes: block }, index) => {
+      const ready = block.map((note) => Object.assign(note, { role, theme }));
+      const rest = at + room + (role === "lift" || role === "peak" ? 0 : 1);
       finishLengths(ready, last ? total + 1.5 : Math.min(rest, place(blocks[index + 1].notes[0])), harmony, beatsPerBar * 0.65);
       fitNotes(ready, style, notes, noise, { lift: height[role] * (bars > 4 ? 1 : 0.5), last, shift, outside });
       if (theme && !theme.pitches.length) ready.forEach((note) => { if (note.from !== undefined) theme.pitches[note.from] = note.pitch; });
@@ -338,33 +387,136 @@
     notes.slice(1).forEach((note, index) => {
       notes[index].length = Math.min(notes[index].length, (place(note) - place(notes[index])) * 0.98);
     });
+    // Connected playing holds each note nearer to the next one. Separate playing clips them.
+    const joined = lean("across");
+    if (joined) notes.forEach((note, index) => {
+      const gap = notes[index + 1] ? place(notes[index + 1]) - place(note) : note.length;
+      note.length = joined < 0 ? note.length * (1 + joined * 0.45) : note.length + Math.max(0, Math.min(gap * 0.98, 2.6) - note.length) * joined * 0.8;
+    });
     const touch = chance(4);
-    const slide = (style.slide || 0) * feel.slides * 2;
+    const slide = style.slide || 0;
+    const canSlide = [];
+    const push = Math.max(0, lean("late")) * 0.05 + Math.min(0, lean("late")) * 0.03;
     const solo = notes.map((note, index) => {
       const luck = [touch(), touch(), touch()];
-      const lean = note.accent ? 0.15 : 0;
+      const weight = note.accent ? 0.15 : 0;
       const inside = !note.accent && note.gap < 1 && note.part === "" ? -0.05 : 0;
-      const push = { lift: 0.04, peak: 0.07, reply: -0.08 }[note.role] || 0;
+      const rise = { lift: 0.04, peak: 0.07, reply: -0.08 }[note.role] || 0;
       const above = (note.pitch - style.centre) * 0.006;
-      const velocity = Math.min(0.98, Math.max(0.45, (0.72 + lean + inside + push + above + (luck[0] - 0.5) * 0.08) * style.touch));
+      const velocity = Math.min(0.98, Math.max(0.45, (0.72 + weight + inside + rise + above + (luck[0] - 0.5) * 0.08) * style.touch));
       const roomBefore = index === 0 || notes[index - 1].gap > 0.5;
       const slides = slide && note.accent && note.length > 0.35 && roomBefore && bpm < 210 && luck[1] < slide * (note.slide ? 1.8 : 0.5);
+      if (slide && note.length > 0.3 && bpm < 230 && !note.chromatic) canSlide.push({ key: index, index, on: slides, later: note.accent ? 0 : 1 });
       const pitches = [note.pitch];
       if (note.double && style.instrument !== "sax" && (note.length > 0.6 || style.plain)) pitches.unshift(...under(note, style));
       return {
         beat: note.beat, part: note.part, notes: pitches, length: note.length, velocity, accent: note.accent, grace: slides ? note.pitch - 1 : null,
-        late: style.late * feel.late * 2, vibrato: Boolean(style.vibrato), drift: (luck[2] - 0.5) * 0.01,
+        late: style.late, push, bend: 70 + 80 * feel.slides, vibrato: Boolean(style.vibrato), drift: (luck[2] - 0.5) * 0.01,
         tied: index > 0 && place(note) - place(notes[index - 1]) - notes[index - 1].length < 0.1 && !note.accent && note.part !== "" // the saxophone runs into these without tonguing
       };
     });
-    solo.plan = blocks.map(({ role, at }, index) => ({ role, from: at / beatsPerBar, to: (blocks[index + 1]?.at ?? total) / beatsPerBar }));
+    some(canSlide.filter(({ on }) => !on), lean("slides") * 0.85, 11).forEach(({ index }) => { solo[index].grace = notes[index].pitch - 1; });
+    some(canSlide.filter(({ on }) => on), -lean("slides"), 11).forEach(({ index }) => { solo[index].grace = null; });
+    solo.plan = outline(blocks, beatsPerBar, total);
     return solo;
   }
+  const outline = (blocks, beatsPerBar, total) => blocks.map(({ role, at }, index) => ({ role, from: Math.floor(at / beatsPerBar), to: Math.floor((blocks[index + 1]?.at ?? total) / beatsPerBar) }));
 
-  // Leaves out some of the notes nobody would miss: never the first, the last or a leaned-on one.
-  function spaceOut(notes, share, draws) {
-    const plain = share > 0.15 ? notes.filter((note) => note.part !== "t" && note.part !== "T") : notes;
-    return plain.filter((note, index) => index === 0 || index === plain.length - 1 || note.accent || note.held || note.part === "t" || note.part === "T" || draws[index] > share);
+  const isTriplet = (note) => note.part === "t" || note.part === "T";
+  // Half-bars of the turn after the first bar, for swapping one idea for another. In three they're whole bars.
+  const unitsOf = (bars, beatsPerBar) => {
+    const step = beatsPerBar === 4 ? 2 : beatsPerBar;
+    const units = [];
+    for (let from = beatsPerBar; from < bars * beatsPerBar - (beatsPerBar === 4 ? step : 0); from += step) {
+      units.push({ key: from, from, to: from + step, source: from % (bars > 2 ? beatsPerBar * 2 : beatsPerBar), later: from < beatsPerBar * 2 && bars > 2 ? 1 : 0 });
+    }
+    return units;
+  };
+  const within = ({ from, to }) => (note) => note.beat >= from && note.beat < to;
+  const rhythmOf = (notes, from) => notes.map((note) => `${note.beat - from}${note.part}`).join();
+  // Empty places for one more note, on the beat or half-way.
+  function gapsIn(notes, from, to, { space = 0.3, parts = ["", "&"], widest = 0 } = {}) {
+    const slots = [];
+    for (let beat = from; beat < to; beat += 1) {
+      parts.forEach((part, index) => {
+        const slot = { beat, part };
+        if (notes.every((note) => Math.abs(place(note) - place(slot)) > space && !(note.roll && place(slot) > place(note) && place(slot) < place(note) + note.roll))
+          && (!widest || notes.some((note) => Math.abs(place(note) - place(slot)) < widest))) slots.push({ key: beat * 4 + index, slot });
+      });
+    }
+    return slots;
+  }
+  const byPlace = (a, b) => place(a) - place(b);
+
+  function leanLine(blocks, { style, bars, beatsPerBar, total, bpm, lean, some, fresh }) {
+    let line = blocks.flatMap((block, index) => block.notes.map((note) => ({ ...note, block: index })));
+    const blockAt = (beat) => Math.max(0, blocks.findLastIndex(({ at }) => at <= beat));
+    const blank = { accent: false, held: false, short: false, slide: false, double: false };
+    const tidy = () => {
+      line.sort(byPlace);
+      line = line.filter((note, index) => !index || place(note) - place(line[index - 1]) > 0.28);
+    };
+
+    const repeat = lean("repeat");
+    if (repeat) {
+      const first = line.filter((note) => note.beat < beatsPerBar * 2);
+      const units = unitsOf(bars, beatsPerBar).filter((unit) => repeat < 0
+        || rhythmOf(line.filter(within(unit)), unit.from) !== rhythmOf(first.filter(within({ from: unit.source, to: unit.source + unit.to - unit.from })), unit.source));
+      some(units, Math.abs(repeat), 1).forEach((unit, index) => {
+        const long = unit.to - unit.from;
+        const from = repeat > 0 ? unit.source : (unit.from % (beatsPerBar * 2));
+        const source = (repeat > 0 ? first : fresh(2 + index)).filter(within({ from, to: from + long }));
+        if (!source.length && repeat < 0) source.push({ ...blank, beat: from, part: "&", move: "*" });
+        const swap = source.map((note, at) => ({ ...note, beat: note.beat - from + unit.from, from: undefined, like: repeat > 0 ? note : undefined, move: at || repeat > 0 ? note.move : "*", block: blockAt(unit.from) }));
+        line = [...line.filter((note) => !within(unit)(note)), ...swap];
+      });
+      // The copies look back at the notes they came from, wherever those have ended up.
+      tidy();
+    }
+
+    const across = lean("across");
+    if (across) {
+      const lines = [];
+      for (let at = beatsPerBar; at <= total; at += beatsPerBar) lines.push({ key: at, at });
+      some(lines, Math.abs(across), 2).forEach(({ at }) => {
+        const before = line.filter((note) => place(note) >= at - 1.05 && place(note) < at);
+        const on = line.find((note) => note.beat === at && note.part === "");
+        const early = { beat: at - 1, part: "&" };
+        if (across < 0) { // stop short of the bar line
+          line = line.filter((note) => !(place(note) >= at - 1.05 && place(note) < at) && !(at === total && note === on));
+          return;
+        }
+        if (at === total) {
+          if (!on) line.push({ ...blank, beat: at, part: "", move: "-", accent: true, short: true, block: blocks.length - 1 });
+          else line.push({ ...blank, ...early, move: "+", block: blocks.length - 1 });
+        } else if (on && !before.some((note) => note.part === "&")) Object.assign(on, early, { accent: true, held: true, short: false }); // arrives early
+        else if (on && before.length) { line = line.filter((note) => note !== on); Object.assign(before.at(-1), { held: true, short: false, accent: true }); } // holds over the line
+        else if (before.length) line.push({ ...blank, beat: at, part: "", move: "+", held: true, block: blockAt(at) }); // runs on over it
+        else line.push({ ...blank, beat: at - 1, part: "", move: "*", block: blockAt(at - 1) }, { ...blank, ...early, move: "+", accent: true, held: true, block: blockAt(at - 1) }); // leads up to it
+      });
+      tidy();
+    }
+
+    const busy = lean("busy");
+    if (busy > 0) {
+      const slots = gapsIn(line, 0, total, { parts: bpm > 215 ? [""] : ["", "&"], space: 0.34 });
+      some(slots, busy * (style.plain ? 0.4 : 0.7), 3).forEach(({ slot, key }) => line.push({ ...blank, ...slot, move: scatter(key, 5) < 0.5 ? "+" : "-", block: blockAt(slot.beat) }));
+      tidy();
+    } else if (busy < 0) {
+      const spare = line.filter((note, index) => index > 0 && index < line.length - 1 && note.part !== "T").map((note) => ({ key: note.beat * 4 + note.part.length, note, later: note.accent || note.held ? 1 : 0 }));
+      const gone = new Set(some(spare, -busy * 0.65, 4).map(({ note }) => note));
+      line = line.filter((note) => !gone.has(note) && !(note.part === "T" && [...gone].some((other) => other.beat === note.beat && other.part === "t")));
+    }
+
+    const outside = lean("outside");
+    if (outside > 0) {
+      const passing = line.filter((note, index) => line[index + 1] && !note.accent && (style.plain ? place(line[index + 1]) - place(note) < 2.1 : !note.held && place(line[index + 1]) - place(note) < 1.1)).map((note) => ({ key: note.beat * 4 + note.part.length, note, later: note.part === "" ? 0.5 : 0 }));
+      some(passing, outside * 0.6, 6).sort((a, b) => byPlace(a.note, b.note)).forEach(({ note }) => { note.chromatic = true; });
+    } else if (outside < 0) some(line.map((note) => ({ key: note.beat * 4 + note.part.length, note })), -outside, 6).forEach(({ note }) => { note.plain = true; });
+
+    blocks.forEach((block, index) => { block.notes = line.filter((note) => note.block === index); });
+    for (let index = blocks.length - 1; index >= 0; index -= 1) if (!blocks[index].notes.length && blocks.length > 1) blocks.splice(index, 1);
+    blocks.at(-1).last = true;
   }
 
   // Joins one block to the next so the line doesn't stop at every second bar: a pickup into the new idea,
@@ -382,7 +534,7 @@
         }
         return;
       }
-      if (draw[0] >= share) return;
+      if (draw[0] >= share || (next.shaped && !next.joined)) return; // the tune breathes here
       const join = next.at;
       const first = next.notes[0];
       const starts = place(first);
@@ -458,7 +610,7 @@
           cost = step === 0 ? 0.35 : step === chord.steps.third || step === chord.steps.seventh ? -0.25 : 0;
           if (style.plain) cost = step === 0 || step === chord.steps.fifth ? -0.1 : 0;
           if (style.blue && exposed && !isEnd && step === 10) cost -= 0.35; // hang on the flat seventh
-        } else if (exposed) {
+        } else if (exposed && !note.chromatic) {
           if (!isNinth) continue;
           cost = isEnd ? 1.2 : 0.3;
         } else if (chord.scale.has(pc) && !clashes) cost = (onBeat ? 0.65 : 0) + (near.length && !near.some((other) => other.scale.has(pc)) ? 0.8 : 0);
@@ -470,7 +622,9 @@
         if (isEnd && step === 0) cost -= style.plain ? 1.5 : 0.5;
         if (isEnd && style.endsLow) cost += (pitch - style.low) * 0.09;
         cost += Math.max(0, Math.abs(pitch - centre) - 5) * 0.16 + noise(note.beat, note.part, pitch) * 0.6;
-        const was = idea[note.from];
+        if (note.plain && !isTone) cost += 3;
+        if (note.chromatic) cost += outside ? -1.2 : 2.5;
+        const was = note.like?.pitch ?? idea[note.from];
         if (was !== undefined) cost += Math.min(2.4, Math.abs(pitch - was - shift) * 0.45);
         list.push({ pitch, cost, outside });
       }
@@ -527,7 +681,7 @@
   }
 
   // ---- Drums ----
-  function buildDrumSolo({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel }) {
+  function buildDrumSolo({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, lean, some }) {
     const pair = Math.floor(turn / 2);
     const answering = turn % 2 === 1;
     const total = bars * beatsPerBar;
@@ -563,52 +717,44 @@
     };
 
     const melodic = Boolean(words.answers);
-    const plan = bars === 1 ? [{ role: "end", theme: 0 }] : planTurn(Math.floor(bars / 2));
+    const plan = layOut(bars, beatsPerBar, shape);
     const luck = chance(5);
-    const blocks = plan.map(({ role, theme }, index) => {
-      const last = index === plan.length - 1;
-      const at = (index * 2 + (last && bars > 1 ? bars % 2 : 0)) * beatsPerBar;
+    const blocks = plan.map((part, index) => {
+      const { role, theme } = part;
       const draw = [luck(), luck(), luck(), luck()];
       const isEnd = role === "end" || role === "whole";
-      const ending = draw[0] < feel.rolls * (bars > 2 ? 0.7 : 0.4) ? pick(words.rollEnds, 9, turn) : pick(words.ends, 4, turn);
-      if (bars === 1) return { role, at, last, notes: ending };
-      const idea = role === "repeat" && draw[3] < (0.5 - feel.repeat) * 1.8 ? call(theme + 2) : call(theme);
+      const ending = draw[0] < (bars > 2 ? 0.35 : 0.2) ? pick(words.rollEnds, 9, turn) : pick(words.ends, 4, turn);
+      if (bars === 1) return { ...part, notes: ending };
+      const idea = call(theme);
       const two = (first, second) => [...first, ...moveBy(second, beatsPerBar)];
       let notes;
-      if ((role === "lift" || role === "peak") && draw[0] < feel.rolls * (role === "peak" ? 1.4 : 1.1)) notes = pick(words.longRolls, 9, turn + index);
-      else if ((role === "lift" || role === "repeat") && draw[1] < feel.across * (role === "lift" ? 1 : 0.35)) notes = crossing(index);
-      else if (role === "reply" && bars >= 16 && draw[2] < 0.35 + feel.cymbals * 0.6) notes = two(pick(words.time, 11, index), pick(words.time, 11, index + 1)); // back to the ride for a breath
+      if ((role === "lift" || role === "peak") && draw[0] < (role === "peak" ? 0.7 : 0.55)) notes = pick(words.longRolls, 9, turn + index);
+      else if ((role === "lift" || role === "repeat") && draw[1] < (role === "lift" ? 0.5 : 0.18)) notes = crossing(index);
+      else if (role === "reply" && bars >= 16 && draw[2] < 0.65) notes = two(pick(words.time, 11, index), pick(words.time, 11, index + 1)); // back to the ride for a breath
       else if (melodic) {
         const reply = answer(theme + (answering ? 1 : 0));
         if (isEnd) notes = two(idea, ending);
-        else if (role === "repeat") notes = two(fill(idea), draw[0] < feel.rolls * 0.4 ? pick(words.rolls, 12, turn + index) : reply);
+        else if (role === "repeat") notes = two(fill(idea), draw[0] < 0.2 ? pick(words.rolls, 12, turn + index) : reply);
         else if (role === "lift" || role === "peak") notes = two(bridge(index), bridge(index + 1));
         else if (role === "reply") notes = reply;
         else notes = two(idea, reply);
       } else if (role === "whole") notes = two(answering ? newTail(idea, 0) : idea, ending);
       else if (role === "state") notes = two(idea, newTail(idea, index));
-      else if (role === "repeat") notes = two(spread(idea), draw[0] < feel.rolls * 0.4 ? pick(words.rolls, 12, turn + index) : newTail(spread(idea), index));
+      else if (role === "repeat") notes = two(spread(idea), draw[0] < 0.2 ? pick(words.rolls, 12, turn + index) : newTail(spread(idea), index));
       else if (role === "reply") notes = two(idea.filter((note) => note.beat < 2), newTail(idea, index));
       else if (role === "lift" || role === "peak") notes = two(shift(idea), bridge(index));
       else notes = two(plan.length === 2 ? shift(idea) : idea, ending);
-      if (role !== "end" && feel.busy > 0.5 && draw[2] < (feel.busy - 0.5) * 2) notes = fill(fill(notes));
-      return { role, at, last, notes };
+      return { ...part, notes };
     });
 
-    const loose = chance(6);
-    const all = blocks.flatMap(({ role, at, notes }) => moveBy(thin(notes, bpm, straight, 260), at).map((note) => ({ ...note, role }))).filter((note, index) => {
-      const draw = loose();
-      const isSoft = note.hits.every((hit) => !hit.loud) && !note.roll && note.hits.every((hit) => hit.drum === "snare" || hit.drum.endsWith("tom"));
-      if (isSoft) return draw >= (0.5 - feel.soft) * 2;
-      return index === 0 || note.beat >= total - beatsPerBar || note.roll || draw >= (0.5 - feel.busy) * 0.8;
-    });
+    const all = blocks.flatMap(({ role, notes, ...part }) => settle(thin(notes, bpm, straight, 260), part, beatsPerBar * 2, total, true).map((note) => ({ ...note, role })));
     const isFree = (from, to) => !all.some((note) => place(note) > from && place(note) < to) && !all.some((note) => note.roll && place(note) < to && place(note) + note.roll > from);
 
     // Lead across each join rather than starting again from nothing.
     const joining = chance(7);
-    blocks.slice(1).forEach(({ at, role }) => {
+    blocks.slice(1).forEach(({ at, role, shaped, joined }) => {
       const draw = [joining(), joining()];
-      if (role === "reply" || draw[0] >= feel.across * 1.4 || !isFree(at - 1.1, at - 0.05)) return;
+      if ((shaped && !joined) || role === "reply" || draw[0] >= 0.7 || !isFree(at - 1.1, at - 0.05)) return;
       const lead = draw[1] < 0.5 && !straight && bpm < 215 ? [["t", "snare", false], ["T", "snare", true]] : [["&", draw[1] < 0.75 ? "snare" : "kick", true]];
       lead.forEach(([part, drum, loud]) => all.push({ beat: at - 1, part, role, hits: [{ drum, loud }] }));
     });
@@ -620,45 +766,144 @@
       const here = all.filter((note) => Math.floor(note.beat / beatsPerBar) === bar && !note.roll);
       const has = (name) => here.some((note) => note.hits.some((hit) => hit.drum === name));
       const kick = here.filter((note) => note.hits.some((hit) => hit.drum === "kick" && hit.loud)).at(-1);
-      if (kick && !has("crash") && !has("ride") && draw[0] < feel.cymbals * 0.7) kick.hits = [...kick.hits, { drum: draw[1] < 0.4 && bar < bars - 1 ? "crash" : "ride", loud: true }];
+      if (kick && !has("crash") && !has("ride") && draw[0] < 0.35) kick.hits = [...kick.hits, { drum: draw[1] < 0.4 && bar < bars - 1 ? "crash" : "ride", loud: true }];
       const stick = here.find((note) => note.part === "&" && note.hits.length === 1 && note.hits[0].drum === "snare" && note.hits[0].loud);
-      if (stick && !has("cross") && draw[2] < feel.cymbals * 0.6) stick.hits = [{ drum: "cross", loud: true }];
+      if (stick && !has("cross") && draw[2] < 0.3) stick.hits = [{ drum: "cross", loud: true }];
       // The hi-hat foot keeps 2 and 4 going quietly underneath.
-      if (feel.cymbals > 0.2 && !has("pedal")) (beatsPerBar === 4 ? [1, 3] : [1]).forEach((beat) => all.push({ beat: bar * beatsPerBar + beat, part: "", role: "foot", hits: [{ drum: "pedal", loud: false }] }));
+      if (!has("pedal")) (beatsPerBar === 4 ? [1, 3] : [1]).forEach((beat) => all.push({ beat: bar * beatsPerBar + beat, part: "", role: "foot", hits: [{ drum: "pedal", loud: false }] }));
     }
 
     // The last bar sets up whoever is next, and usually lands with them on beat 1.
     const crashesEarly = all.some((note) => note.beat >= total - beatsPerBar && note.beat < total && note.hits.some((hit) => hit.drum === "crash"));
     if (!crashesEarly && !all.some((note) => note.beat === total) && colour() < 0.8) all.push({ beat: total, part: "", role: "end", hits: [{ drum: "crash", loud: true }, { drum: "kick", loud: true }] });
 
+    leanDrums(all, { words, bars, beatsPerBar, total, bpm, straight, lean, some, fresh: (at) => call(at) });
+
     const push = { lift: 0.04, peak: 0.08, reply: -0.08 };
+    const behind = Math.max(0, lean("late")) * 0.04 + Math.min(0, lean("late")) * 0.025;
     const touch = chance(9);
     const level = { kick: 0.78, crash: 0.66, ride: 0.72, cross: 0.8 };
     const softly = { ride: 0.5, pedal: 0.45, kick: 0.4 };
-    const late = style.late * feel.late * 2;
+    const { late } = style;
     const solo = all.sort((a, b) => place(a) - place(b)).flatMap((note) => {
       if (note.roll) {
         // A buzz roll is many short presses run together, swelling into the note after it.
         const presses = Math.max(3, Math.round((note.roll * 60) / bpm / 0.085));
         return Array.from({ length: presses }, (_, index) => ({
-          beat: note.beat + Math.floor((index / presses) * note.roll), part: "", at: ((index / presses) * note.roll) % 1, drum: "buzz", late, drift: 0, roll: index ? 0 : note.roll,
-          velocity: 0.2 + 0.3 * (index / presses) + (touch() - 0.5) * 0.03
+          beat: note.beat + Math.floor((index / presses) * note.roll), part: "", at: ((index / presses) * note.roll) % 1, drum: "buzz", late, push: behind, drift: 0, roll: index ? 0 : note.roll,
+          velocity: (0.2 + 0.3 * (index / presses)) * (0.7 + 0.6 * feel.rolls) + (touch() - 0.5) * 0.03
         }));
       }
       return note.hits.map(({ drum, loud }) => ({
-        beat: note.beat, part: note.part, drum, late, drift: (touch() - 0.5) * 0.008,
-        velocity: Math.min(1, (loud ? (level[drum] || 0.8) + (note.part === "" && note.beat % beatsPerBar === 0 && drum !== "crash" ? 0.05 : 0) : softly[drum] || 0.24 + feel.soft * 0.12) + (push[note.role] || 0) + (touch() - 0.5) * 0.08)
+        beat: note.beat, part: note.part, drum, late, push: behind, drift: (touch() - 0.5) * 0.008,
+        velocity: Math.min(1, (loud ? (level[drum] || 0.8) + (note.part === "" && note.beat % beatsPerBar === 0 && drum !== "crash" ? 0.05 : 0) : softly[drum] || 0.2 + feel.soft * 0.2) + (push[note.role] || 0) + (touch() - 0.5) * 0.08)
       }));
     }).sort((a, b) => a.beat + (a.at ?? place({ beat: 0, part: a.part })) - b.beat - (b.at ?? place({ beat: 0, part: b.part })));
-    solo.plan = blocks.map(({ role, at }, index) => ({ role, from: at / beatsPerBar, to: (blocks[index + 1]?.at ?? total) / beatsPerBar }));
+    solo.plan = outline(blocks, beatsPerBar, total);
     return solo;
+  }
+
+  // The listener's leanings for the drums. Works on the list of hits in place.
+  function leanDrums(all, { bars, beatsPerBar, total, bpm, straight, lean, some, fresh }) {
+    const isFoot = (note) => note.role === "foot";
+    const isSoft = (note) => !note.roll && !isFoot(note) && note.hits.every((hit) => !hit.loud);
+    const hands = () => all.filter((note) => !isFoot(note));
+    const remove = (test) => { for (let index = all.length - 1; index >= 0; index -= 1) if (test(all[index])) all.splice(index, 1); };
+    const hit = (slot, drum, loud = true) => ({ role: "added", ...slot, hits: [{ drum, loud }] });
+    const keyOf = (note) => note.beat * 4 + note.part.length + (note.part === "T" ? 2 : 0);
+
+    const repeat = lean("repeat");
+    if (repeat) {
+      const first = hands().filter((note) => note.beat < beatsPerBar * 2);
+      const units = unitsOf(bars, beatsPerBar).filter((unit) => repeat < 0
+        || rhythmOf(hands().filter(within(unit)), unit.from) !== rhythmOf(first.filter(within({ from: unit.source, to: unit.source + unit.to - unit.from })), unit.source));
+      some(units, Math.abs(repeat), 1).forEach((unit, index) => {
+        const from = repeat > 0 ? unit.source : unit.from % beatsPerBar;
+        const source = (repeat > 0 ? first : fresh(2 + index)).filter(within({ from, to: from + unit.to - unit.from }));
+        remove((note) => !isFoot(note) && within(unit)(note));
+        source.forEach((note) => all.push({ ...note, role: note.role || "added", hits: note.hits.map((one) => ({ ...one })), roll: Math.min(note.roll || 0, unit.to - (note.beat - from + unit.from)), beat: note.beat - from + unit.from }));
+      });
+    }
+
+    const rolls = lean("rolls");
+    if (rolls > 0) {
+      const units = [];
+      const step = beatsPerBar === 4 ? 2 : beatsPerBar;
+      for (let from = step; from < total - (bars > 1 ? step : 0); from += step) if (!all.some((note) => note.roll && note.beat < from + step && note.beat + note.roll > from)) units.push({ key: from, from, to: from + step });
+      some(units, rolls * 0.6, 7).forEach((unit, index) => {
+        const long = index % 2 ? step : step - 0.5;
+        remove((note) => !isFoot(note) && place(note) >= unit.from && place(note) < unit.from + long);
+        all.push({ beat: unit.from, part: "", role: "added", roll: long, accent: true, hits: [{ drum: "buzz", loud: false }] });
+        const target = unit.from + step; // a roll needs somewhere to go
+        if (target < total && !hands().some((note) => note.beat === target && note.part === "")) all.push(hit({ beat: target, part: "" }, "snare"));
+      });
+    } else if (rolls < 0) {
+      some(all.filter((note) => note.roll).map((note) => ({ key: note.beat, note })), -rolls, 7).forEach(({ note }) => {
+        const count = Math.max(1, Math.floor(note.roll));
+        all.splice(all.indexOf(note), 1);
+        for (let index = 0; index < count; index += 1) all.push(hit({ beat: note.beat + index, part: "" }, "snare"), hit({ beat: note.beat + index, part: "&" }, "snare", false));
+      });
+    }
+
+    const across = lean("across");
+    const lines = [];
+    for (let at = beatsPerBar; at <= total; at += beatsPerBar) lines.push({ key: at, at });
+    some(lines, Math.abs(across), 2).forEach(({ at }) => {
+      const near = (note) => !isFoot(note) && place(note) >= at - 1.05 && place(note) < at;
+      if (across < 0) { remove((note) => near(note) || (at === total && note.beat >= total)); return; }
+      const on = all.find((note) => note.beat === at && note.part === "" && !note.roll && !isFoot(note));
+      const rolling = all.some((note) => note.roll && note.beat < at && note.beat + note.roll > at - 1);
+      if (at === total && !on) all.push({ ...hit({ beat: at, part: "" }, "crash"), hits: [{ drum: "crash", loud: true }, { drum: "kick", loud: true }] });
+      else if (rolling) { if (!on) all.push(hit({ beat: at, part: "" }, "kick")); }
+      else if (!all.some((note) => near(note) && note.part === "&")) {
+        if (on && at < total && scatter(at, 3) < 0.5) Object.assign(on, { beat: at - 1, part: "&" }); // arrives early
+        else all.push(hit({ beat: at - 1, part: "&" }, scatter(at, 4) < 0.6 ? "snare" : "ltom"));
+      } else if (on && at < total) all.splice(all.indexOf(on), 1); // the hit before the line hangs over it
+      else all.push(hit({ beat: at, part: "" }, "kick"));
+    });
+
+    const busy = lean("busy");
+    if (busy > 0) {
+      const slots = gapsIn(hands(), 0, total, { parts: bpm > 250 ? [""] : ["", "&"] });
+      some(slots, busy * 0.6, 3).forEach(({ slot, key }) => all.push(hit(slot, ["snare", "htom", "ltom", "kick", "snare"][Math.floor(scatter(key, 6) * 5)])));
+    } else if (busy < 0) {
+      const spare = hands().filter((note) => note.beat > 0 && note.beat < total && !note.roll && !isSoft(note)).map((note) => ({ key: keyOf(note), note, later: note.part === "" ? 0.4 : 0 }));
+      const gone = new Set(some(spare, -busy * 0.65, 4).map(({ note }) => note));
+      remove((note) => gone.has(note));
+    }
+
+    const soft = lean("soft");
+    if (soft > 0) {
+      const slots = gapsIn(hands(), 0, total, { parts: straight || bpm > 215 ? ["", "&"] : ["", "t", "T"], space: 0.25 });
+      some(slots, soft * 0.65, 8).forEach(({ slot }) => all.push(hit(slot, "snare", false)));
+    } else if (soft < 0) {
+      const gone = new Set(some(hands().filter(isSoft).map((note) => ({ key: keyOf(note), note })), -soft, 8).map(({ note }) => note));
+      remove((note) => gone.has(note));
+    }
+
+    const cymbals = lean("cymbals");
+    const isMetal = ({ drum }) => ["crash", "ride", "cross", "pedal"].includes(drum);
+    if (cymbals > 0) {
+      const plain = hands().filter((note) => !note.roll && !isSoft(note) && !note.hits.some(isMetal)).map((note) => ({ key: keyOf(note), note, later: note.hits.some((one) => one.drum === "kick") ? 0 : 0.4 }));
+      some(plain, cymbals * 0.7, 9).forEach(({ note, key }) => {
+        const luck = scatter(key, 7);
+        if (note.hits[0].drum === "snare" && luck < 0.4) note.hits = [{ drum: "cross", loud: true }];
+        else note.hits = [...note.hits, { drum: luck < 0.55 ? "crash" : "ride", loud: true }];
+      });
+    } else if (cymbals < 0) {
+      some(all.filter((note) => note.hits.some(isMetal)).map((note) => ({ key: keyOf(note) + (isFoot(note) ? 0.5 : 0), note })), -cymbals, 9).forEach(({ note }) => {
+        const rest = note.hits.filter((one) => !isMetal(one));
+        if (isFoot(note) || (!rest.length && note.hits.every((one) => !one.loud))) all.splice(all.indexOf(note), 1);
+        else note.hits = rest.length ? rest : [{ drum: "snare", loud: true }];
+      });
+    }
   }
 
   // When a note sounds, in beats after its own beat. Soloists sit a touch behind on the beat.
   function noteOffset(note, bpm, straight) {
     const late = (note.late || 0) * (bpm / 60) * (bpm > 220 ? 0.5 : 1);
     const inBeat = note.at !== undefined ? note.at + late : note.part === "&" ? offBeat(bpm, straight) + late * 0.3 : note.part === "t" ? 1 / 3 + late : note.part === "T" ? 2 / 3 + late * 0.5 : late;
-    return Math.max(0, inBeat + (note.drift * bpm) / 60);
+    return Math.max(note.push < 0 ? -0.1 : 0, inBeat + ((note.drift + (note.push || 0)) * bpm) / 60);
   }
 
   // The left hand stays out of the way: only in the gaps, and always below the solo.

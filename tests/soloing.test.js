@@ -103,3 +103,23 @@ assert.equal(turnAt(1, "normal"), null);
   const crossed = (solo) => [8, 16, 24].filter((join) => solo.some((note) => Math.abs(note.beat + soloing.place({ beat: 0, part: note.part }) - join) < 1.01 && note.beat < join)).length;
   ["kelly", "cannonball", "desmond", "chambers"].forEach((id) => assert.ok(count(id, { across: 1 }, crossed) > count(id, { across: 0 }, crossed), `${id}: over the bar line`));
 }
+
+// Every setting stays playable at every step, with and without the shape of a melody.
+{
+  const phrases = [{ start: -3, length: 7 }, { start: 5, length: 7 }, { start: 13, length: 7 }, { start: 21, length: 7 }, { start: 29, length: 7 }];
+  soloing.styles.forEach(({ id, instrument }) => Object.keys(soloing.defaultFeel).forEach((rule) => [0, 0.25, 0.75, 1].forEach((value) => [2, 4, 8].forEach((bars) => [null, phrases].forEach((shape) => {
+    const solo = soloing.buildSolo({ style: id, chords: turnChords(charts[0], 0, bars), bars, seed: 3, feel: { [rule]: value }, shape });
+    const where = `${id} ${rule} ${value} ${bars} bars${shape ? " shaped" : ""}`;
+    assert.ok(solo?.length, where);
+    solo.forEach((note) => assert.ok(note.beat >= 0 && note.beat <= bars * 4 && note.velocity > 0 && note.velocity <= 1, where));
+    if (instrument !== "drums") solo.slice(1).forEach((note, index) => assert.ok(note.beat + soloing.place({ beat: 0, part: note.part }) - solo[index].beat - soloing.place({ beat: 0, part: solo[index].part }) > 0.2, `${where}: order`));
+  })))));
+  // The solo breathes where the tune does, and comes back in with it.
+  ["kelly", "cannonball", "desmond", "chambers", "roach"].forEach((id) => [1, 2, 3, 4].forEach((seed) => {
+    const solo = soloing.buildSolo({ style: id, chords: turnChords(charts[0], 0, 8), bars: 8, seed, shape: phrases }).filter((note) => note.drum !== "pedal");
+    [5, 13, 21].forEach((start) => {
+      assert.ok(solo.some((note) => note.beat === start && !note.part), `${id} ${seed}: doesn't come in on beat ${start}`);
+      assert.ok(!solo.some((note) => note.beat === start - 1), `${id} ${seed}: plays through the breath before beat ${start}`);
+    });
+  }));
+}
