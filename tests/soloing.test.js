@@ -115,9 +115,9 @@ assert.equal(turnAt(1, "normal"), null);
     solo.forEach((note) => assert.ok(note.beat >= 0 && note.beat <= bars * 4 && note.velocity > 0 && note.velocity <= 1, where));
     if (instrument !== "drums") solo.slice(1).forEach((note, index) => assert.ok(note.beat + soloing.place({ beat: 0, part: note.part }) - solo[index].beat - soloing.place({ beat: 0, part: solo[index].part }) > 0.2, `${where}: order`));
   })))));
-  // The solo breathes where the tune does, and comes back in with it.
+  // With flow off, the solo breathes at every phrase of the tune, and comes back in with it.
   ["kelly", "cannonball", "desmond", "chambers", "roach"].forEach((id) => [1, 2, 3, 4].forEach((seed) => {
-    const solo = soloing.buildSolo({ style: id, chords: turnChords(charts[0], 0, 8), bars: 8, seed, shape: phrases }).filter((note) => note.drum !== "pedal");
+    const solo = soloing.buildSolo({ style: id, chords: turnChords(charts[0], 0, 8), bars: 8, seed, shape: phrases, feel: { flow: 0 } }).filter((note) => note.drum !== "pedal");
     [5, 13, 21].forEach((start) => {
       assert.ok(solo.some((note) => note.beat === start && !note.part), `${id} ${seed}: doesn't come in on beat ${start}`);
       assert.ok(!solo.some((note) => note.beat === start - 1), `${id} ${seed}: plays through the breath before beat ${start}`);
@@ -131,3 +131,29 @@ assert.equal(turnAt(1, "normal"), null);
   const picks = [{ bpm: 60 }, { bpm: 140 }, { bpm: 220 }, { bpm: 120, blues: true }, { bpm: 150, beatsPerBar: 3 }, { bpm: 140, straight: true, minor: true }, { bpm: 140, minor: true }].map(best);
   assert.equal(new Set(picks).size, 3, `${instrument}: ${picks}`);
 });
+
+// Lines flow the way recorded ones do: longer phrases than before, and still some breaths.
+{
+  const sax = (feel, extra = {}) => Array.from({ length: 12 }, (_, seed) => soloing.buildSolo({ style: "cannonball", chords: turnChords(charts[0], 0, 8), bars: 8, seed: seed + 1, bpm: 142, feel, ...extra }));
+  const at = (note) => note.beat + soloing.place({ beat: 0, part: note.part });
+  const phrases = (solos) => solos.reduce((sum, solo) => sum + 1 + solo.filter((note, index) => index && at(note) - at(solo[index - 1]) > 1.6).length, 0);
+  const notes = (solos) => solos.reduce((sum, solo) => sum + solo.length, 0);
+  const [before, now] = [sax({ flow: 0 }), sax({})];
+  assert.ok(notes(now) / phrases(now) > 1.3 * (notes(before) / phrases(before)), "phrases run longer");
+  assert.ok(phrases(now) > now.length * 1.5, "and still breathe");
+}
+
+// A solo modelled on a real one follows how that one builds. The model is measurements only.
+{
+  const model = soloing.models.soWhat;
+  const allowed = ["density", "height", "across"];
+  model.sections.forEach((section) => assert.deepEqual(Object.keys(section), allowed));
+  const chords = Array.from({ length: 129 }, (_, beat) => (beat % 4 ? "" : (beat >> 2) % 32 >= 16 && (beat >> 2) % 32 < 24 ? "Ebm7" : "Dm7"));
+  const miss = (likeness) => [1, 2, 3, 4, 5, 6].reduce((sum, seed) => {
+    const solo = soloing.buildSolo({ style: "cannonball", chords, bars: 32, seed, bpm: 142, model, likeness });
+    solo.slice(1).forEach((note, index) => assert.ok(note.beat + soloing.place({ beat: 0, part: note.part }) - solo[index].beat - soloing.place({ beat: 0, part: solo[index].part }) > 0.2, "in order"));
+    solo.forEach((note) => assert.ok(note.length > 0 && note.notes[0] >= model.low && note.notes[0] <= model.high));
+    return sum + [0, 1, 2, 3].reduce((off, part) => off + Math.abs(solo.filter((note) => note.beat >= part * 32 && note.beat < part * 32 + 32).length / 8 - model.sections[part].density), 0);
+  }, 0);
+  assert.ok(miss(1) < miss(0.5) && miss(0.5) < miss(0), "closer as the slider goes up");
+}

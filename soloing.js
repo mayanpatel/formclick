@@ -16,7 +16,7 @@
   const styles = [
     {
       id: "kelly", instrument: "piano", name: "Bluesy", player: "Wynton Kelly",
-      low: 58, high: 78, centre: 69, outside: 0, blue: true, slide: 0.45, touch: 1, late: 0.018,
+      line: 0.36, low: 58, high: 78, centre: 69, outside: 0, blue: true, slide: 0.45, touch: 1, late: 0.018,
       4: {
         short: ["1&* 2+ 2&-!", "1*! 2&-.", "2&* 3+ 3&-~", "1* 1t+ 1T+ 2^! 2&-", "1&*. 2&=. 3^~", "1* 1&+ 2- 2&-!."],
         ideas: ["1&* 2+ 2&^! 3&^g~ 5- 5&- 6-.", "2&* 3- 3t+ 3T+ 4+ 4&+! 5&-~", "1*! 1&- 2- 2&+ 3&+~", "3* 3&+ 4+ 4&+! 5- 5&-~", "1* 1&+ 2&-!~ 4+ 4&-~", "1&*. 2&=. 3&=! 4&^g~ 6-"],
@@ -26,7 +26,7 @@
     },
     {
       id: "evans", instrument: "piano", name: "Singing", player: "Bill Evans",
-      low: 60, high: 78, centre: 70, outside: 0.5, displaces: true, touch: 0.88, late: 0.012,
+      line: 0.3, low: 60, high: 78, centre: 70, outside: 0.5, displaces: true, touch: 0.88, late: 0.012,
       4: {
         short: ["2* 2&+ 3+~", "1&* 2+ 2&^!~", "1* 1&- 2^~", "2&* 3- 3&^~"],
         ideas: ["2* 2&+ 3+~ 5&- 6-~", "1&* 2+ 2&+! 4- 4&-~", "1* 1&+ 2^~ 4- 4&+ 5-~", "2&* 3- 3&^~ 5&-~", "1&* 2&+ 3&+~ 5- 5&-~"],
@@ -36,7 +36,7 @@
     },
     {
       id: "chambers", instrument: "bass", name: "Running lines", player: "Paul Chambers",
-      low: 33, high: 57, centre: 45, outside: -0.35, touch: 1, late: 0.01, endsLow: true,
+      line: 0.2, low: 33, high: 57, centre: 45, outside: -0.35, touch: 1, late: 0.01, endsLow: true,
       4: {
         short: ["1&* 2^ 2&+ 3+! 3&-", "1* 1&+ 2- 2&-!", "1*! 1&- 2- 2&+", "2&* 3+ 3&+! 4-"],
         ideas: ["1&* 2^ 2&+ 3+! 3&- 4- 4&- 5- 5&- 6+ 6&+ 7+!", "1*! 1&- 2- 2&-~ 4^ 4&- 5- 5&+ 6+~", "1* 1&+ 2&+!~ 4- 4&+ 5+! 5&- 6- 6&-", "1&* 2+ 2&+ 3+ 3&^! 4- 4&- 5-~", "2* 2&- 3- 3&+ 4+ 4&+ 5+! 5&-."],
@@ -62,7 +62,7 @@
     },
     {
       id: "cannonball", instrument: "sax", name: "Soulful", player: "Cannonball Adderley",
-      low: 53, high: 80, centre: 67, outside: -0.25, blue: true, slide: 0.5, touch: 1, late: 0.008, vibrato: true,
+      line: 0.34, doubles: 0.45, low: 53, high: 80, centre: 67, outside: -0.25, blue: true, slide: 0.5, touch: 1, late: 0.008, vibrato: true,
       4: {
         short: ["1&* 2+ 2&^!~", "1*! 1t- 1T+ 2- 2&-!.", "2&* 3+ 3&-!~", "1* 1&+ 2+ 2&-!", "1&*! 2- 2&-~"],
         ideas: ["1&* 2+ 2t+ 2T+ 3^!g~ 4&- 5- 5&- 6-~", "1*! 1&- 2- 2t+ 2T+ 3+ 3&- 4- 4&^!~ 6-.", "2&* 3+ 3&+ 4^!g 4&- 5- 5&- 6-!~", "1* 1&+ 2&-!. 3&^! 4- 4&- 5-~", "1&*g~ 3- 3&- 4- 4t+ 4T- 5- 5&-~"],
@@ -72,7 +72,7 @@
     },
     {
       id: "desmond", instrument: "sax", name: "Lyrical", player: "Paul Desmond",
-      low: 58, high: 81, centre: 71, outside: 0.6, sequence: true, slide: 0.12, touch: 0.84, late: 0.022, vibrato: true,
+      line: 0.45, doubles: 0.12, low: 58, high: 81, centre: 71, outside: 0.6, sequence: true, slide: 0.12, touch: 0.84, late: 0.022, vibrato: true,
       4: {
         short: ["2* 2&+ 3^~", "1* 2- 2&+ 3+~", "1&* 2- 2&^~", "1*~ 2&- 3+"],
         ideas: ["2* 2&+ 3^!~ 5- 5&- 6-~", "1* 1&- 2- 2&^~ 4- 4&- 5-~", "1*~ 2&- 3+ 3&+ 4+~ 6-", "2&* 3+ 3&- 4+!~ 5&- 6-~", "1* 2+ 2&- 3^~ 5- 5&+ 6-~"],
@@ -92,7 +92,7 @@
     },
     {
       id: "rollins", instrument: "sax", name: "One idea", player: "Sonny Rollins",
-      low: 52, high: 77, centre: 63, outside: 0.3, thematic: true, slide: 0.2, touch: 1.02, late: 0.012, vibrato: true,
+      line: 0.5, doubles: 0.12, low: 52, high: 77, centre: 63, outside: 0.3, thematic: true, slide: 0.2, touch: 1.02, late: 0.012, vibrato: true,
       4: {
         short: ["1&*. 2-!~", "1*! 2&=. 3v!.", "2&*. 3-!.", "1*. 1&=. 2&v!~"],
         ideas: ["1&*. 2-!. 3&=. 4-!~ 6*.", "1*!. 2&*. 3-!. 5*. 5&-!~", "2&*. 3-!. 4&=. 5-!. 6&=.", "1*. 1&=. 2&v!~ 5*. 5&=. 6&^!~", "1&*! 2&v. 3&^! 5- 5&-."],
@@ -102,7 +102,7 @@
     },
     {
       id: "lafaro", instrument: "bass", name: "High and quick", player: "Scott LaFaro",
-      low: 38, high: 60, centre: 53, outside: 0.2, touch: 0.94, late: 0.004, vibrato: true,
+      line: 0.3, low: 38, high: 60, centre: 53, outside: 0.2, touch: 0.94, late: 0.004, vibrato: true,
       4: {
         short: ["1* 1t+ 1T+ 2^!~", "1&* 2^! 2t- 2T- 3-", "2* 2t- 2T- 3- 3&^~"],
         ideas: ["1* 1t+ 1T+ 2^! 2t- 2T- 3- 3t- 3T- 4-~ 5&^!~", "1&* 2+ 2&^! 3- 3t- 3T- 4- 5^ 5t- 5T- 6-~", "2* 2t+ 2T+ 3^!~ 4&- 5- 5t- 5T- 6-~", "1*! 1&- 2^ 2&- 3^! 3&- 4- 4t- 4T- 5-~"],
@@ -200,7 +200,7 @@
   ];
   const drumNames = { S: "snare", X: "cross", H: "htom", L: "ltom", K: "kick", C: "crash", D: "ride", P: "pedal", Z: "buzz" };
 
-  const place = ({ beat, part }) => beat + (part === "&" ? 0.62 : part === "t" ? 0.333 : part === "T" ? 0.667 : 0);
+  const place = ({ beat, part }) => beat + ({ "&": 0.62, t: 0.333, T: 0.667, e: 0.25, i: 0.5, a: 0.75 }[part] || 0); // e, i and a are double time
   const parse = (text) => text.split(" ").map((token) => {
     const [, beat, part, move, marks] = /^(\d)([&tT]?)([-+=^v*])([!~.gd]*)$/.exec(token);
     const has = (mark) => marks.includes(mark);
@@ -340,16 +340,18 @@
 
   // How the rules lean, each from 0 to 1. Halfway is how each style is written, and the solo is always made that way first.
   // Moving away from halfway then edits it, one more place at a time, so a small move is a small change.
-  const defaultFeel = { busy: 0.5, repeat: 0.5, across: 0.5, late: 0.5, outside: 0.5, slides: 0.5, cymbals: 0.5, rolls: 0.5, soft: 0.5 };
+  const defaultFeel = { flow: 0.5, busy: 0.5, repeat: 0.5, across: 0.5, late: 0.5, outside: 0.5, slides: 0.5, cymbals: 0.5, rolls: 0.5, soft: 0.5 };
 
-  function buildSolo({ style: id, bars, beatsPerBar = 4, chords = [], turn = 0, seed = 1, bpm = 140, straight = false, feel = {}, shape = null }) {
+  function buildSolo({ style: id, bars, beatsPerBar = 4, chords = [], turn = 0, seed = 1, bpm = 140, straight = false, feel = {}, shape = null, model = null, likeness = 0 }) {
     const drums = drumStyles.find((style) => style.id === id);
-    const style = drums || styles.find((item) => item.id === id);
+    const own = drums || styles.find((item) => item.id === id);
+    const like = model && !drums ? Math.min(1, Math.max(0, likeness)) : 0;
+    const style = like ? { ...own, low: Math.round(own.low + (model.low - own.low) * like), high: Math.round(own.high + (model.high - own.high) * like), roams: like } : own;
     const words = style?.[beatsPerBar] || (style && !drums && beatsPerBar === 3 ? waltz : null);
     if (!words || !Number.isInteger(bars) || bars < 1) return null;
     // Each kind of choice has its own run of chance, so changing one leaves the others as they were.
     const chance = (kind) => randomFrom(seed * 977 + turn * 53 + 11 + kind * 7919);
-    const shared = { style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel: { ...defaultFeel, ...feel }, shape,
+    const shared = { style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel: { ...defaultFeel, ...feel }, shape, model, like,
       lean: (name) => ((feel[name] ?? 0.5) - 0.5) * 2, // from -1 to 1
       // Picks a share of the places a rule could apply. Always the same ones first, so more only ever adds to them.
       some: (places, amount, salt) => places
@@ -360,7 +362,7 @@
   }
 
   // ---- Piano, bass and saxophone ----
-  function buildLine({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, lean, some }, chords) {
+  function buildLine({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, model, like, lean, some }, chords) {
     const total = bars * beatsPerBar;
     const own = [];
     for (let beat = 0; beat <= total; beat += 1) {
@@ -423,7 +425,24 @@
       block.notes = settle(thin(block.notes, bpm, straight, style.instrument === "bass" ? 215 : 235), block, size, total);
     });
     joinUp(blocks, { size, total, straight, share: 0.5 * (style.plain ? 0.8 : style.sparse ? 0.3 : 1.3), random: chance(3), bpm });
+    keepMoving(blocks, { style, total, straight, bpm, some, flow: feel.flow });
+    if (like) followModel(blocks, { model, like, turn, bars, beatsPerBar, total, bpm, straight, some });
     leanLine(blocks, { style, words, bars, beatsPerBar, total, bpm, straight, lean, some, fresh: (at) => parse(deal(words.ideas, seed * 7 + 5, pair + at)) });
+
+    // A recorded phrase covers more than an octave, peaks about a third of the way in and then comes down. So does this one.
+    if (style.line) {
+      const all = blocks.flatMap((block) => block.notes);
+      let from = 0;
+      all.forEach((note, index) => {
+        if (index < all.length - 1 && place(all[index + 1]) - place(note) <= 1.6) return;
+        const size = index - from + 1;
+        if (size > 5) for (let at = 0; at < size; at += 1) {
+          const t = (at % 16) / Math.min(16, size - 1); // a very long phrase makes more than one wave
+          all[from + at].aim = (all[from + at].aim || 0) + (t < 0.3 ? -1 + (t / 0.3) * 7 : 6 - ((t - 0.3) / 0.7) * 11) * Math.min(1.2, feel.flow * 2) * (style.instrument === "bass" ? 0.7 : 1);
+        }
+        from = index + 1;
+      });
+    }
 
     // Then the notes themselves.
     const notes = [];
@@ -433,7 +452,7 @@
       const ready = block.map((note) => Object.assign(note, { role, theme }));
       const rest = at + room + (role === "lift" || role === "peak" ? 0 : 1);
       finishLengths(ready, last ? total + 1.5 : Math.min(rest, place(blocks[index + 1].notes[0])), harmony, beatsPerBar * 0.65);
-      fitNotes(ready, style, notes, noise, { lift: height[role] * (bars > 4 ? 1 : 0.5), last, shift, outside });
+      fitNotes(ready, style, notes, noise, { lift: height[role] * (bars > 4 ? 1 : 0.5), last, shift, outside, flow: style.line ? Math.min(1, feel.flow * 2) : 0 });
       if (theme && !theme.pitches.length) ready.forEach((note) => { if (note.from !== undefined) theme.pitches[note.from] = note.pitch; });
       notes.push(...ready);
     });
@@ -458,7 +477,14 @@
       const inside = !note.accent && note.gap < 1 && note.part === "" ? -0.05 : 0;
       const rise = { lift: 0.04, peak: 0.07, reply: -0.08 }[note.role] || 0;
       const above = (note.pitch - style.centre) * 0.006;
-      const velocity = Math.min(0.98, Math.max(0.45, (0.72 + weight + inside + rise + above + (luck[0] - 0.5) * 0.08) * style.touch));
+      // Within a run the top of each wave speaks and the notes around it tuck in, and a phrase falls away as it ends.
+      const before = notes[index - 1];
+      const after = notes[index + 1];
+      const inRun = before && after && place(note) - place(before) < 0.7 && place(after) - place(note) < 0.7;
+      const crest = !inRun ? (before && (!after || place(after) - place(note) > 1.2) ? (note.accent ? -0.12 : -0.08) : 0)
+        : note.pitch > before.pitch && note.pitch > after.pitch ? 0.09 : note.pitch < before.pitch && note.pitch < after.pitch ? -0.07 : -0.02;
+      const shapeOf = style.line ? crest * Math.min(1.5, feel.flow * 2) : 0;
+      const velocity = Math.min(0.98, Math.max(0.45, (0.72 + weight + inside + rise + above + shapeOf + (luck[0] - 0.5) * 0.08) * style.touch));
       const roomBefore = index === 0 || notes[index - 1].gap > 0.5;
       const slides = slide && note.accent && note.length > 0.35 && roomBefore && bpm < 210 && luck[1] < slide * (note.slide ? 1.8 : 0.5);
       if (slide && note.length > 0.3 && bpm < 230 && !note.chromatic) canSlide.push({ key: index, index, on: slides, later: note.accent ? 0 : 1 });
@@ -466,7 +492,7 @@
       if (note.double && style.instrument !== "sax" && (note.length > 0.6 || style.plain || style.crushed)) pitches.unshift(...under(note, style));
       return {
         beat: note.beat, part: note.part, notes: pitches, length: note.length, velocity, accent: note.accent, grace: slides ? note.pitch - 1 : null,
-        late: style.late, push, bend: 70 + 80 * feel.slides, vibrato: Boolean(style.vibrato), drift: (luck[2] - 0.5) * 0.01,
+        late: style.late + (style.line ? feel.flow * 2 * Math.max(0, (style.instrument === "bass" ? 0.014 : 0.028) - style.late) : 0), offLate: style.late * 0.3, swing: like && !straight ? 1 + (model.swing - 1) * like + (offBeat(bpm) / (1 - offBeat(bpm)) - 1) * (1 - like) : 0, push, bend: 70 + 80 * feel.slides, vibrato: Boolean(style.vibrato), drift: (luck[2] - 0.5) * 0.01,
         tied: index > 0 && place(note) - place(notes[index - 1]) - notes[index - 1].length < 0.1 && !note.accent && note.part !== "" // the saxophone runs into these without tonguing
       };
     });
@@ -509,7 +535,7 @@
     const blank = { accent: false, held: false, short: false, slide: false, double: false };
     const tidy = () => {
       line.sort(byPlace);
-      line = line.filter((note, index) => !index || place(note) - place(line[index - 1]) > 0.28);
+      line = line.filter((note, index) => !index || place(note) - place(line[index - 1]) > 0.2);
     };
 
     const repeat = lean("repeat");
@@ -574,6 +600,133 @@
     blocks.at(-1).last = true;
   }
 
+  // Real players run on. In a study of 456 recorded solos a phrase averages 17 notes and long lines fill 40% of the time, so
+  // some of the gaps between ideas are played through, in waves that turn every few notes. The rest are left as breaths.
+  function keepMoving(blocks, { style, total, straight, bpm, some, flow, longest = 20 }) {
+    const share = Math.min(1, (style.line || 0) * flow * 2);
+    if (!share) return;
+    const line = blocks.flatMap((block, index) => block.notes.map((note) => ({ note, block: index })));
+    const breathes = (index) => blocks[index].shaped && !blocks[index].joined && index % 2 === 1; // still breathes with the tune at every other phrase
+    const gaps = line.slice(0, -1).map(({ note, block }, index) => {
+      const next = line[index + 1];
+      return { key: Math.round(place(note) * 4), note, next: next.note, block, crosses: next.block !== block, later: note.short ? 0.4 : note.part === "&" && (note.accent || note.held) ? 0.35 : 0, index, size: place(next.note) - place(note), closed: next.block !== block && breathes(next.block) };
+    }).filter(({ size, closed }) => size > 0.9 && size < 3.7 && !closed);
+    const chosen = new Set(some(gaps, share, 21));
+    let since = 0;
+    let up = false;
+    const fill = new Map();
+    line.forEach((item, index) => {
+      since += 1;
+      const gap = gaps.find((one) => one.index === index);
+      if (!gap) { if (line[index + 1] && place(line[index + 1].note) - place(item.note) > 1.6) since = 0; return; }
+      const extra = [];
+      if (chosen.has(gap) && since < longest) {
+        const from = place(gap.note);
+        const to = place(gap.next);
+        for (let beat = gap.note.beat; beat < to; beat += 1) (bpm > 235 ? [""] : ["", "&"]).forEach((part) => {
+          const at = place({ beat, part });
+          if (at > from + 0.3 && at < to - 0.3) extra.push({ beat, part, accent: false, held: false, short: false });
+        });
+      }
+      if (!extra.length) { if (gap.size > 1.6) since = 0; return; }
+      extra.forEach((note, at) => {
+        if ((since + at) % 5 % 2 === 0) up = !up;
+        note.move = at === 0 && gap.size > 2.5 ? "*" : up ? "+" : "-";
+      });
+      Object.assign(gap.note, { held: false, short: false });
+      since += extra.length;
+      fill.set(item.block, [...(fill.get(item.block) || []), ...extra]);
+    });
+    fill.forEach((extra, index) => { blocks[index].notes = [...blocks[index].notes, ...extra].sort(byPlace); });
+    // Recorded phrases mostly end off the beat, with a last short note dropped in after it.
+    const stops = blocks.flatMap((block, index) => block.notes.map((note, at) => ({ key: Math.round(place(note) * 4) + 1, note, block, next: block.notes[at + 1] || blocks[index + 1]?.notes[0] })))
+      .filter(({ note, next }) => note.part === "" && next && place(next) - place(note) > 1.5);
+    some(stops, Math.min(1, flow * 1.3), 23).forEach(({ note, block }) => {
+      Object.assign(note, { held: false, short: false });
+      block.notes.push({ beat: note.beat, part: "&", move: "-", accent: false, held: false, short: true });
+      block.notes.sort(byPlace);
+    });
+    if (style.doubles && !straight && bpm >= 60 && bpm < 170) doubleUp(blocks, { style, flow, total, some });
+  }
+
+  // Leans a solo towards the habits of a real one: how busy each part of it is, how high it sits and how often it plays across
+  // the beat. "model" holds only those measurements. It has no notes, phrases or rhythms, so there's nothing to copy.
+  // Every edit is counted, so the result lands "like" of the way from this player's usual solo to the real one's figures.
+  function followModel(blocks, { model, like, turn, bars, beatsPerBar, total, bpm, straight, some }) {
+    const { sections } = model;
+    const span = model.sectionBars * beatsPerBar;
+    const first = bars < model.sectionBars * sections.length / 2 ? turn * Math.max(1, Math.round(bars / model.sectionBars)) : 0;
+    let line = blocks.flatMap((block, index) => block.notes.map((note) => ({ ...note, block: index })));
+    const blockAt = (beat) => Math.max(0, blocks.findLastIndex(({ at }) => at <= beat));
+    const blank = { accent: false, held: false, short: false, slide: false, double: false };
+    for (let from = 0, part = first; from < total; from += span, part += 1) {
+      const to = Math.min(total, from + span);
+      const { density, height, across } = sections[part % sections.length];
+      const here = () => line.filter((note) => note.beat >= from && note.beat < to);
+      const salt = 31 + part;
+      // Across the beat: a note on the beat gives way to the off-beat before it, which rings over.
+      const isAcross = (note, list) => note.part !== "" && !list.some((other) => other !== note && place(other) > place(note) && place(other) <= note.beat + 1.05);
+      const list = here().sort(byPlace);
+      const share = list.length ? list.filter((note) => isAcross(note, list)).length / list.length : 0;
+      const wanted = Math.round((across - share) * like * list.length);
+      const ripe = list.filter((note, index) => index && note.part === "" && !note.accent && place(note) - place(list[index - 1]) < 0.7 && note.beat > from).map((note) => ({ key: note.beat, note }));
+      if (wanted > 0) {
+        const gone = new Set(some(ripe, wanted / Math.max(1, ripe.length), salt).map(({ note }) => note));
+        gone.forEach((note) => { const lead = list[list.indexOf(note) - 1]; Object.assign(lead, { accent: true, held: true, short: false }); });
+        line = line.filter((note) => !gone.has(note));
+      }
+      // Busier or barer, a beat at a time. Above eight notes a bar it has to be double time.
+      const goal = here().length + (density * (to - from) / beatsPerBar - here().length) * like;
+      const beats = Array.from({ length: to - from }, (_, index) => ({ key: from + index, beat: from + index }));
+      const order = some(beats, 1, salt + 40);
+      if (here().length < goal) {
+        const canDouble = !straight && bpm < 170;
+        for (const { beat } of order.filter((item) => item.beat % 2 === 0)) { // two beats at a time
+          if (here().length >= goal - 1) break;
+          const old = line.filter((note) => note.beat >= beat && note.beat < beat + 2);
+          const calm = old.length < 3;
+          const parts = !calm && canDouble && old.length < 7 ? ["", "e", "i", "a"] : ["", "&"];
+          if (beat + 2 > total - 2 || (parts.length === 2 && old.length > 3)) continue;
+          if (calm && scatter(beat, salt) < 0.35) continue; // some rests stay
+          const fresh = [0, 1].flatMap((step) => parts.map((name) => ({ ...blank, beat: beat + step, part: name })));
+          let up = scatter(beat, salt + 1) < 0.5;
+          fresh.forEach((note, index) => { if (index % 3 === 2) up = !up; note.move = index ? (up ? "+" : "-") : "*"; note.block = blockAt(note.beat); });
+          line = [...line.filter((note) => !old.includes(note)), ...fresh];
+        }
+      } else {
+        const spare = here().filter((note) => !note.accent && !note.held && note.part !== "t" && note.part !== "T").map((note) => ({ key: place(note) * 4, note }));
+        const gone = new Set(some(spare, (here().length - goal) / Math.max(1, spare.length), salt + 80).map(({ note }) => note));
+        line = line.filter((note) => !gone.has(note));
+      }
+      here().forEach((note) => { note.aim = (height - model.height) * like; });
+    }
+    line.sort(byPlace);
+    blocks.forEach((block, index) => { block.notes = line.filter((note) => note.block === index); });
+    for (let index = blocks.length - 1; index >= 0; index -= 1) if (!blocks[index].notes.length && blocks.length > 1) blocks.splice(index, 1);
+    blocks.at(-1).last = true;
+  }
+
+  // A burst of double time: two beats of an unbroken line become sixteenths.
+  function doubleUp(blocks, { style, flow, total, some }) {
+    const places = blocks.flatMap((block, index) => {
+      const list = [];
+      for (let from = Math.ceil(block.at); from + 2 <= Math.min(total - 2, block.at + block.room); from += 2) {
+        const inside = block.notes.filter((note) => note.beat >= from && note.beat < from + 2);
+        const shared = blocks.some((other) => other !== block && other.notes.some((note) => place(note) >= from - 0.1 && place(note) < from + 2));
+        if (!shared && inside.length >= 3 && inside[0].part === "" && inside[0].beat === from) list.push({ key: from, from, index, inside, later: { lift: 0, peak: 0, end: 0.3 }[block.role] ?? 0.6 });
+      }
+      return list;
+    });
+    some(places, style.doubles * flow, 22).forEach(({ from, index, inside }) => {
+      const kept = blocks[index].notes.filter((note) => !inside.includes(note));
+      const start = { ...inside[0], held: false, short: false };
+      let up = start.move !== "+";
+      const run = [0, 1].flatMap((beat) => ["", "e", "i", "a"].map((part) => ({ beat: from + beat, part, accent: false, held: false, short: false })));
+      run.forEach((note, at) => { if (at % 3 === 1) up = !up; note.move = up ? "+" : "-"; });
+      blocks[index].notes = [...kept, { ...run[0], ...start }, ...run.slice(1)].sort(byPlace);
+    });
+  }
+
   // Joins one block to the next so the line doesn't stop at every second bar: a pickup into the new idea,
   // the new idea arriving early, or the old one running on past the bar line.
   function joinUp(blocks, { size, total, straight, share, random, bpm }) {
@@ -629,7 +782,7 @@
 
   function finishLengths(notes, until, harmony, longest) {
     notes.forEach((note, index) => {
-      const gap = (notes[index + 1] ? place(notes[index + 1]) : until) - place(note);
+      const gap = Math.max(notes[index + 1] ? 0 : 0.3, (notes[index + 1] ? place(notes[index + 1]) : until) - place(note)); // the last note may run past its own part
       note.gap = gap;
       note.length = note.short ? Math.min(gap * 0.7, 0.3) : note.held ? Math.min(gap * 0.96, longest) : gap <= 0.7 ? gap * 0.98 : Math.min(gap * 0.85, 0.9);
       note.rests = gap >= 1.2; // nothing follows straight away, so this note is left hanging in the air
@@ -643,10 +796,11 @@
 
   // Chooses the smoothest set of notes that follows the written shape, lands on notes of the chords, and stays close to
   // the idea when it comes back.
-  function fitNotes(notes, style, before, noise, { lift, last: isFinish, shift, outside: outsideCost }) {
+  function fitNotes(notes, style, before, noise, { lift, last: isFinish, shift, outside: outsideCost, flow }) {
     const idea = notes[0].theme?.pitches || [];
-    const centre = style.centre + lift;
+    const middle = style.centre + lift;
     const options = notes.map((note, index) => {
+      const centre = middle + (note.aim || 0);
       const { chord, near } = note.harmony;
       const exposed = note.rests || note.length > 0.8;
       const onBeat = note.part === "";
@@ -672,12 +826,12 @@
         else if (style.wholeTone && !chord.minor3 && chord.steps.seventh === 10 && step % 2 === 0) cost = 0.3; // the whole-tone sound on a dominant chord
         else if (isBlue) cost = onBeat ? 0.7 : 0.25;
         else {
-          cost = (onBeat ? 1.5 : 0.8) + (note.accent ? 1.5 : 0) + outsideCost;
+          cost = (onBeat ? 1.5 : 0.8 - 0.05 * flow) + (note.accent ? 1.5 : 0) + (outsideCost > 0 && !style.plain ? outsideCost * (1 - flow) - 0.15 * flow : outsideCost);
           outside = true;
         }
         if (isEnd && step === 0) cost -= style.plain ? 1.5 : 0.5;
         if (isEnd && style.endsLow) cost += (pitch - style.low) * 0.09;
-        cost += Math.max(0, Math.abs(pitch - centre) - 5) * 0.16 + noise(note.beat, note.part, pitch) * 0.6;
+        cost += Math.max(0, Math.abs(pitch - centre) - (5 - 2 * flow)) * 0.16 * (1 - 0.4 * (style.roams || 0)) + noise(note.beat, note.part, pitch) * 0.6;
         if (note.plain && !isTone) cost += 3;
         if (note.chromatic) cost += outside ? -1.2 : 2.5;
         const was = note.like?.pitch ?? idea[note.from];
@@ -697,7 +851,7 @@
       if (reach > 9) return 12 + reach;
       const wrong = (move === "+" || move === "^") ? size <= 0 : size >= 0;
       const leap = move === "^" || move === "v";
-      return (wrong ? 3.5 : 0) + (leap ? (reach < 3 ? 1.5 : reach > 8 ? 2 : 0) : intervalCost(reach) * (notes[at - 1].rests ? 0.6 : 1) * (style.plain ? 1.4 : 1));
+      return (wrong ? 3.5 : 0) + (leap ? (reach < 3 ? 1.5 : reach > 8 ? 2 : 0) : (intervalCost(reach) + flow * ({ 1: 0.3, 2: 0.25, 3: 0.05, 5: -0.45, 6: -0.6, 7: -0.8, 8: -0.6 }[reach] || 0)) * (notes[at - 1].rests ? 0.6 : 1) * (style.plain ? 1.4 : 1));
     };
 
     // The block starts within reach of where the last one stopped.
@@ -958,7 +1112,7 @@
   // When a note sounds, in beats after its own beat. Soloists sit a touch behind on the beat.
   function noteOffset(note, bpm, straight) {
     const late = (note.late || 0) * (bpm / 60) * (bpm > 220 ? 0.5 : 1);
-    const inBeat = note.at !== undefined ? note.at + late : note.part === "&" ? offBeat(bpm, straight) + late * 0.3 : note.part === "t" ? 1 / 3 + late : note.part === "T" ? 2 / 3 + late * 0.5 : late;
+    const inBeat = note.at !== undefined ? note.at + late : note.part === "&" ? (note.swing ? note.swing / (1 + note.swing) : offBeat(bpm, straight)) + (note.offLate !== undefined ? (note.offLate * bpm) / 60 : late * 0.3) : { e: 0.25, i: 0.5, a: 0.75 }[note.part] ? { e: 0.25, i: 0.5, a: 0.75 }[note.part] + late * 0.6 : note.part === "t" ? 1 / 3 + late : note.part === "T" ? 2 / 3 + late * 0.5 : late;
     return Math.max(note.push < 0 ? -0.1 : 0, inBeat + ((note.drift + (note.push || 0)) * bpm) / 60);
   }
 
@@ -1028,6 +1182,16 @@
     return list.filter(({ start, length }) => start + length > 0 && start < beats).sort((a, b) => a.start - b.start);
   }
 
+  // Measurements of real solos, taken from the Weimar Jazz Database (Jazzomat Research Project, ODbL 1.0): for each eight bars,
+  // notes a bar, the average pitch and the share of notes that ring across the beat; and the solo's range and swing.
+  const models = {
+    soWhat: {
+      player: "cannonball", solo: "Cannonball Adderley on So What, from Kind of Blue (1959)", low: 52, high: 80, height: 66, swing: 1.85, sectionBars: 8,
+      sections: [[5.8, 65.7, 0.22], [8.4, 65.5, 0.12], [7.8, 67.6, 0.18], [5.9, 67.3, 0.15], [6.3, 64.1, 0.12], [8.5, 68.2, 0.09], [7.5, 66.9, 0.1], [5.6, 62.4, 0.11]]
+        .map(([density, height, across]) => ({ density, height, across }))
+    }
+  };
+
   const list = [...styles, ...drumStyles].map(({ id, instrument, name, player }) => ({ id, instrument, name, player }));
-  return { buildSolo, rankStyles, castFor, pickStyle, phrasesIn, defaultFeel, noteOffset, thinComping, planTurn, place, styles: list };
+  return { buildSolo, rankStyles, castFor, pickStyle, phrasesIn, models, defaultFeel, noteOffset, thinComping, planTurn, place, styles: list };
 });
