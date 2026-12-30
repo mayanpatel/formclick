@@ -230,7 +230,7 @@
   const length = { get: () => els.practiceMode.value, put: (value) => pick(els.practiceMode, value) };
   const partner = { get: () => els.tradeWith.value, put: (value) => pick(els.tradeWith, value) };
   const SOURCES = [["mic", "Microphone"], ["tap", "Tapping"], ["drummer", "Example drummer"], ["melody", "Example melody"], ["off", "Nothing"]];
-  const REPLIES = [["auto", "Surprise me"], ["copy", "Copying"], ["answer", "Answering"], ["contrast", "Contrasting"]];
+  const REPLIES = [["auto", "Surprise me"], ["copy", "Copy my rhythm"], ["answer", "Respond to my phrases"], ["contrast", "Contrast my playing"]];
   const option = (name) => ({ get: () => trading.options[name], put: (value) => trading.set(name, value) });
   const listenChip = (name) => chip(name, () => SOURCES, option("listen").get, option("listen").put, "They listen to");
   const meters = [];
@@ -331,7 +331,7 @@
     const reset = make("button", { type: "button", className: "text-button" }, "Reset");
     reset.addEventListener("click", () => { trading.set("feel", {}); refresh(); });
     paints.push(() => { reset.hidden = !Object.keys(trading.options.feel).length; });
-    return make("details", { className: "fine" }, make("summary", {}, "Fine tune", icon(CHEV)), ...rows, reset);
+    return make("div", { className: "fine" }, make("h3", {}, "Fine tune"), ...rows, reset);
   }
 
   // The whole set of settings. It sits beside the chart, or opens over it on narrower screens.
@@ -340,9 +340,10 @@
   const panelStatus = make("span", { className: "panel-status" });
   const voice = chip("I'm playing", () => [["drums", "Drums or claps"], ["notes", "Voice or one note at a time"]], option("voice").get, option("voice").put);
   const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, troubleNote());
+  const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
   const replies = make("div", { className: "stack" },
-    chip("Replies", () => REPLIES, option("want").get, option("want").put),
-    chip("Follows", () => [["idea", "My main idea"], ["shape", "My overall shape"]], option("follow").get, option("follow").put));
+    chip("What they pick up on", () => [["idea", "One motif I played"], ["shape", "My overall shape"]], option("follow").get, option("follow").put), want);
+  const playing = make("details", { className: "how" }, make("summary", {}, "How they play", icon(CHEV)), replies, fineTune());
   const panel = make("div", { className: "trade-panel" },
     make("div", { className: "panel-head" }, make("h2", {}, "Trade"), panelStatus),
     segment("Trade length", () => lengths(), length.get, length.put),
@@ -350,11 +351,13 @@
     make("div", { className: "stack" }, make("h3", {}, "You trade with"),
       segment("Trade with", () => [["band", "Whole band"], ["single", "Take turns"], ["one", "One player"]], () => (["band", "single"].includes(partner.get()) ? partner.get() : "one"), (value) => { openRow = null; changing = null; partner.put(value === "one" ? "piano" : value); }),
       ...Object.keys(INSTRUMENT).map(playerRow)),
-    replies, fineTune());
+    playing);
   paints.push(() => {
     // Replies only mean something when someone is listening, and the whole band doesn't answer back.
     replies.hidden = trading.options.listen === "off" || partner.get() === "band";
     voice.hidden = trading.options.listen !== "mic";
+    // Carrying on the shape of a turn decides the reply by itself.
+    want.hidden = trading.options.follow === "shape";
     const now = status();
     panelStatus.textContent = now.kind === "you" ? `Your turn, ${plural(now.left, "bar")} left` : now.soon || "";
   });

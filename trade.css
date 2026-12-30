@@ -50,9 +50,13 @@
 .trade-panel .with-meter .chip { flex: 1; }
 .trade-panel .chip-said { min-width: 0; text-align: end; }
 .next { color: var(--gold); font-size: 0.8125rem; font-style: normal; }
-.fine summary { display: flex; min-height: 44px; align-items: center; justify-content: space-between; color: var(--muted); cursor: pointer; list-style: none; }
-.fine summary::-webkit-details-marker { display: none; }
-.fine[open] summary .chev { rotate: 180deg; }
+.how { border-radius: 10px; background: #222522; }
+.how summary { display: flex; min-height: 46px; align-items: center; justify-content: space-between; padding: 0 12px; cursor: pointer; list-style: none; }
+.how summary::-webkit-details-marker { display: none; }
+.how[open] summary .chev { rotate: 180deg; }
+.how > :not(summary) { margin: 0 8px 8px; }
+.how .chip { background: #191b1a; }
+.fine { padding: 0 4px; }
 .tune-row { display: grid; min-height: 40px; grid-template-columns: 76px minmax(0, 1fr) 62px; align-items: center; gap: 10px; color: var(--muted); font-size: 0.8125rem; }
 .tune-row input { width: 100%; min-width: 0; }
 .tune-row span:last-child { text-align: end; }
@@ -172,3 +176,7 @@
 .form-grid.is-editing ~ .under-chart, .form-stage:has(.form-grid.is-editing) :is(.trade-row, .under-chart), .stage-wrap:has(.form-grid.is-editing) .trade-aside, .page:has(.form-grid.is-editing) .pads { display: none !important; }
 /* the switch and the panel say what trading is doing, so the app's own trading labels step aside */
 .player #trading-summary, .player .pill[data-for="practice-mode"], .player .pills:not(:has(.pill:not([data-for="practice-mode"]))) { display: none !important; }
+/* the two questions are long, so each sits above its answer */
+.page .how .chip { display: flex; min-height: 56px; flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; padding-block: 6px; }
+.page .how .chip-name { font-size: 0.8125rem; text-align: start; }
+.page .how .chip-said { display: flex; align-items: center; justify-content: space-between; text-align: start; }
