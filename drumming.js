@@ -86,7 +86,7 @@
     let last = null;
     let wasBusy = false;
     // Brush comping has to stand out from the brush time on the same drum.
-    const lift = (drum) => (brushes && drum === "snare" ? 0.16 : 0);
+    const lift = (drum) => (brushes && drum === "snare" ? 0.1 : 0);
 
     bars.forEach((bar, barIndex) => {
       const first = barIndex * beatsPerBar;
@@ -111,19 +111,20 @@
             const wide = feel !== "medium" || even;
             if (!wide || beat % 2 === 0) {
               const length = wide ? Math.min(2, size - beat, handsFrom - place) : 1;
-              hit("stir", place, feel === "ballad" ? 0.56 : backbeat || (size === 3 && beat === 0) ? 0.54 : 0.44, { length, time: true });
+              hit("stir", place, wide ? 0.58 : backbeat ? 0.62 : 0.46, { length, time: true });
             }
           }
           if (even && brushes) {
-            if (ride) { tap(place, backbeat ? 0.42 : 0.36); tap(place + 0.5, 0.26); }
+            if (ride) { tap(place, backbeat ? 0.4 : 0.32); if (random() < 0.3) tap(place + 0.5, 0.22); }
             if (backbeat) hit("pedal", place, 0.55);
           } else if (even) {
             if (ride) { hit("hat", place, beat === 0 ? 0.58 : 0.52); hit("hat", place + 0.5, 0.4); }
           } else {
             if (ride) {
               const strike = brushes ? (at, velocity) => tap(at, velocity - 0.2) : (at, velocity) => hit("ride", at, velocity);
-              strike(place, backbeat ? 0.65 : 0.58);
-              const chance = backbeat ? { ballad: 0.72, medium: 0.92, fast: 0.6 }[feel] : { ballad: 0.1, medium: 0.15, fast: 0.05 }[feel];
+              if (!brushes || backbeat || random() < 0.7) strike(place, backbeat ? 0.65 : brushes ? 0.54 : 0.58);
+              // Brushes leave most of the motion to the sweep, so they tap the extra note about half as often.
+              const chance = (brushes ? (backbeat ? 0.5 : 0) : 1) * (backbeat ? { ballad: 0.72, medium: 0.92, fast: 0.6 }[feel] : { ballad: 0.1, medium: 0.15, fast: 0.05 }[feel]);
               if (random() < chance) strike(place + 0.5, 0.46);
             }
             if (backbeat) hit("pedal", place, 0.68 * (feel === "ballad" ? 0.85 : 1));
@@ -163,13 +164,13 @@
       }
       if (even) return;
       const phraseTop = bar.starts || barIndex === 0;
-      const drive = 0.16 + Math.min(chorus - 1, 3) * 0.08 + (bar.inPhrase % 4 === 3 ? 0.3 : 0) - (wasBusy ? 0.14 : 0) - (feel === "medium" ? 0 : 0.14);
+      const drive = 0.16 + Math.min(chorus - 1, 3) * 0.08 + (bar.inPhrase % 4 === 3 ? 0.3 : 0) - (wasBusy ? 0.14 : 0) - (feel === "medium" ? 0 : 0.14) - (brushes ? 0.2 : 0);
       const isBusy = !phraseTop && random() < drive;
       let at = 0;
       parts.forEach((size) => {
         const list = ((isBusy ? busy : light)[size] || light[2]).filter(([, hits]) => feel !== "fast" || !hits.some(([, place]) => isTriplet(place)));
         const from = at;
-        const together = (hits) => 1 + (piano ? hits.filter(([, place]) => piano.has(Math.round((first + from + place) * 2))).length * 0.7 : 0);
+        const together = (hits) => (brushes && !hits.length ? 4 : 1) + (piano ? hits.filter(([, place]) => piano.has(Math.round((first + from + place) * 2))).length * 0.7 : 0);
         last = pick(list, random, last?.length ? last : null, together);
         last.forEach(([drum, place, velocity]) => hit(drum, from + place, (velocity + lift(drum)) * soft));
         at += size;
