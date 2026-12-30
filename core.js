@@ -138,14 +138,14 @@
 
   // The band's turn this bar belongs to: where it starts and how long it is, counting bars from the top of the first
   // chorus. index counts the band's turns. Null when it's the player's go or nobody is trading.
-  function getBandTurn(position, mode, loop) {
+  function getBandTurn(position, mode, loop, sectionCount = 2) {
     if (position.isCountIn || mode === "normal" || isTradingMuteBar(position, mode, loop)) {
       return null;
     }
 
     const chorusStart = (position.chorus - 1) * loop.bars;
     if (mode === "tradeSections" && !loop.active) {
-      return { startBar: chorusStart + position.section.start, bars: position.section.bars, index: chorusStart + position.section.index };
+      return { startBar: chorusStart + position.section.start, bars: position.section.bars, index: (position.chorus - 1) * Math.ceil(sectionCount / 2) + position.section.index / 2 };
     }
 
     const tradeBars = getTradeBlockBars(mode);

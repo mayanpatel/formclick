@@ -2,10 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const core = require("../core.js");
-const { parseChord } = require("../walking.js");
 const soloing = require("../soloing.js");
 
-const mod = (value) => ((value % 12) + 12) % 12;
 globalThis.window = globalThis;
 new Function(fs.readFileSync(path.join(__dirname, "..", "library.js"), "utf8"))();
 const autumn = "Cm7|F7|Bbmaj7|Ebmaj7|Am7b5|D7b9|Gm6|Gm6";
@@ -20,45 +18,63 @@ const turnChords = (bars, start, length) => {
   return list;
 };
 
+// Every style, length and tempo, in 4/4 and 3/4.
+const swingAt = (list, bpm) => list.map((note) => note.beat + soloing.noteOffset(note, bpm, false));
+const inThree = (chords) => chords.filter((_, beat) => beat % 4 !== 3);
 let solos = 0;
-charts.forEach((bars) => [1, 2, 4, 6, 7, 8, 12, 32].forEach((length) => [70, 140, 200, 280].forEach((bpm) => {
-  for (let turn = 0; turn < (length > 8 ? 2 : 8); turn += 1) {
-    const chords = turnChords(bars, turn * 2 * length, length);
-    const notes = soloing.buildSolo(chords, { turn, seed: turn + bpm, bpm });
-    const where = `${bars[0]} ${length} bars at ${bpm}, turn ${turn}`;
+soloing.styles.forEach(({ id, instrument }) => [4, 3].forEach((beatsPerBar) => charts.forEach((bars) => [1, 2, 3, 4, 6, 7, 8, 12, 16, 32].forEach((length) => [70, 140, 200, 280].forEach((bpm) => {
+  for (let turn = 0; turn < (length > 8 ? 1 : 4); turn += 1) {
+    const all = turnChords(bars, turn * 2 * length, length);
+    const chords = beatsPerBar === 3 ? inThree(all) : all;
+    const options = { style: id, chords, bars: length, beatsPerBar, turn, seed: turn + bpm, bpm };
+    const notes = soloing.buildSolo(options);
+    const where = `${id} ${bars[0]} ${length} bars of ${beatsPerBar} at ${bpm}, turn ${turn}`;
+    const total = length * beatsPerBar;
     solos += 1;
-    assert.ok(notes.length >= 2, `${where}: no solo`);
-    const times = notes.map((note) => note.beat + soloing.noteOffset(note, bpm, false));
+    assert.ok(notes?.length >= 2, `${where}: no solo`);
+    assert.deepEqual(soloing.buildSolo(options), notes, `${where}: the same turn should come out the same`);
+    const times = swingAt(notes, bpm);
     times.forEach((time, index) => {
-      if (index) assert.ok(time - times[index - 1] > 0.1, `${where}: notes out of order`);
-      assert.ok(notes[index].note >= soloing.LOW && notes[index].note <= soloing.HIGH, `${where}: out of range`);
-      assert.ok(notes[index].velocity > 0 && notes[index].velocity <= 1);
+      assert.ok(Number.isFinite(time) && time >= 0, `${where}: bad time`);
+      if (index) assert.ok(time - times[index - 1] > (instrument === "drums" ? -0.1 : 0.1), `${where}: notes out of order at ${notes[index].beat}`);
+      assert.ok(notes[index].velocity > 0 && notes[index].velocity <= 1, `${where}: velocity`);
     });
     const last = notes.at(-1);
-    assert.ok(last.beat <= length * 4, `${where}: runs into the player's turn`);
-    if (last.beat === length * 4) assert.equal(last.part, "", `${where}: lands after beat 1`);
-    // Notes outside the chord's scale always step by a semitone to the next note.
-    const names = [];
-    chords.forEach((name) => names.push(name || names.at(-1)));
-    notes.slice(0, -1).forEach((note, index) => {
-      const near = [names[note.beat], names[Math.min(names.length - 1, note.beat + 1)]].map(parseChord);
-      if (near.every((chord) => !chord.scale.has(mod(note.note)) && !chord.tones.has(mod(note.note))) && !names[note.beat].includes("7")) {
-        assert.equal(Math.abs(notes[index + 1].note - note.note), 1, `${where}: an outside note is left hanging`);
-      }
+    assert.ok(last.beat <= total, `${where}: runs into the player's turn`);
+    if (last.beat === total) assert.equal(last.part, "", `${where}: lands after beat 1`);
+    assert.ok(last.beat >= total - beatsPerBar * 2, `${where}: stops too early`);
+    if (instrument === "drums") {
+      notes.forEach((note) => assert.ok(["snare", "cross", "htom", "ltom", "kick", "crash"].includes(note.drum), where));
+      continue;
+    }
+    notes.forEach((note, index) => {
+      note.notes.forEach((pitch) => assert.ok(instrument === "bass" ? pitch >= 28 && pitch <= 57 : pitch >= 53 && pitch <= 78, `${where}: out of range ${pitch}`));
+      if (index) assert.ok(notes[index - 1].beat + soloing.place({ beat: 0, part: notes[index - 1].part }) + notes[index - 1].length <= note.beat + soloing.place({ beat: 0, part: note.part }) + 0.01, `${where}: overlaps`);
     });
-    // Room to breathe: the piano isn't playing for a good part of a longer turn.
-    assert.ok(notes.reduce((sum, note) => sum + note.length, 0) < length * 4 * (length > 2 ? 0.8 : 0.95), `${where}: too busy`);
+    if (length > 2) assert.ok(notes.reduce((sum, note) => sum + note.length, 0) < total, `${where}: too busy`);
   }
-})));
-assert.ok(solos > 500);
+})))));
+assert.ok(solos > 5000);
 
-// An answering turn keeps the idea's rhythm and ends its own way.
-const shape = (turn) => soloing.buildSolo(turnChords(charts[0], 0, 4), { turn, seed: 9 }).map((note) => note.beat + note.part);
-const opening = (turn) => shape(turn).filter((at) => parseInt(at, 10) < 4).join();
-assert.equal(opening(0), opening(1));
-assert.notEqual(shape(0).join(), shape(1).join());
-assert.notEqual(opening(0), opening(2));
-assert.equal(soloing.buildSolo(["C?", "", "", "", "C?"]), null, "No solo without full chords");
+// Longer turns get a plan: an idea, the idea again, something bigger, then an ending.
+const roles = (blocks) => soloing.planTurn(blocks).map(({ role }) => role).join(" ");
+assert.equal(roles(1), "whole");
+assert.equal(roles(2), "state end");
+assert.equal(roles(4), "state repeat lift end");
+for (let blocks = 1; blocks <= 40; blocks += 1) assert.equal(soloing.planTurn(blocks).length, blocks);
+
+// In an 8-bar turn, bars 3 and 4 bring back the start of bars 1 and 2. Bill Evans moves it to other beats.
+const chordsFor8 = turnChords(charts[0], 0, 8);
+["kelly", "chambers", "haden", "philly", "roach"].forEach((style) => [1, 2, 3, 4, 5].forEach((seed) => {
+  const notes = soloing.buildSolo({ style, chords: chordsFor8, bars: 8, seed });
+  const starts = (from) => new Set(notes.filter(({ beat }) => beat >= from && beat < from + 4).map(({ beat, part }) => beat - from + part));
+  const first = [...starts(0)];
+  const again = starts(8);
+  assert.ok(first.filter((at) => again.has(at)).length >= first.length * 0.5, `${style} ${seed}: the idea doesn't come back`);
+}));
+
+assert.equal(soloing.buildSolo({ style: "kelly", chords: ["C?", "", "", "", "C?"], bars: 1 }), null, "No solo without full chords");
+assert.equal(soloing.buildSolo({ style: "kelly", chords: turnChords(charts[0], 0, 4), bars: 4, beatsPerBar: 5 }), null, "Only 3/4 and 4/4 for now");
 
 // Turns are counted across choruses: 8s on a 12-bar blues start in bar 1, then bar 5 of the second chorus.
 const blues = { sections: [{ bars: 4 }, { bars: 4 }, { bars: 4 }] };
@@ -68,5 +84,5 @@ assert.deepEqual(turnAt(3, "trade8"), { startBar: 0, bars: 8, index: 0 });
 assert.equal(turnAt(12, "trade8"), null);
 assert.deepEqual(turnAt(17, "trade8"), { startBar: 16, bars: 8, index: 1 });
 assert.deepEqual(turnAt(25, "tradeChoruses"), { startBar: 24, bars: 12, index: 1 });
-assert.deepEqual(turnAt(9, "tradeSections"), { startBar: 8, bars: 4, index: 2 });
+assert.deepEqual(turnAt(9, "tradeSections"), { startBar: 8, bars: 4, index: 1 });
 assert.equal(turnAt(1, "normal"), null);

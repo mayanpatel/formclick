@@ -77,10 +77,20 @@
                 <option value="off" selected>Off</option>
               </select></label><label class="chip"><span class="chip-name">Trading</span><span class="chip-said" data-said="practice-mode" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="practice-mode">
                 <option value="normal" selected>Off</option>
-              </select></label><label class="chip"><span class="chip-name">Band's turn</span><span class="chip-said" data-said="trade-solo" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="trade-solo">
-                <option value="piano" selected>Piano solo</option>
-                <option value="off">No solo</option>
-              </select></label></div>
+              </select></label><label class="chip" hidden><span class="chip-name">I play</span><span class="chip-said" data-said="i-play" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="i-play">
+                <option value="drums" selected>Drums</option>
+                <option value="piano">Piano</option>
+                <option value="bass">Bass</option>
+                <option value="other">Something else</option>
+                              </select></label><label class="chip" hidden><span class="chip-name">Trade with</span><span class="chip-said" data-said="trade-with" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="trade-with">
+                <option value="turns" selected>Everyone in turn</option>
+                <option value="piano">Piano</option>
+                <option value="bass">Bass</option>
+                <option value="drums">Drums</option>
+                <option value="off">No solos</option>
+                              </select></label><label class="chip" hidden><span class="chip-name">Style</span><span class="chip-said" data-said="solo-style" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="solo-style">
+                <option value="mix" selected>Mix</option>
+                              </select></label></div>
         </div></div>
         <div id="mixer-panel" class="panel" data-open="false"><div class="sounds">
           <div class="sound" data-sound="Bass"><label class="sound-name" for="mixer-bass-volume-mute">Bass</label><button id="mixer-bass-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute bass"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="mixer-bass-volume" type="range" min="0" max="100" step="1" value="80" aria-label="Bass volume"><output aria-hidden="true">80</output><div class="sound-more"><div class="switch" role="group" aria-label="Bass line"><button type="button" data-bass-choice="roots" aria-pressed="false">Roots</button><button type="button" data-bass-choice="walking" aria-pressed="false">Walking</button></div><label id="root-length-chip" class="chip"><span class="chip-said" data-said="root-length" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="root-length" aria-label="Root notes"><option value="ballad">Whole notes</option><option value="jazz">Quarter notes</option></select></label><label id="bass-octave-chip" class="chip"><span class="chip-said" data-said="bass-octave" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select aria-label="Bass octave" id="bass-octave">
