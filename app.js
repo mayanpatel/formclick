@@ -2541,6 +2541,7 @@ function renderFormGrid() {
   state.barCells = [];
   state.currentBarCell = null;
   state.lastTradingVisualKey = "";
+  els.formGrid.style.setProperty("--rows", form.sections.length);
 
   form.sections.forEach((section) => {
     const row = document.createElement("div");
