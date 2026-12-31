@@ -19,12 +19,12 @@
   // ---- What was played, as marks ----
   const DRUM_ROWS = ["crash", "ride", "cross", "snare", "htom", "ltom", "kick", "pedal"];
   const LANE = { high: 0.12, mid: 0.5, low: 0.88 };
-  function marksOf(entry) {
+  function marksOf(entry, live = Infinity) {
     if (!entry) return [];
     if (entry.who === "you") {
       const pitches = entry.hits.map(({ midi }) => midi).filter((midi) => midi !== undefined);
       const [low, high] = [Math.min(...pitches), Math.max(...pitches)];
-      return entry.hits.map(({ at, colour, midi, level = 0.6, db }) => ({ at: Math.max(0, at), y: midi === undefined ? LANE[colour] : high === low ? 0.5 : (high - midi) / (high - low), loud: db !== undefined ? db > -24 : level > 0.5 }));
+      return entry.hits.map(({ at, colour, midi, level = 0.6, db, length, open }) => ({ at: Math.max(0, at), length: open && live < Infinity ? Math.max(0.1, live - at) : length, y: midi === undefined ? LANE[colour] : high === low ? 0.5 : (high - midi) / (high - low), loud: db !== undefined ? db > -24 : level > 0.5 }));
     }
     if (entry.marks?.of === entry.notes) return entry.marks;
     const notes = entry.notes || [];
@@ -41,15 +41,15 @@
   }
   // Draws beats [from, from + span) of a turn, up to the moment it has reached.
   function trace(node, entry, from, span, upTo = Infinity) {
-    const marks = marksOf(entry).filter(({ at }, index, all) => Math.min(at, entry.bars * per() - 0.1) >= from - 0.001 && Math.min(at, entry.bars * per() - 0.1) < from + span && at <= upTo);
-    const key = entry ? `${entry.start} ${entry.who} ${from} ${span} ${marks.length} ${entry.solo || ""}` : "";
+    const marks = marksOf(entry, upTo).filter(({ at }, index, all) => Math.min(at, entry.bars * per() - 0.1) >= from - 0.001 && Math.min(at, entry.bars * per() - 0.1) < from + span && at <= upTo);
+    const key = entry ? `${entry.start} ${entry.who} ${from} ${span} ${marks.length} ${entry.solo || ""} ${entry.who === "you" ? marks.map(({ y, length = 0 }) => `${y.toFixed(2)},${length.toFixed(1)}`).join(" ") : ""}` : "";
     if (node.traceKey === key && node.traceOf === entry?.notes) return;
     node.traceKey = key;
     node.traceOf = entry?.notes;
     node.replaceChildren(...marks.map((mark) => {
       const left = ((Math.min(mark.at, entry.bars * per() - 0.1) - from) / span) * 100;
-      const width = mark.length ? `width:max(4px, calc(${(Math.min(mark.length, from + span - mark.at) / span) * 100}% - 1px));` : "";
-      return make("i", { className: `${entry.who === "you" ? "mine" : mark.length ? mark.roll ? "roll" : "note" : "hit"}${mark.gold ? " gold" : ""}${mark.loud ? " loud" : ""}`, style: `left:${left}%;top:${mark.y * 100}%;${width}` });
+      const width = mark.length ? `width:max(6px, calc(${(Math.min(mark.length, from + span - mark.at) / span) * 100}% - 1px));` : "";
+      return make("i", { className: `${entry.who === "you" ? mark.length ? "mine held" : "mine" : mark.length ? mark.roll ? "roll" : "note" : "hit"}${mark.gold ? " gold" : ""}${mark.loud ? " loud" : ""}`, style: `left:${left}%;top:${mark.y * 100}%;${width}` });
     }));
   }
 
@@ -359,7 +359,7 @@
   const troubleNotes = [];
   const troubleNote = () => { const node = make("p", { className: "trouble", role: "status", hidden: true }); troubleNotes.push(node); return node; };
   const panelStatus = make("span", { className: "panel-status" });
-  const voice = chip("I'm playing", () => [["drums", "Drums or claps"], ["notes", "Voice or one note at a time"]], option("voice").get, option("voice").put);
+  const voice = chip("I'm playing", () => [["drums", "Drums or claps"], ["notes", "Voice or single notes"]], option("voice").get, option("voice").put);
   const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, troubleNote());
   const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
   const replies = make("div", { className: "stack" },

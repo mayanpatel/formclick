@@ -83,6 +83,12 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 ## Version Notes
 
+### v3.9: Hears you better
+
+- With the microphone on a voice or a single instrument, much quieter playing is heard, guitar included. Strummed chords count too, for their rhythm.
+- Your notes are drawn as lines that grow while you hold them, at the height you played them, instead of small dots.
+- If a whole turn goes by with nothing heard, the app says so.
+
 ### v3.8: Trade button
 
 - Trade is its own button beside Edit. The switch and every trading setting are behind it, and the button stays lit while trading is on.
