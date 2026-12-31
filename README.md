@@ -79,6 +79,8 @@ Songs, then Choose file, reads a JSON list of songs. It stays in the browser on 
 node --test tests/*.test.js
 ```
 
+`experiments/mic-trading/` is a separate page for testing trading by microphone with Piano 1. It uses the app's piano, solos and replies, and has its own `listening.js` with a test beside it (`node --test experiments/mic-trading/listening.test.js`).
+
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes

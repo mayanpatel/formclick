@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mic trading test</title>
+  <meta name="claude:search" content="A stripped-back test page for trading phrases with a jazz piano through the microphone. Sing or play a turn over a 12-bar blues, see the notes it heard, and Piano 1 answers. Dark page with two note charts, one for you and one for the piano.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <button id="start" type="button" disabled>Loading piano…</button>
+      <div class="status">
+        <h1 id="turn">Mic trading</h1>
+        <p id="say">You play first, then Piano 1 answers.</p>
+      </div>
+      <div class="beats" id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </header>
+
+    <section class="settings" aria-label="Settings">
+      <fieldset data-name="voice"><legend>Listening for</legend>
+        <button type="button" value="voice">Voice</button><button type="button" value="instrument">Instrument</button></fieldset>
+      <fieldset data-name="bars"><legend>Trade</legend>
+        <button type="button" value="2">2 bars</button><button type="button" value="4">4 bars</button></fieldset>
+      <fieldset data-name="want"><legend>Piano 1</legend>
+        <button type="button" value="auto">Answers</button><button type="button" value="copy">Copies me</button></fieldset>
+      <fieldset data-name="click"><legend>On your turn</legend>
+        <button type="button" value="off">Silent</button><button type="button" value="on">Click</button></fieldset>
+      <label>Blues in <select id="key"></select></label>
+      <label class="tempo"><span>Tempo <output id="bpm-out"></output></span><input id="bpm" type="range" min="60" max="200" step="1"></label>
+    </section>
+
+    <section class="lane you" id="you">
+      <div class="head"><h2>You</h2>
+        <div class="hearing"><span id="now">–</span><span class="meter" aria-hidden="true"><i id="level"></i></span></div></div>
+      <div class="roll"></div>
+    </section>
+    <section class="lane piano" id="piano">
+      <div class="head"><h2>Piano 1</h2><p id="did"></p></div>
+      <div class="roll"></div>
+    </section>
+
+    <section class="check" id="check" hidden>
+      <h2>Check your last turn</h2>
+      <div><button type="button" id="play-mine">Play my recording</button><button type="button" id="play-heard">Play what it heard</button><button type="button" id="save">Save my recording</button></div>
+      <p id="check-say">If the two don't match, save the recording and send it to Claude. It stays on this device until you do.</p>
+    </section>
+    <footer>Piano: <a href="https://archive.org/details/SalamanderGrandPianoV3">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, shortened.</footer>
+  </main>
+  <script src="../../walking.js"></script>
+  <script src="../../comping.js"></script>
+  <script src="../../soloing.js"></script>
+  <script src="../../replying.js"></script>
+  <script src="../../piano-samples.js"></script>
+  <script src="listening.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
