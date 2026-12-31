@@ -18,13 +18,15 @@
   const per = () => state.beatsPerBar;
   // ---- What was played, as marks ----
   const DRUM_ROWS = ["crash", "ride", "cross", "snare", "htom", "ltom", "kick", "pedal"];
+  const NOTES = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+  const noteName = (midi) => NOTES[((Math.round(midi) % 12) + 12) % 12];
   const LANE = { high: 0.12, mid: 0.5, low: 0.88 };
   function marksOf(entry, live = Infinity) {
     if (!entry) return [];
     if (entry.who === "you") {
       const pitches = entry.hits.map(({ midi }) => midi).filter((midi) => midi !== undefined);
       const [low, high] = [Math.min(...pitches), Math.max(...pitches)];
-      return entry.hits.map(({ at, colour, midi, level = 0.6, db, length, open }) => ({ at: Math.max(0, at), length: open && live < Infinity ? Math.max(0.1, live - at) : length, y: midi === undefined ? LANE[colour] : high === low ? 0.5 : (high - midi) / (high - low), loud: db !== undefined ? db > -24 : level > 0.5 }));
+      return entry.hits.map(({ at, colour, midi, level = 0.6, db, length, open }) => ({ at: Math.max(0, at), length: open && live < Infinity ? Math.max(0.1, live - at) : length, midi, y: midi === undefined ? LANE[colour] : high === low ? 0.5 : (high - midi) / (high - low), loud: db !== undefined ? db > -24 : level > 0.5 }));
     }
     if (entry.marks?.of === entry.notes) return entry.marks;
     const notes = entry.notes || [];
@@ -33,7 +35,7 @@
     const marks = notes.filter((note) => note.drum !== "buzz" || note.roll).flatMap((note) => {
       const at = note.beat + window.FormClickSoloing.noteOffset(note, state.bpm, isStraightFeel());
       if (note.drum) return [{ at, y: DRUM_ROWS.indexOf(note.drum === "buzz" ? "snare" : note.drum) / 7, loud: note.velocity > 0.55, length: note.roll || 0, roll: Boolean(note.roll) }];
-      return note.notes.map((pitch) => ({ at, y: high === low ? 0.5 : (high - pitch) / (high - low), length: note.length, gold: note.accent }));
+      return note.notes.map((pitch, index) => ({ at, midi: index === note.notes.length - 1 ? pitch : undefined, y: high === low ? 0.5 : (high - pitch) / (high - low), length: note.length, gold: note.accent }));
     });
     marks.of = entry.notes;
     entry.marks = marks;
@@ -46,10 +48,16 @@
     if (node.traceKey === key && node.traceOf === entry?.notes) return;
     node.traceKey = key;
     node.traceOf = entry?.notes;
+    const wide = node.clientWidth;
+    let free = -Infinity; // where the last name ended
     node.replaceChildren(...marks.map((mark) => {
       const left = ((Math.min(mark.at, entry.bars * per() - 0.1) - from) / span) * 100;
       const width = mark.length ? `width:max(6px, calc(${(Math.min(mark.length, from + span - mark.at) / span) * 100}% - 1px));` : "";
-      return make("i", { className: `${entry.who === "you" ? mark.length ? "mine held" : "mine" : mark.length ? mark.roll ? "roll" : "note" : "hit"}${mark.gold ? " gold" : ""}${mark.loud ? " loud" : ""}`, style: `left:${left}%;top:${mark.y * 100}%;${width}` });
+      // A note is named where there's room for it.
+      const x = (left / 100) * wide;
+      const name = mark.midi !== undefined && x > free && x < wide - 9 ? noteName(mark.midi) : "";
+      if (name) free = x + name.length * 7 + 3;
+      return make("i", { className: `${entry.who === "you" ? mark.length ? "mine held" : "mine" : mark.length ? mark.roll ? "roll" : "note" : "hit"}${mark.gold ? " gold" : ""}${mark.loud ? " loud" : ""}`, style: `left:${left}%;top:${mark.y * 100}%;${width}` }, name ? make("em", {}, name) : null);
     }));
   }
 
@@ -75,11 +83,12 @@
     const heard = trading.log().get(entry.answer.to)?.heard;
     const bar = heard?.idea ? formBar(entry.answer.to + heard.idea.bar) : 0;
     const whose = trading.isExample() ? "the example's" : "your";
+    const what = entry.answer.reply.bar?.some(({ tune }) => tune !== undefined) ? "idea" : "rhythm";
     const said = {
       shape: { building: "Keeps building from where it got to", settling: "Carries on winding down", arch: "Brings the rise and fall to rest", steady: "Keeps the same groove going" }[reply.shape],
       own: "Plays an idea of their own",
-      copy: `Copies ${whose} rhythm from bar ${bar}, then changes the ending`,
-      answer: `Starts with ${whose} rhythm from bar ${bar}, then finishes it another way`,
+      copy: `Copies ${whose} ${what} from bar ${bar}, then changes the ending`,
+      answer: `Starts with ${whose} ${what} from bar ${bar}, then finishes it another way`,
       contrast: heard?.perBar > 4.5 ? "Leaves space, because that was busy" : "Fills the space that was left"
     }[reply.kind];
     return said || "";
@@ -230,7 +239,7 @@
   const length = { get: () => els.practiceMode.value, put: (value) => pick(els.practiceMode, value) };
   const partner = { get: () => els.tradeWith.value, put: (value) => pick(els.tradeWith, value) };
   const SOURCES = [["mic", "Microphone"], ["tap", "Tapping"], ["drummer", "Example drummer"], ["melody", "Example melody"], ["off", "Nothing"]];
-  const REPLIES = [["auto", "Surprise me"], ["copy", "Copy my rhythm"], ["answer", "Respond to my phrases"], ["contrast", "Contrast my playing"]];
+  const REPLIES = [["auto", "Surprise me"], ["copy", "Copy me"], ["answer", "Respond to my phrases"], ["contrast", "Contrast my playing"]];
   const option = (name) => ({ get: () => trading.options[name], put: (value) => trading.set(name, value) });
   const listenChip = (name) => chip(name, () => SOURCES, option("listen").get, option("listen").put, "They listen to");
   const meters = [];
@@ -359,7 +368,9 @@
   const troubleNotes = [];
   const troubleNote = () => { const node = make("p", { className: "trouble", role: "status", hidden: true }); troubleNotes.push(node); return node; };
   const panelStatus = make("span", { className: "panel-status" });
-  const voice = chip("I'm playing", () => [["drums", "Drums or claps"], ["notes", "Voice or single notes"]], option("voice").get, option("voice").put);
+  // A voice slides and has consonants. An instrument has a clear start to each note, and strings that ring on. They're listened to differently.
+  const voice = make("div", { className: "stack" }, make("h3", {}, "It's listening for"),
+    segment("It's listening for", () => [["voice", "Voice"], ["instrument", "Instrument"], ["drums", "Drums"]], option("voice").get, option("voice").put));
   const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, troubleNote());
   const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
   const replies = make("div", { className: "stack" },
@@ -410,7 +421,38 @@
     });
     return node;
   };
-  const row = make("div", { className: "trade-row" }, turnChip(), troubleNote());
+  // The note it hears you on right now, and how loud you are.
+  const heardName = make("b");
+  const hearing = make("div", { className: "hearing", ariaHidden: "true" }, heardName, meter());
+  // After you stop: what you played, what was heard, and a file of it.
+  const lastTurn = window.FormClickLastTurn;
+  function lastTurnCheck() {
+    const title = make("h3");
+    const said = make("p", { className: "note", role: "status", hidden: true });
+    const tell = (text) => { said.textContent = text; said.hidden = !text; };
+    const listenTo = (kind, name, play) => {
+      const button = make("button", { type: "button" }, name);
+      button.addEventListener("click", () => { tell(""); if (lastTurn.playing() === kind) lastTurn.stop(); else play(); });
+      paints.push(() => { const on = lastTurn.playing() === kind; button.classList.toggle("on", on); button.textContent = on ? "Stop" : name; });
+      return button;
+    };
+    const saveIt = make("button", { type: "button" }, "Save my recording");
+    saveIt.addEventListener("click", () => { tell(""); lastTurn.save().catch(() => tell("It wasn't saved. Tap Save my recording to try again.")); });
+    const node = make("section", { className: "last-turn", ariaLabel: "Check your last turn", hidden: true }, title,
+      make("div", {}, listenTo("mine", "Play my recording", lastTurn.playMine), listenTo("heard", "Play what it heard", () => {
+        if (!lastTurn.last().notes.length) { tell("It heard no notes in that turn."); return; }
+        lastTurn.playHeard({ piano: state.pianoSamples?.firm, drums: state.drumSamples?.sticks });
+      }), saveIt), said);
+    paints.push(() => {
+      const turn = lastTurn.last();
+      node.hidden = !turn || state.isPlaying || Boolean(state.isEditing) || !trading.on();
+      if (node.hidden) { tell(""); return; }
+      const first = formBar(turn.start);
+      title.textContent = `Check your last turn, bars ${first}–${first + turn.bars - 1}`;
+    });
+    return node;
+  }
+  const row = make("div", { className: "trade-row" }, turnChip(), hearing, troubleNote(), lastTurnCheck());
   const stage = document.querySelector(".form-stage");
   const wrap = make("div", { className: "stage-wrap" });
   const aside = make("aside", { className: "trade-aside", ariaLabel: "Trade settings" });
@@ -515,11 +557,15 @@
     last = time;
     paintChart();
     const level = trading.level();
+    const note = trading.hearing();
+    const name = note?.midi !== undefined ? noteName(note.midi) : "";
+    if (heardName.textContent !== name) heardName.textContent = name;
     meters.forEach((node) => [...node.children].forEach((bar, index) => bar.classList.toggle("on", level * 8 > index)));
   };
   requestAnimationFrame(frame);
   let queued = false;
   const soon = () => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; refresh(); }); };
+  lastTurn.listen(soon);
   trading.listen((what) => { if (what !== "hit") soon(); });
   const after = (name, then) => { const base = window[name]; window[name] = function (...args) { const result = base.apply(this, args); then(); return result; }; };
   after("renderPosition", soon);

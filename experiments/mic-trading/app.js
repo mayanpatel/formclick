@@ -1,5 +1,5 @@
 // Trading with the microphone, stripped back: you, then Piano 1, over a 12-bar blues.
-// It borrows the app's piano, solos and replies. Its own copy of listening.js can change without touching the app.
+// It borrows the app's listening, piano, solos and replies.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
