@@ -89,6 +89,7 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 - The microphone listens for a voice, an instrument or drums. Voice ignores breaths and consonants. Instrument picks out each new string while others are still ringing.
 - Notes on the chart have names where there's room, and the note you're on shows above the chart.
+- The tour's trading path uses the microphone, says what to expect from Voice, Instrument and Drums, and ends by checking your turn. Tapping and the examples are marked as demos.
 - After you stop, Check your last turn plays your recording, plays what the app heard, and saves the recording.
 
 ### v3.9: Hears you better

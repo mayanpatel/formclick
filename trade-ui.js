@@ -238,7 +238,7 @@
   const lengths = () => [...els.practiceMode.options].filter(({ value }) => value !== "normal").map(({ value, textContent }) => [value, value === "tradeChoruses" ? "Chorus" : textContent.replace(/ \(.*\)$/, "").replace(/^./, (letter) => letter.toUpperCase())]);
   const length = { get: () => els.practiceMode.value, put: (value) => pick(els.practiceMode, value) };
   const partner = { get: () => els.tradeWith.value, put: (value) => pick(els.tradeWith, value) };
-  const SOURCES = [["mic", "Microphone"], ["tap", "Tapping"], ["drummer", "Example drummer"], ["melody", "Example melody"], ["off", "Nothing"]];
+  const SOURCES = [["mic", "Microphone"], ["tap", "Demo: tapping"], ["drummer", "Demo: drummer"], ["melody", "Demo: melody"], ["off", "Nothing"]];
   const REPLIES = [["auto", "Surprise me"], ["copy", "Copy me"], ["answer", "Respond to my phrases"], ["contrast", "Contrast my playing"]];
   const option = (name) => ({ get: () => trading.options[name], put: (value) => trading.set(name, value) });
   const listenChip = (name) => chip(name, () => SOURCES, option("listen").get, option("listen").put, "They listen to");
@@ -369,7 +369,7 @@
   const troubleNote = () => { const node = make("p", { className: "trouble", role: "status", hidden: true }); troubleNotes.push(node); return node; };
   const panelStatus = make("span", { className: "panel-status" });
   // A voice slides and has consonants. An instrument has a clear start to each note, and strings that ring on. They're listened to differently.
-  const voice = make("div", { className: "stack" }, make("h3", {}, "It's listening for"),
+  const voice = make("div", { className: "stack voice-pick" }, make("h3", {}, "It's listening for"),
     segment("It's listening for", () => [["voice", "Voice"], ["instrument", "Instrument"], ["drums", "Drums"]], option("voice").get, option("voice").put));
   const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, troubleNote());
   const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
@@ -431,7 +431,7 @@
     const said = make("p", { className: "note", role: "status", hidden: true });
     const tell = (text) => { said.textContent = text; said.hidden = !text; };
     const listenTo = (kind, name, play) => {
-      const button = make("button", { type: "button" }, name);
+      const button = make("button", { type: "button", className: `play-${kind}` }, name);
       button.addEventListener("click", () => { tell(""); if (lastTurn.playing() === kind) lastTurn.stop(); else play(); });
       paints.push(() => { const on = lastTurn.playing() === kind; button.classList.toggle("on", on); button.textContent = on ? "Stop" : name; });
       return button;
@@ -517,11 +517,9 @@
     const saved = stored(LENGTH);
     const last = lengths().some(([value]) => value === saved) ? saved : null; // "Sections" isn't offered on every song
     length.put(turningOn ? (!touring && last) || "trade4" : "normal");
-    // The first time, everyone takes turns. The tour trades with the whole band.
+    // The first time, everyone takes turns. The tour sets its own.
     if (turningOn && !touring && !last) partner.put("single");
     refresh();
-    // The tour's next step is out on the chart.
-    if (turningOn && touring && sheet.open) sheet.close();
   });
   paints.push(() => {
     const on = trading.on();

@@ -277,10 +277,10 @@ const trading = (() => {
 
   // ---- Microphone ----
   const TROUBLE = {
-    MicrophoneDenied: "The microphone wasn't allowed. Allow the microphone for this site in your browser settings, then choose it again. Or use Tapping.",
-    MicrophoneNotFound: "No microphone was found. Plug one in, or use Tapping.",
+    MicrophoneDenied: "The microphone wasn't allowed. Allow the microphone for this site in your browser settings, then choose it again. Or try a demo instead.",
+    MicrophoneNotFound: "No microphone was found. Plug one in, or try a demo instead.",
     MicrophoneBusy: "Another app is using the microphone. Close it and try again.",
-    MicrophoneUnsupported: "This browser can't listen here. Use Tapping instead."
+    MicrophoneUnsupported: "This browser can't listen here. Try a demo instead."
   };
   let trouble = "";
   let opening = 0;
@@ -305,7 +305,7 @@ const trading = (() => {
       late ??= 0.01;
     } catch (error) {
       if (mine !== opening) return;
-      trouble = TROUBLE[error.name] || "The microphone didn't start. Choose it again, or use Tapping.";
+      trouble = TROUBLE[error.name] || "The microphone didn't start. Choose it again, or try a demo instead.";
     }
     changed("listen");
   }
