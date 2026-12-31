@@ -26,6 +26,9 @@
 .trace i:is(.mine, .hit).loud { width: 6px; height: 6px; translate: 0 -3px; }
 .trace i.mine.held, .player .bar-cell .trace i.mine.held { height: 5px; border-radius: 3px; translate: 0 -2.5px; }
 .trace i.hit.loud { background: var(--gold); }
+.trace em { position: absolute; bottom: 6px; left: 0; color: #d0cdc2; font-size: 0.6875rem; font-style: normal; font-weight: 500; line-height: 1; white-space: nowrap; }
+.trace i.mine em { color: #b9d3f2; }
+.bar-cell.is-current .trace em, .bar-cell.is-current .trace i.mine em { color: #17130a; }
 .trace i.roll { opacity: .75; background: repeating-linear-gradient(90deg, #f3f0e8 0 2px, transparent 2px 4px); }
 
 /* 1A and 1B */
@@ -40,6 +43,15 @@
 .turn-chip { flex: none; min-width: 124px; padding: 8px 14px; border-radius: 10px; background: #2c302b; color: var(--text); font-size: 1.25rem; font-weight: 700; line-height: 1.35; text-align: center; white-space: nowrap; }
 [data-kind="you"] .turn-chip { background: #7ca7d8; color: #0d1520; }
 .trade-row .row-controls { display: none; }
+.hearing { display: none; align-items: center; gap: 12px; }
+.is-hearing.is-playing .hearing { display: flex; }
+.hearing b { min-width: 1.6em; color: #a9c8ee; font-size: 1.75rem; font-weight: 700; line-height: 1; text-align: end; }
+.last-turn { flex-basis: 100%; padding: 12px 14px; border-radius: 10px; background: #191b1a; }
+.last-turn h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }
+.last-turn div { display: flex; flex-wrap: wrap; gap: 8px; }
+.page .last-turn button { min-height: 44px; padding: 0 14px; border: 1px solid transparent; background: #2c302b; color: var(--text); font-size: 0.9375rem; font-weight: 500; }
+.page .last-turn button.on { border-color: var(--gold); background: #3a3524; color: #f0d48c; }
+.last-turn .note { margin-top: 8px; }
 .trade-aside { width: 350px; flex: none; align-self: stretch; box-sizing: border-box; margin: 0 -16px 0 0; padding: 16px 16px 20px; background: #191b1a; }
 .trade-panel { display: grid; gap: 14px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -111,7 +123,11 @@
   .player .bar-cell .trace i { height: 3px; }
   .player .bar-cell .trace i:is(.mine, .hit), .player .bar-cell .trace i:is(.mine, .hit).loud { width: 4px; height: 4px; }
   .player .bar-cell .trace i.mine.held { height: 4px; translate: 0 -2px; }
-  .player .bar-cell .who { display: none; }
+  .player .bar-cell .who, .trace em { display: none; }
+  .hearing b { font-size: 1.5rem; }
+  .last-turn { padding: 10px 12px; }
+  .last-turn div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page .last-turn button { min-height: 52px; padding: 4px 6px; font-size: 0.875rem; line-height: 1.25; }
   .player .bar-cell .bar-number { left: 6px; }
   .player .section-label { right: calc(75% + 6px); left: auto; }
 }

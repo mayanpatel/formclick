@@ -6,7 +6,7 @@ const sampleRate = 48000;
 let seed = 1;
 const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; };
 // notes: [[start, length, midi]]. A plucked string dies away, and a held note doesn't.
-function listen(notes, seconds, { loud, plucked = false }) {
+function listen(notes, seconds, { loud, plucked = false, voice = false, ticks = 0 }) {
   const sound = new Float32Array(seconds * sampleRate).map(() => noise() * 0.0004);
   notes.forEach(([start, length, midi]) => {
     const frequency = 440 * 2 ** ((midi - 69) / 12);
@@ -16,8 +16,13 @@ function listen(notes, seconds, { loud, plucked = false }) {
       for (let part = 1; part < 7; part += 1) sound[Math.floor(start * sampleRate) + i] += (loud * shape * Math.sin(2 * Math.PI * frequency * part * at + part)) / part;
     }
   });
+  // The page's own click, as it reaches the microphone from the speaker: a short hiss with nothing low in it.
+  if (ticks) for (let start = 0; start < seconds; start += 0.6) {
+    let old = 0;
+    for (let i = 0; i < 1400; i += 1) { const value = noise() * Math.exp(-i / 240); sound[Math.floor(start * sampleRate) + i] += (value - old) * ticks; old = value; }
+  }
   const heard = [];
-  const detector = createDetector({ sampleRate, pitch: true, onOnset: (note) => heard.push(note), onEnd: ({ id, time }) => { const note = heard.find((each) => each.id === id); note.length = time - note.time; } });
+  const detector = createDetector({ sampleRate, pitch: true, voice, onOnset: (note) => heard.push(note), onEnd: ({ id, time }) => { const note = heard.find((each) => each.id === id); note.length = time - note.time; } });
   for (let i = 0; i + 128 <= sound.length; i += 128) detector.push(sound.subarray(i, i + 128), i / sampleRate);
   return heard;
 }
@@ -44,3 +49,12 @@ test("strummed chords count for their rhythm", () => {
   assert.equal(listen(strums, 3, { loud: 0.01, plucked: true }).length, 3);
 });
 test("a quiet room is not a note", () => assert.equal(listen([], 3, { loud: 0 }).length, 0));
+test("plucked notes keep their pitch while other strings ring on", () => {
+  const notes = [52, 57, 60, 64, 62, 59, 55, 52].map((midi, index) => [0.5 + index * 0.3, 1.2, midi]);
+  assert.deepEqual(listen(notes, 4.5, { loud: 0.01, plucked: true }).map(({ midi }) => Math.round(midi)), notes.map(([, , midi]) => midi));
+});
+test("in voice mode a breath or a consonant is not a note", () => assert.equal(listen([], 4, { loud: 0, voice: true, ticks: 0.02 }).length, 0));
+test("the page's own click is not a note", () => {
+  assert.equal(listen([], 4, { loud: 0, ticks: 0.01 }).length, 0);
+  same(listen(line(55), 4.5, { loud: 0.01, plucked: true, ticks: 0.01 }), line(55));
+});

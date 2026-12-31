@@ -16,7 +16,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
 - **Practice tools:** click gaps and section loop.
-- **Trading mode:** tap Trade and switch it on to trade 2s, 4s, 8s or choruses with the whole band, players in turn or one player. Each player has a style you can read as icons. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and nothing is recorded or sent anywhere.
+- **Trading mode:** tap Trade and switch it on to trade 2s, 4s, 8s or choruses with the whole band, players in turn or one player. Each player has a style you can read as icons. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and your last turn stays in the page's memory until you play again, unless you save it, and nothing is sent anywhere.
 - **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, rudiments in time, phrasing, the melody map or trading), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
@@ -79,9 +79,18 @@ Songs, then Choose file, reads a JSON list of songs. It stays in the browser on 
 node --test tests/*.test.js
 ```
 
+`experiments/mic-trading/` is a separate page for testing trading by microphone with Piano 1. It uses the app's own listening, piano, solos and replies.
+
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.10: Voice, Instrument and checking your turn
+
+- The microphone listens for a voice, an instrument or drums. Voice ignores breaths and consonants. Instrument picks out each new string while others are still ringing.
+- Notes on the chart have names where there's room, and the note you're on shows above the chart.
+- The tour's trading path uses the microphone, says what to expect from Voice, Instrument and Drums, and ends by checking your turn. Tapping and the examples are marked as demos.
+- After you stop, Check your last turn plays your recording, plays what the app heard, and saves the recording.
 
 ### v3.9: Hears you better
 

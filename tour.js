@@ -63,6 +63,13 @@
   // A step taken while the music keeps going.
   const live = (step) => Object.assign(step, { live: true });
 
+  const usesMic = () => trading.options.listen === "mic";
+  // Something in the trade panel, which opens over the chart on narrower screens.
+  const inPanel = (selector, title) => {
+    const node = document.querySelector(selector);
+    return node.offsetParent ? [node, title] : [$("trade-button"), "Tap Trade"];
+  };
+
   // The tempo has to rest on the number, so a slider dragged past it doesn't count.
   const tempo = (bpm, why) => ({
     why,
@@ -194,28 +201,50 @@
     },
     {
       title: "Trade with a band",
-      sub: "Solo for four bars, then come back in on time.",
+      sub: "Play or sing into the microphone, and the piano answers you.",
       mini: ["", "", "", "", "you", "you", "you", "you"],
       band: true,
+      partner: "piano", // one player, so there's somebody to answer
       steps: [
         song("Blue Monk", "This is a blues. It's only 12 bars long, so it's a good first tune for trading solos."),
         {
-          why: "The band plays four bars, then everything stops for your four, even the click.",
-          at: () => { const toggle = document.querySelector(".trade-switch"); return toggle.offsetParent ? [toggle, "Turn trading on"] : [$("trade-button"), "Tap Trade"]; },
+          why: "The piano solos for four bars, then the band stops for your four, even the click.",
+          at: () => inPanel(".trade-switch", "Turn trading on"),
           done: () => els.practiceMode.value === "trade4"
         },
-        start("The band starts. Solo in the blue bars. They move each time through, so watch the chart at first."),
-        live({
-          why: "When you come back in together every time, try this. You each get all 12 bars.",
-          // The length is in the trade panel, which opens over the chart on narrower screens.
-          at: () => {
-            const chorus = document.querySelector('.trade-panel [data-value="tradeChoruses"]');
-            return chorus.offsetParent ? [chorus, "Tap Chorus"] : [$("trade-button"), "Tap Trade"];
+        {
+          why: "This is how the piano hears you. Your browser will ask to use it when you press play. The demos in this list are only for trying it without an instrument.",
+          at: () => inPanel(".trade-panel .with-meter .chip", "Set Hears you by to Microphone"),
+          done: () => usesMic()
+        },
+        {
+          read: true,
+          only: () => usesMic(),
+          why: "Voice: sing one note at a time. It follows your tune and ignores breaths.\nInstrument: guitar, sax or anything else playing single notes. Chords only count for their rhythm.\nDrums: it hears your rhythm and how loud you play, not notes.",
+          at: () => inPanel(".trade-panel .voice-pick", "Choose what you'll play")
+        },
+        {
+          start: true,
+          get why() {
+            return usesMic()
+              ? "The piano starts. Your turn is the blue bars. Stay close to the microphone and keep phrases short and clear. It catches most of what you play, not every note."
+              : "The piano starts. Your turn is the blue bars. This is only a demo, so choose Microphone in Trade when you want to play for real.";
           },
-          done: () => els.practiceMode.value === "tradeChoruses"
+          at: () => [$("start-stop"), "Press play"],
+          done: () => false
+        },
+        live({
+          only: () => usesMic(),
+          why: "After you stop, you can compare your recording with what the app heard. If they don't match, play closer or a little slower.",
+          at: () => {
+            const heard = document.querySelector(".last-turn .play-heard");
+            if (isPlaying()) return [$("start-stop"), "After your turn, press stop"];
+            return heard.offsetParent ? [heard, "Tap Play what it heard"] : [$("start-stop"), "Press play and take a turn first"];
+          },
+          done: () => window.FormClickLastTurn.playing() === "heard"
         })
       ],
-      end: ["Did you come back in with the band?", "If not, sing the tune quietly while you solo. It tells you where you are in the 12 bars."]
+      end: ["Did the piano pick up your idea?", "Set How they reply to Copy me, under How they play in Trade, to hear it most clearly. When four bars feel easy, try Chorus."]
     }
   ];
 
@@ -228,6 +257,7 @@
   let wrong = "";
   let frame = 0;
   let before = null;
+  let beforeTrade = null; // how the players were listening, which the saved settings leave out
   let usedBefore = readStorage(seenKey, false); // false until the tour has been seen, so there is nothing to put back
   let untouched = "";
 
@@ -303,6 +333,7 @@
     menuBox.close();
     if (!before) {
       before = structuredClone(getPracticeSnapshot());
+      beforeTrade = { listen: trading.options.listen, voice: trading.options.voice };
       if (JSON.stringify(before) !== untouched) usedBefore = true;
     }
     if (state.isPlaying) stopMetronome();
@@ -346,10 +377,10 @@
       setSound("Bass", path.band);
       setSound("Piano", path.band);
       setSound("Drums", path.band && Boolean(before.controls?.drumsEnabled)); // only if the player had them on
-      els.tradeWith.value = "band";
+      els.tradeWith.value = path.partner || "band";
     }
     if (state.isEditing && !step.edits) setEditing(false);
-    step.already = step.done();
+    step.already = !step.read && step.done();
     layer.classList.toggle("is-playing-step", Boolean(step.live));
     layer.classList.remove("is-waiting");
     if (step.start) {
@@ -360,11 +391,11 @@
 
   function next() {
     if (step().live) closeShelves();
-    if (index === steps.length - 1) {
+    do index += 1; while (steps[index]?.only && !steps[index].only());
+    if (index >= steps.length) {
       listen();
       return;
     }
-    index += 1;
     mode = "step";
     enter();
   }
@@ -446,6 +477,7 @@
       button("Put mine back", () => {
         if (state.isPlaying) stopMetronome();
         applyPracticeSnapshot(before);
+        Object.entries(beforeTrade).forEach(([name, value]) => trading.set(name, value));
         renderActiveSummaries();
         persistAppState();
         stopTour();
@@ -475,7 +507,7 @@
     const current = steps[index];
     // Once it plays, the start step waits, so what to play can be read.
     const waiting = Boolean(current.start) && isPlaying();
-    if (mode !== "ticking" && !current.start && !current.already && current.done()) {
+    if (mode !== "ticking" && !current.start && !current.read && !current.already && current.done()) {
       complete(current);
       return;
     }
@@ -496,12 +528,12 @@
       const onward = (name, style) => button(name, () => { target.closest("dialog[open]")?.close(); next(); }, style);
       layer.classList.toggle("is-waiting", waiting);
       layer.classList.toggle("is-playing-step", Boolean(current.live || waiting));
-      if (waiting) {
+      if (waiting || (current.read && target !== $("trade-button"))) {
         drawCard(title, why, [onward("Next", "is-main"), leave]);
       } else if (current.already) {
         drawCard("Already done", current.why, [onward("Next", "is-main"), leave]);
       } else {
-        const actions = current.start || target.closest("dialog[open]") ? [leave] : [onward("Skip step", "is-plain"), leave];
+        const actions = current.start || target.closest("dialog[open]:not(.trade-sheet)") ? [leave] : [onward("Skip step", "is-plain"), leave];
         drawCard(title, why, actions);
       }
       // A phone's screen is short, so beside the chord editor the card is just its title and buttons.
