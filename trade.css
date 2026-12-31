@@ -22,8 +22,9 @@
 .trace i { position: absolute; display: block; height: 4px; border-radius: 2px; background: #f3f0e8; translate: 0 -2px; }
 .trace i.gold { background: var(--gold); }
 .trace i:is(.mine, .hit) { width: 4px; height: 4px; border-radius: 50%; }
-.trace i.mine { background: #7ca7d8; }
+.trace i.mine { background: #8fbcf0; }
 .trace i:is(.mine, .hit).loud { width: 6px; height: 6px; translate: 0 -3px; }
+.trace i.mine.held, .player .bar-cell .trace i.mine.held { height: 5px; border-radius: 3px; translate: 0 -2.5px; }
 .trace i.hit.loud { background: var(--gold); }
 .trace i.roll { opacity: .75; background: repeating-linear-gradient(90deg, #f3f0e8 0 2px, transparent 2px 4px); }
 
@@ -108,7 +109,8 @@
   .player .form-grid .bar-root-label { margin-top: 14px; }
   .player .bar-cell .trace { right: 6px; bottom: 9px; left: 5px; height: 11px; }
   .player .bar-cell .trace i { height: 3px; }
-  .player .bar-cell .trace i:is(.mine, .hit), .player .bar-cell .trace i:is(.mine, .hit).loud { width: 3px; height: 3px; }
+  .player .bar-cell .trace i:is(.mine, .hit), .player .bar-cell .trace i:is(.mine, .hit).loud { width: 4px; height: 4px; }
+  .player .bar-cell .trace i.mine.held { height: 4px; translate: 0 -2px; }
   .player .bar-cell .who { display: none; }
   .player .bar-cell .bar-number { left: 6px; }
   .player .section-label { right: calc(75% + 6px); left: auto; }

@@ -15,6 +15,8 @@ const trading = (() => {
   let lastKind = null;
   let example = [];
   let level = 0;
+  let sounding = null; // the note they're holding now
+  let unheard = false; // a whole turn went by without a sound from them
   const listeners = new Set();
   const changed = (what) => listeners.forEach((listener) => listener(what));
 
@@ -97,6 +99,8 @@ const trading = (() => {
     beats.push({ beat, time, length: getBeatDuration() });
     if (beats.length > 400) beats = beats.slice(-300);
     if (example.length || isExample()) playExample(beat, time);
+    const last = mic && beat % state.beatsPerBar === 0 ? turnAt(beat / state.beatsPerBar - 1) : null;
+    if (last?.who === "you" && (last.start + last.bars) * state.beatsPerBar === beat) { unheard = !log.get(last.start)?.hits.length; changed("listen"); }
   }
   // The place of a moment, in beats from the top of the first chorus.
   function beatAt(time) {
@@ -127,7 +131,23 @@ const trading = (() => {
     if (beat === null) return;
     const turn = turnAt(Math.floor((beat + 0.2 - (at === undefined ? (late || 0) / getBeatDuration() : 0)) / per));
     if (turn?.who !== "you") return;
-    entryFor(turn).hits.push({ ...hit, colour: hit.colour || "mid", at: beat - turn.start * per });
+    const heard = { ...hit, colour: hit.colour || "mid", at: beat - turn.start * per };
+    entryFor(turn).hits.push(heard);
+    if (time !== undefined && hit.id) { sounding = { ...hit, heard, start: beat, most: turn.bars * per - heard.at }; heard.open = true; }
+    unheard = false;
+    changed("hit");
+  }
+  // A sung or played note has stopped, so its line stops growing.
+  function noteEnded({ id, time }) {
+    if (sounding?.id !== id) return;
+    endNote(beatAt(time));
+  }
+  function endNote(beat) {
+    if (!sounding) return;
+    const { heard, start, most } = sounding;
+    heard.length = Math.max(0.1, Math.min(most, (beat ?? start) - start));
+    heard.open = false;
+    sounding = null;
     changed("hit");
   }
 
@@ -255,7 +275,7 @@ const trading = (() => {
     const mine = ++opening;
     try {
       const opened = await window.FormClickListening.openMicrophone(audio, {
-        onOnset: heardHit, pitch: options.voice === "notes", onLevel: (value) => { level = Math.min(1, Math.sqrt(value)); },
+        onOnset: heardHit, onEnd: noteEnded, pitch: options.voice === "notes", onLevel: (value) => { level = Math.min(1, Math.sqrt(value)); },
         onEnded: () => { mic = null; trouble = "The microphone stopped. Choose it again to carry on."; changed("listen"); }
       });
       if (mine !== opening || !state.isPlaying) { opened.stop(); return; }
@@ -271,6 +291,8 @@ const trading = (() => {
   }
   function closeMic() {
     opening += 1;
+    endNote(now());
+    unheard = false;
     mic?.stop();
     mic = null;
     level = 0;
@@ -308,6 +330,6 @@ const trading = (() => {
   function clear() { log = new Map(); ready = new Map(); changed("song"); }
 
   return { options, set, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn,
-    markBeat, now, tap, started, stopped, clear, log: () => log, level: () => (mic ? level : 0), trouble: () => trouble, isExample,
+    markBeat, now, tap, started, stopped, clear, log: () => log, level: () => (mic ? level : 0), trouble: () => trouble || (unheard ? "Nothing was heard on your turn. Try playing closer to the microphone." : ""), isExample,
     listening: () => Boolean(mic), listen: (listener) => listeners.add(listener) };
 })();

@@ -7,6 +7,7 @@
   function createDetector(options) {
     const sampleRate = options.sampleRate;
     const onOnset = options.onOnset || function () {};
+    const onEnd = options.onEnd || function () {}; // following pitch only: the note with this id has stopped
     const sensitivity = options.sensitivity || 1; // above 1 hears quieter notes, below 1 fewer false ones
     const refractory = options.refractorySeconds || 0.045;
 
@@ -62,7 +63,8 @@
       novelty = [0, 0, 0];
       reference = 0.05;
       warm = 0; silent = false;
-      thinned = 0; pile = 0; piled = 0; note = null; pending = []; quietFrames = 0; noise = 0.001;
+      thinned = 0; pile = 0; piled = 0; note = null; pending = []; quietFrames = 0; calm = [1, 1, 1, 1, 1, 1, 1, 0.001]; calmFrames = 0; struck = null;
+      in1 = 0; in2 = 0; out1 = 0; out2 = 0;
     }
 
     function transform() {
@@ -187,6 +189,7 @@
         const found = locate();
         if (found.time - lastTime < refractory || found.peak < minimumGate) return;
         lastTime = found.time;
+        if (options.pitch) { attack(found.time); return; }
         reference = Math.max(found.peak, reference * 0.995);
         const db = 20 * Math.log10(found.peak + 1e-9);
         const level = Math.max(0, Math.min(1, 1 + (db - 20 * Math.log10(reference)) / 40));
@@ -205,14 +208,23 @@
     const thinRate = sampleRate / thinBy;
     const span = 512, longest = Math.ceil(thinRate / 65), shortest = Math.floor(thinRate / 1100);
     const small = new Float32Array(span), view = new Float32Array(span), nsdf = new Float32Array(longest + 2);
-    let thinned, pile, piled, note, pending, quietFrames, noise;
+    let thinned, pile, piled, note, pending, quietFrames, quietFrom, calm, calmFrames, struck, count = 0;
+    // Takes out rumble below about 60 Hz, which would hide a quiet note.
+    const w = Math.tan((Math.PI * 60) / thinRate), norm = 1 / (1 + Math.SQRT2 * w + w * w);
+    const turn1 = 2 * (w * w - 1) * norm, turn2 = (1 - Math.SQRT2 * w + w * w) * norm;
+    let in1, in2, out1, out2;
+    function steady(x) {
+      const y = norm * (x - 2 * in1 + in2) - turn1 * out1 - turn2 * out2;
+      in2 = in1; in1 = x; out2 = out1; out1 = y;
+      return y;
+    }
 
     function pitchOf() {
       for (let i = 0; i < span; i++) view[i] = small[(thinned + i) % span];
       let energy = 0;
       for (let i = 0; i < span; i++) energy += view[i] * view[i];
       const rms = Math.sqrt(energy / span);
-      if (rms < 0.003) return { rms: rms, midi: null };
+      if (rms < 0.0005) return { rms: rms, midi: null };
       let top = 0;
       for (let lag = 0; lag <= longest + 1; lag++) {
         let cross = 0, power = 0;
@@ -228,47 +240,85 @@
       }
       if (at >= 0) peaks.push(at);
       peaks.forEach(function (lag) { top = Math.max(top, nsdf[lag]); });
-      const lag = peaks.find(function (x) { return nsdf[x] >= top * 0.9; });
-      if (lag === undefined || top < 0.8) return { rms: rms, midi: null };
+      const lag = peaks.find(function (x) { return nsdf[x] >= top * 0.82; });
+      if (lag === undefined || top < 0.72) return { rms: rms, midi: null };
       const a = nsdf[lag - 1], b = nsdf[lag], c = nsdf[lag + 1];
       const shift = a - 2 * b + c ? (a - c) / (2 * (a - 2 * b + c)) : 0;
       return { rms: rms, midi: 69 + 12 * Math.log2(thinRate / (lag + shift) / 440) };
     }
 
     const middleOf = function (list) { return list.slice().sort(function (a, b) { return a - b; })[Math.floor(list.length / 2)]; };
+    function report(time, peak, midi) {
+      reference = Math.max(peak, reference * 0.995);
+      const db = 20 * Math.log10(peak + 1e-9);
+      const found = { time: time, id: ++count, db: db, level: Math.max(0, Math.min(1, 1 + (db - 20 * Math.log10(reference)) / 40)), colour: "mid" };
+      if (midi !== undefined) found.midi = midi;
+      onOnset(found);
+      return count;
+    }
     function tell() {
-      if (!note || note.told || note.pitches.length < 4) return;
-      note.told = true;
-      reference = Math.max(note.peak, reference * 0.995);
-      const db = 20 * Math.log10(note.peak + 1e-9);
-      onOnset({ time: note.time, midi: middleOf(note.pitches), db: db, level: Math.max(0, Math.min(1, 1 + (db - 20 * Math.log10(reference)) / 40)), colour: "mid" });
+      if (!note || note.id || note.pitches.length < 4) return;
+      note.id = report(note.time, note.peak, middleOf(note.pitches));
+      struck = null; // the attack belonged to this note
+    }
+    function finish(time) {
+      tell();
+      if (note && note.id) onEnd({ id: note.id, time: quietFrames ? quietFrom : time });
+      note = null;
+    }
+    function begin(time, pitches, rms) {
+      finish(time);
+      note = { time: time, pitches: pitches, peak: rms, low: rms, id: 0 };
+      pending = [];
     }
 
-    // A new note is a new pitch that holds, or a sound that starts again after a gap or a dip.
+    // The quietest moment of the last eight seconds is the room. It's never taken to be loud, because the band may just have been playing.
+    function roomLevel(rms) {
+      if (++calmFrames >= 100) { calmFrames = 0; calm.shift(); calm.push(rms); }
+      calm[calm.length - 1] = Math.min(calm[calm.length - 1], rms);
+      return Math.min(0.003, Math.min.apply(null, calm));
+    }
+
+    // A new note is a new pitch that holds, a string struck again, or a sound that starts again after a gap or a dip.
     function follow(time) {
       const now = pitchOf();
-      noise = now.rms < noise ? now.rms : noise * 1.004 + 1e-6;
-      const voiced = now.midi !== null && now.rms > Math.max(0.004, Math.min(noise * 3, 0.05));
+      const gate = Math.max(0.0007, roomLevel(now.rms) * 2);
+      const voiced = now.midi !== null && now.rms > gate;
+      // A chord has no single pitch, but its rhythm still counts. A cough or a consonant has died away by now.
+      if (struck && time - struck.time > 0.13) {
+        if (now.rms > gate * 1.5 && now.rms > struck.rms * 0.35 && (!note || !note.id)) { pending = []; note = { time: struck.time, pitches: [], peak: struck.rms, low: now.rms, id: report(struck.time, struck.rms), chord: true }; }
+        struck = null;
+      }
+      if (struck) struck.rms = Math.max(struck.rms, now.rms);
+      if (note && note.chord) {
+        if (now.rms > Math.max(gate, note.peak * 0.12)) { quietFrames = 0; return; }
+        if (!quietFrames) quietFrom = time;
+        if (++quietFrames >= 3) finish(time);
+        return;
+      }
       if (!voiced) {
         pending = [];
-        if (++quietFrames >= 3) { tell(); note = null; }
+        if (!quietFrames) quietFrom = time;
+        if (++quietFrames >= 4) finish(time);
         return;
       }
       quietFrames = 0;
-      let fresh = !note;
-      if (note) {
-        note.low = Math.min(note.low, now.rms);
-        const again = note.low < note.peak * 0.5 && now.rms > note.low * 1.7; // the same note sung again
-        if (Math.abs(now.midi - middleOf(note.pitches)) > 0.75) pending.push({ midi: now.midi, time: time, rms: now.rms }); else pending = [];
-        if (pending.length >= 6 && pending.every(function (x) { return Math.abs(x.midi - pending[pending.length - 1].midi) < 0.8; })) {
-          tell();
-          note = { time: pending[0].time, pitches: pending.map(function (x) { return x.midi; }), peak: now.rms, low: now.rms, told: false };
-          pending = [];
-        } else if (again) fresh = true;
-        else if (!pending.length) { note.pitches.push(now.midi); note.peak = Math.max(note.peak, now.rms); if (now.rms >= note.peak * 0.8) note.low = note.peak; }
-      }
-      if (fresh) { tell(); note = { time: time, pitches: [now.midi], peak: now.rms, low: now.rms, told: false }; pending = []; }
+      if (!note) { begin(time, [now.midi], now.rms); return; }
+      note.low = Math.min(note.low, now.rms);
+      const again = note.low < note.peak * 0.5 && now.rms > note.low * 1.7; // the same note sung again
+      if (Math.abs(now.midi - middleOf(note.pitches)) > 0.75) pending.push({ midi: now.midi, time: time, rms: now.rms }); else pending = [];
+      if (pending.length >= 6 && pending.every(function (x) { return Math.abs(x.midi - pending[pending.length - 1].midi) < 0.8; })) {
+        const pitches = pending.map(function (x) { return x.midi; });
+        // The first moments of a pluck or a scoop can read as another pitch. That's one note settling, not two.
+        if (!note.id && pending[0].time - note.time < 0.1) { note.pitches = pitches; pending = []; } else begin(pending[0].time, pitches, now.rms);
+      } else if (again) begin(time, [now.midi], now.rms);
+      else if (!pending.length) { note.pitches.push(now.midi); note.peak = Math.max(note.peak, now.rms); if (now.rms >= note.peak * 0.8) note.low = note.peak; }
       if (note.pitches.length >= 10) tell();
+    }
+    // An attack while following pitch: it ends a chord, and otherwise waits to see what it turns into.
+    function attack(time) {
+      if (note && note.chord) finish(time);
+      struck = { time: time, rms: 0 };
     }
 
     function push(block, startTimeSeconds) {
@@ -285,11 +335,10 @@
         if (options.pitch) {
           pile += x === x ? x : 0;
           if (++piled === thinBy) {
-            small[thinned % span] = pile / thinBy; thinned++; pile = 0; piled = 0;
+            small[thinned % span] = steady(pile / thinBy); thinned++; pile = 0; piled = 0;
             // Every 10 ms. A note starts about a third of the way into the window that first hears it.
             if (thinned >= span && thinned % Math.round(thinRate / 100) === 0) follow(baseTime + (written - baseIndex) / sampleRate - (span / thinRate) * 0.35);
           }
-          continue;
         }
         if (++sinceHop >= hop) { sinceHop = 0; if (written >= size) analyse(); }
       }
@@ -306,7 +355,8 @@
         super();
         this.detector = createDetector(Object.assign({}, options.processorOptions, {
           sampleRate: sampleRate,
-          onOnset: (onset) => this.port.postMessage({ onset: onset })
+          onOnset: (onset) => this.port.postMessage({ onset: onset }),
+          onEnd: (end) => this.port.postMessage({ end: end })
         }));
         this.running = true; this.peak = 0; this.count = 0; this.mono = new Float32Array(128);
         this.port.onmessage = () => { this.running = false; };
@@ -358,6 +408,7 @@
   async function openMicrophone(audioContext, options) {
     options = options || {};
     const onOnset = options.onOnset || function () {};
+    const onEnd = options.onEnd || function () {};
     const onLevel = options.onLevel || function () {};
     const latency = options.latencySeconds || 0;
     const nav = root.navigator;
@@ -393,6 +444,7 @@
       const report = function (onset) {
         if (!stopped) onOnset(latency ? Object.assign({}, onset, { time: onset.time - latency }) : onset);
       };
+      const reportEnd = function (end) { if (!stopped) onEnd({ id: end.id, time: end.time - latency }); };
       let path = "worklet";
       const detectorOptions = { sensitivity: options.sensitivity, refractorySeconds: options.refractorySeconds, pitch: Boolean(options.pitch) };
       try {
@@ -410,13 +462,13 @@
         });
         node.port.onmessage = function (event) {
           if (stopped) return;
-          if (event.data.onset) report(event.data.onset); else onLevel(event.data.level);
+          if (event.data.onset) report(event.data.onset); else if (event.data.end) reportEnd(event.data.end); else onLevel(event.data.level);
         };
       } catch (e) {
         path = "script-processor";
         const length = 512;
         node = audioContext.createScriptProcessor(length, 1, 1);
-        const detector = createDetector(Object.assign({}, detectorOptions, { sampleRate: audioContext.sampleRate, onOnset: report }));
+        const detector = createDetector(Object.assign({}, detectorOptions, { sampleRate: audioContext.sampleRate, onOnset: report, onEnd: reportEnd }));
         let start = null, peak = 0, blocks = 0;
         node.onaudioprocess = function (event) {
           if (stopped) return;
