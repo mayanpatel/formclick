@@ -63,7 +63,7 @@
       novelty = [0, 0, 0];
       reference = 0.05;
       warm = 0; silent = false;
-      thinned = 0; pile = 0; piled = 0; note = null; pending = []; quietFrames = 0; calm = [1, 1, 1, 1, 1, 1, 1, 0.001]; calmFrames = 0; struck = null;
+      thinned = 0; pile = 0; piled = 0; note = null; pending = []; quietFrames = 0; calm = [1, 1, 1, 1, 1, 1, 1, 0.001]; calmFrames = 0; struck = null; lastRms = 0;
       in1 = 0; in2 = 0; out1 = 0; out2 = 0;
     }
 
@@ -208,7 +208,7 @@
     const thinRate = sampleRate / thinBy;
     const span = 512, longest = Math.ceil(thinRate / 65), shortest = Math.floor(thinRate / 1100);
     const small = new Float32Array(span), view = new Float32Array(span), nsdf = new Float32Array(longest + 2);
-    let thinned, pile, piled, note, pending, quietFrames, quietFrom, calm, calmFrames, struck, count = 0;
+    let thinned, pile, piled, note, pending, quietFrames, quietFrom, calm, calmFrames, struck, lastRms, count = 0;
     // Takes out rumble below about 60 Hz, which would hide a quiet note.
     const w = Math.tan((Math.PI * 60) / thinRate), norm = 1 / (1 + Math.SQRT2 * w + w * w);
     const turn1 = 2 * (w * w - 1) * norm, turn2 = (1 - Math.SQRT2 * w + w * w) * norm;
@@ -244,7 +244,68 @@
       if (lag === undefined || top < 0.72) return { rms: rms, midi: null };
       const a = nsdf[lag - 1], b = nsdf[lag], c = nsdf[lag + 1];
       const shift = a - 2 * b + c ? (a - c) / (2 * (a - 2 * b + c)) : 0;
-      return { rms: rms, midi: 69 + 12 * Math.log2(thinRate / (lag + shift) / 440) };
+      return { rms: rms, clear: top, midi: 69 + 12 * Math.log2(thinRate / (lag + shift) / 440) };
+    }
+
+    // ---- Which string was just plucked ----
+    // Strings that are still ringing blur the pitch, so this compares the sound before the pluck with the sound after it.
+    // What's new belongs to the new note.
+    const wide = 4096, slice = 1536;
+    const older = new Float32Array(wide); // the last third of a second, at the thinned rate
+    const wideRe = new Float32Array(wide), wideIm = new Float32Array(wide);
+    const wideCos = new Float32Array(wide / 2), wideSin = new Float32Array(wide / 2), wideSwap = new Uint16Array(wide), wideShape = new Float32Array(slice);
+    for (let i = 0; i < wide / 2; i++) { wideCos[i] = Math.cos((2 * Math.PI * i) / wide); wideSin[i] = -Math.sin((2 * Math.PI * i) / wide); }
+    for (let i = 1; i < wide; i++) wideSwap[i] = (wideSwap[i >> 1] >> 1) | (i & 1 ? wide / 2 : 0);
+    for (let i = 0; i < slice; i++) wideShape[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / slice);
+    const before = new Float32Array(wide / 2), after = new Float32Array(wide / 2), fresh = new Float32Array(wide / 2);
+    // Both spectra come out of one transform, because this runs where the sound is made and has to be quick.
+    function compare(ago) {
+      wideRe.fill(0); wideIm.fill(0);
+      for (let i = 0; i < slice; i++) {
+        const to = wideSwap[i], from = thinned - slice + i + wide * 2;
+        wideRe[to] = older[(from - ago) % wide] * wideShape[i];
+        wideIm[to] = older[from % wide] * wideShape[i];
+      }
+      for (let half = 1; half < wide; half *= 2) {
+        const step = wide / 2 / half;
+        for (let start = 0; start < wide; start += half * 2) {
+          for (let k = 0; k < half; k++) {
+            const a = start + k, b = a + half, c = wideCos[k * step], n = wideSin[k * step];
+            const x = wideRe[b] * c - wideIm[b] * n, y = wideRe[b] * n + wideIm[b] * c;
+            wideRe[b] = wideRe[a] - x; wideIm[b] = wideIm[a] - y; wideRe[a] += x; wideIm[a] += y;
+          }
+        }
+      }
+      for (let i = 1; i < wide / 2; i++) {
+        const j = wide - i, sumRe = wideRe[i] + wideRe[j], lessRe = wideRe[i] - wideRe[j], sumIm = wideIm[i] + wideIm[j], lessIm = wideIm[i] - wideIm[j];
+        before[i] = Math.sqrt(sumRe * sumRe + lessIm * lessIm); after[i] = Math.sqrt(sumIm * sumIm + lessRe * lessRe);
+      }
+    }
+    // "ago" is how many thinned samples have passed since the pluck.
+    function pluckedPitch(ago) {
+      compare(ago);
+      let most = 0;
+      for (let i = 1; i < after.length - 1; i++) {
+        fresh[i] = Math.max(0, after[i] - Math.max(before[i - 1], before[i], before[i + 1]));
+        most = Math.max(most, fresh[i]);
+      }
+      if (!most) return null;
+      const at = function (frequency) {
+        const place = (frequency * wide) / thinRate, i = Math.floor(place);
+        return i + 1 >= fresh.length ? 0 : Math.sqrt((fresh[i] + (fresh[i + 1] - fresh[i]) * (place - i)) / most);
+      };
+      let best = null;
+      for (let midi = 38; midi <= 86; midi += 0.2) {
+        const base = 440 * Math.pow(2, (midi - 69) / 12);
+        let on = 0, off = 0, weights = 0;
+        for (let part = 1; part <= 8 && base * part < 4500; part++) {
+          const weight = Math.pow(part, -0.4), stretched = base * part * (1 + 0.00005 * part * part);
+          on += at(stretched) * weight; off += at(base * (part - 0.5)) * weight; weights += weight;
+        }
+        const score = (on - off * 0.5) / weights;
+        if (!best || score > best.score) best = { midi: midi, score: score };
+      }
+      return best;
     }
 
     const middleOf = function (list) { return list.slice().sort(function (a, b) { return a - b; })[Math.floor(list.length / 2)]; };
@@ -258,17 +319,36 @@
     }
     function tell() {
       if (!note || note.id || note.pitches.length < 4) return;
+      if (struck && Math.abs(note.time - struck.time) < 0.1) return; // wait to hear what was struck
       note.id = report(note.time, note.peak, middleOf(note.pitches));
-      struck = null; // the attack belonged to this note
     }
     function finish(time) {
       tell();
       if (note && note.id) onEnd({ id: note.id, time: quietFrames ? quietFrom : time });
       note = null;
     }
-    function begin(time, pitches, rms) {
+    function begin(time, pitches, rms, clear) {
       finish(time);
-      note = { time: time, pitches: pitches, peak: rms, low: rms, id: 0 };
+      note = { time: time, pitches: pitches, clear: clear, peak: rms, low: rms, id: 0 };
+      pending = [];
+    }
+
+    // A moment after an attack: what was it? Something struck again, a new note, a chord, or only a cough or a consonant.
+    function settle(rms, gate) {
+      const hit = struck;
+      struck = null;
+      if (rms < gate * 1.5 || rms < hit.rms * 0.35) return;
+      const plucked = pluckedPitch(thinned - hit.sample);
+      const midi = plucked && plucked.score > 0.3 ? plucked.midi : undefined;
+      const followed = note && note.pitches.length >= 4 ? middleOf(note.pitches) : null;
+      const agrees = followed !== null && midi !== undefined && Math.abs(followed - midi) < 0.75;
+      const starting = note && !note.id && Math.abs(note.time - hit.time) < 0.1;
+      if (starting && followed !== null && middleOf(note.clear) > 0.95) return; // one clean pitch needs no second opinion
+      if (agrees && (starting || hit.rms < hit.before * 1.25)) return; // the pitch follower has it already
+      if (midi === undefined && note && (note.id || followed !== null)) return;
+      if (starting) note = null;
+      finish(hit.time);
+      note = { time: hit.time, pitches: [], peak: hit.rms, low: rms, id: report(hit.time, hit.rms, midi), held: true };
       pending = [];
     }
 
@@ -282,15 +362,12 @@
     // A new note is a new pitch that holds, a string struck again, or a sound that starts again after a gap or a dip.
     function follow(time) {
       const now = pitchOf();
+      lastRms = now.rms;
       const gate = Math.max(0.0007, roomLevel(now.rms) * 2);
       const voiced = now.midi !== null && now.rms > gate;
-      // A chord has no single pitch, but its rhythm still counts. A cough or a consonant has died away by now.
-      if (struck && time - struck.time > 0.13) {
-        if (now.rms > gate * 1.5 && now.rms > struck.rms * 0.35 && (!note || !note.id)) { pending = []; note = { time: struck.time, pitches: [], peak: struck.rms, low: now.rms, id: report(struck.time, struck.rms), chord: true }; }
-        struck = null;
-      }
       if (struck) struck.rms = Math.max(struck.rms, now.rms);
-      if (note && note.chord) {
+      if (struck && time - struck.time > 0.13) settle(now.rms, gate);
+      if (note && note.held) {
         if (now.rms > Math.max(gate, note.peak * 0.12)) { quietFrames = 0; return; }
         if (!quietFrames) quietFrom = time;
         if (++quietFrames >= 3) finish(time);
@@ -303,22 +380,22 @@
         return;
       }
       quietFrames = 0;
-      if (!note) { begin(time, [now.midi], now.rms); return; }
+      if (!note) { begin(time, [now.midi], now.rms, [now.clear]); return; }
       note.low = Math.min(note.low, now.rms);
       const again = note.low < note.peak * 0.5 && now.rms > note.low * 1.7; // the same note sung again
-      if (Math.abs(now.midi - middleOf(note.pitches)) > 0.75) pending.push({ midi: now.midi, time: time, rms: now.rms }); else pending = [];
+      if (Math.abs(now.midi - middleOf(note.pitches)) > 0.75) pending.push({ midi: now.midi, clear: now.clear, time: time }); else pending = [];
       if (pending.length >= 6 && pending.every(function (x) { return Math.abs(x.midi - pending[pending.length - 1].midi) < 0.8; })) {
-        const pitches = pending.map(function (x) { return x.midi; });
+        const pitches = pending.map(function (x) { return x.midi; }), clear = pending.map(function (x) { return x.clear; });
         // The first moments of a pluck or a scoop can read as another pitch. That's one note settling, not two.
-        if (!note.id && pending[0].time - note.time < 0.1) { note.pitches = pitches; pending = []; } else begin(pending[0].time, pitches, now.rms);
-      } else if (again) begin(time, [now.midi], now.rms);
-      else if (!pending.length) { note.pitches.push(now.midi); note.peak = Math.max(note.peak, now.rms); if (now.rms >= note.peak * 0.8) note.low = note.peak; }
+        if (!note.id && pending[0].time - note.time < 0.1) { note.pitches = pitches; note.clear = clear; pending = []; } else begin(pending[0].time, pitches, now.rms, clear);
+      } else if (again) begin(time, [now.midi], now.rms, [now.clear]);
+      else if (!pending.length) { note.pitches.push(now.midi); note.clear.push(now.clear); note.peak = Math.max(note.peak, now.rms); if (now.rms >= note.peak * 0.8) note.low = note.peak; }
       if (note.pitches.length >= 10) tell();
     }
-    // An attack while following pitch: it ends a chord, and otherwise waits to see what it turns into.
+    // An attack while following pitch waits a moment to see what it turns into.
     function attack(time) {
-      if (note && note.chord) finish(time);
-      struck = { time: time, rms: 0 };
+      if (struck) settle(struck.rms, 0);
+      struck = { time: time, sample: thinned - Math.round((baseTime + (written - baseIndex) / sampleRate - time) * thinRate), rms: 0, before: lastRms };
     }
 
     function push(block, startTimeSeconds) {
@@ -335,7 +412,7 @@
         if (options.pitch) {
           pile += x === x ? x : 0;
           if (++piled === thinBy) {
-            small[thinned % span] = steady(pile / thinBy); thinned++; pile = 0; piled = 0;
+            small[thinned % span] = older[thinned % wide] = steady(pile / thinBy); thinned++; pile = 0; piled = 0;
             // Every 10 ms. A note starts about a third of the way into the window that first hears it.
             if (thinned >= span && thinned % Math.round(thinRate / 100) === 0) follow(baseTime + (written - baseIndex) / sampleRate - (span / thinRate) * 0.35);
           }

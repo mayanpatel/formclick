@@ -44,3 +44,7 @@ test("strummed chords count for their rhythm", () => {
   assert.equal(listen(strums, 3, { loud: 0.01, plucked: true }).length, 3);
 });
 test("a quiet room is not a note", () => assert.equal(listen([], 3, { loud: 0 }).length, 0));
+test("plucked notes keep their pitch while other strings ring on", () => {
+  const notes = [52, 57, 60, 64, 62, 59, 55, 52].map((midi, index) => [0.5 + index * 0.3, 1.2, midi]);
+  assert.deepEqual(listen(notes, 4.5, { loud: 0.01, plucked: true }).map(({ midi }) => Math.round(midi)), notes.map(([, , midi]) => midi));
+});

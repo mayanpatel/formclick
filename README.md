@@ -83,6 +83,10 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 ## Version Notes
 
+### v3.10: Guitar pitches
+
+- Plucked notes show at the right height while other strings are still ringing. The app compares the sound just before and just after each pluck, so only the new string counts.
+
 ### v3.9: Hears you better
 
 - With the microphone on a voice or a single instrument, much quieter playing is heard, guitar included. Strummed chords count too, for their rhythm.
