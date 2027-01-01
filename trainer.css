@@ -65,9 +65,6 @@ main { max-width: 1180px; margin: auto; padding: 10px 32px 12px; }
 [data-mode=table] #list { flex-direction: column; gap: 4px; }
 [data-mode=table] #list button { min-height: 44px; }
 [data-mode=rudiments] #list button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 72px; font-size: 15px; }
-#six { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); }
-#six button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); background: none; }
-#six [aria-pressed=true] { background: var(--strong); color: var(--text); }
 .sets { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
 .tempo { display: flex; align-items: center; gap: 6px; }
 .tempo button { width: 48px; padding: 0; font-size: 22px; }
@@ -135,8 +132,6 @@ dialog::backdrop { background: rgb(0 0 0 / .7); }
   [data-mode=rudiments] #list { overflow-x: auto; margin: 0 -16px; padding: 2px 16px; }
   [data-mode=rudiments] #list button { flex: none; min-height: 60px; padding: 0 16px; }
   .sets { justify-content: center; }
-  #six { justify-content: center; }
-  #six span { display: none; }
   [data-mode] .controls { justify-items: center; text-align: center; }
   .controls .go { order: -1; width: 100%; }
   .controls .go button { flex: 1; }

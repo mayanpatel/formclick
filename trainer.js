@@ -4,7 +4,7 @@ const rhythmTrainer = (() => {
   "use strict";
   const page = document.getElementById("rhythm");
   const root = page.firstElementChild.attachShadow({ mode: "open" });
-  root.innerHTML = `<link rel="stylesheet" href="trainer.css?v=3.17">
+  root.innerHTML = `<link rel="stylesheet" href="trainer.css?v=3.17.1">
   <div id="app" data-mode="table" data-step="ready">
   <header><button id="leave" type="button"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M8 2 4 6 8 10"/></svg><span id="leave-to"></span></button>
     <div class="modes" role="group" aria-label="Mode"><button id="table" type="button">Table of time</button><button id="rudiments" type="button">Rudiments</button></div></header>
@@ -18,7 +18,6 @@ const rhythmTrainer = (() => {
       <p id="middle" aria-hidden="true"><b id="now"></b><span id="next"></span></p>
     </div>
     <div class="picks"><div id="list" role="group" aria-label="What to play"></div>
-      <div id="six" role="group" aria-label="How to play the sixes"><span>Sixes as</span><button type="button" data-six="single">16th-note triplets</button><button type="button" data-six="paradd">Paradiddle-diddle</button></div>
     </div>
     <div class="controls">
       <div class="go"><button id="start" type="button" class="main">Start</button><button id="hear" type="button">Hear it</button></div>
@@ -59,12 +58,12 @@ const rhythmTrainer = (() => {
 
   // ---- What's kept on this device ----
   const store = "formclick-rhythm-trainer-v1";
-  const kept = { mode: "table", bpm: 70, table: "all", rudiments: "para", six: "single", allBars: 2, oneBars: 4, count: "" };
+  const kept = { mode: "table", bpm: 70, table: "all", rudiments: "para", allBars: 2, oneBars: 4, count: "" };
   try { Object.assign(kept, JSON.parse(localStorage.getItem(store))); } catch { /* private window */ }
   const keep = () => { try { localStorage.setItem(store, JSON.stringify(kept)); } catch { /* private window */ } };
   const isTable = () => kept.mode === "table";
   const isAll = () => isTable() && kept.table === "all";
-  const choices = () => (isTable() ? T.TABLE.map((item) => (item.id === "6" ? { ...item, pat: kept.six === "single" ? "RL" : "RLRRLL" } : item)) : T.RUDIMENTS);
+  const choices = () => (isTable() ? T.TABLE : T.RUDIMENTS);
   const chosen = () => (isAll() ? choices() : [choices().find(({ id }) => id === kept[kept.mode]) || choices()[0]]);
   const bars = () => (isAll() ? kept.allBars : kept.oneBars);
 
@@ -462,7 +461,7 @@ const rhythmTrainer = (() => {
     $("start").textContent = busy ? "Stop" : "Start";
     $("hear").disabled = busy;
     ["slower", "faster", "bars", "count", "match"].forEach((id) => { $(id).disabled = busy; });
-    all("#list button, #six button, .modes button").forEach((each) => { each.disabled = busy; });
+    all("#list button, .modes button").forEach((each) => { each.disabled = busy; });
     $("mic").hidden = !mic;
     $("recheck").hidden = !delay || busy;
     $("mic-off").hidden = busy;
@@ -475,8 +474,6 @@ const rhythmTrainer = (() => {
     $("list").innerHTML = [...every, ...choices()].map((item) => `<button type="button" data-id="${item.id}" aria-label="${item.name || item.short}" aria-pressed="${kept[kept.mode] === item.id}">${isTable() ? `${item.n ? glyph(item.n) : ""}<span>${item.short}</span><span class="num">${item.num || item.n}</span>` : `<span class="pat">${item.pat}</span><span>${item.name}</span>`}</button>`).join("");
     const picked = root.querySelector("#list [aria-pressed=true]");
     if (picked) $("list").scrollLeft = picked.offsetLeft - ($("list").clientWidth - picked.offsetWidth) / 2; // the row scrolls on a phone
-    $("six").hidden = !isTable() || !["all", "6"].includes(kept.table);
-    all("[data-six]").forEach((each) => each.setAttribute("aria-pressed", String(each.dataset.six === kept.six)));
     $("bpm").textContent = kept.bpm;
     $("bars-label").textContent = isAll() ? "Bars of each" : "Bars to play";
     $("bars").innerHTML = (isAll() ? [1, 2, 4] : [2, 4, 8, 16]).map((count) => `<option${count === bars() ? " selected" : ""}>${count}</option>`).join("");
@@ -498,7 +495,6 @@ const rhythmTrainer = (() => {
   $("table").addEventListener("click", () => change({ mode: "table" }));
   $("rudiments").addEventListener("click", () => change({ mode: "rudiments" }));
   $("list").addEventListener("click", ({ target }) => { const id = target.closest("button")?.dataset.id; if (id) { change({ [kept.mode]: id }); root.querySelector(`#list [data-id="${id}"]`).focus({ preventScroll: true }); } });
-  $("six").addEventListener("click", ({ target }) => { if (target.dataset.six) change({ six: target.dataset.six }); });
   $("slower").addEventListener("click", () => change({ bpm: Math.max(SLOW, kept.bpm - 5) }));
   $("faster").addEventListener("click", () => change({ bpm: Math.min(FAST, kept.bpm + 5) }));
   $("bars").addEventListener("change", () => change({ [isAll() ? "allBars" : "oneBars"]: Number($("bars").value) }));
