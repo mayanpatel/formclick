@@ -26,7 +26,9 @@
     if (entry.who === "you") {
       const pitches = entry.hits.map(({ midi }) => midi).filter((midi) => midi !== undefined);
       const [low, high] = [Math.min(...pitches), Math.max(...pitches)];
-      return entry.hits.map(({ at, colour, midi, level = 0.6, db, length, open }) => ({ at: Math.max(0, at), length: open && live < Infinity ? Math.max(0.1, live - at) : length, midi, y: midi === undefined ? LANE[colour] : high === low ? 0.5 : (high - midi) / (high - low), loud: db !== undefined ? db > -24 : level > 0.5 }));
+      const rowOf = (drum) => DRUM_ROWS.indexOf(drum) / (DRUM_ROWS.length - 1);
+      // A cymbal heard with a drum gets its own mark.
+      return entry.hits.flatMap((hit) => (hit.also ? [hit, { ...hit, drum: hit.also }] : [hit])).map(({ at, colour, drum, midi, level = 0.6, db, length, open }) => ({ at: Math.max(0, at), length: open && live < Infinity ? Math.max(0.1, live - at) : length, midi, y: drum ? rowOf(drum) : midi === undefined ? LANE[colour] : high === low ? 0.5 : (high - midi) / (high - low), loud: db !== undefined ? db > -24 : level > 0.5 }));
     }
     if (entry.marks?.of === entry.notes) return entry.marks;
     const notes = entry.notes || [];
@@ -385,8 +387,12 @@
   const improved = make("button", { type: "button", className: "improved-switch", role: "switch", ariaLabel: "Improved note recognition" },
     make("span", { className: "row-name" }, make("b", {}, "Improved note recognition"), improvedSaid), make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
   improved.addEventListener("click", () => { trading.set("engine", trading.options.engine === "base" ? "improved" : "base"); refresh(); });
+  const kitName = make("b"), kitSaid = make("small");
+  const kit = make("button", { type: "button", className: "kit-row", ariaHasPopup: "dialog" }, make("span", { className: "row-name" }, kitName, kitSaid), icon(CHEV));
+  kit.addEventListener("click", () => myKit.open());
+  myKit.listen(() => refresh());
   const CHECKING = { loading: "Getting ready. The base engine is listening until then", ready: "Each note is checked just after you play it", slow: "This device can't keep up, so the base engine is listening", failed: "It couldn't load, so the base engine is listening. It tries again when you press play" };
-  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, improved, slowNote(), troubleNote());
+  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, improved, kit, slowNote(), troubleNote());
   const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
   const replies = make("div", { className: "stack" },
     chip("What they pick up on", () => [["idea", "One motif I played"], ["shape", "My overall shape"]], option("follow").get, option("follow").put), want);
@@ -412,6 +418,9 @@
     playing.hidden = partner.get() === "band"; // nobody solos, so there's no style to set
     voice.hidden = trading.options.listen !== "mic";
     improved.hidden = voice.hidden || trading.options.voice !== "instrument";
+    kit.hidden = voice.hidden || trading.options.voice !== "drums";
+    kitName.textContent = myKit.has() ? "My kit" : "Learn my kit";
+    kitSaid.textContent = myKit.has() ? `${myKit.count()} drums and cymbals learned. Try it or change it` : "Play each drum twice, so the band knows which one you hit";
     improved.setAttribute("aria-checked", String(trading.options.engine !== "base"));
     improvedSaid.textContent = trading.options.engine === "base" ? "Off, so the base engine is listening. It hears fewer notes, but it's easier on your device" : CHECKING[trading.checking()] || "Gets ready when you press play";
     // Carrying on the shape of a turn decides the reply by itself.
@@ -575,7 +584,7 @@
     paintChart();
     const level = trading.level();
     const note = trading.hearing();
-    const name = note?.midi !== undefined ? noteName(note.midi) : "";
+    const name = note?.midi !== undefined ? noteName(note.midi) : trading.drumNow();
     if (heardName.textContent !== name) heardName.textContent = name;
     meters.forEach((node) => [...node.children].forEach((bar, index) => bar.classList.toggle("on", level * 8 > index)));
   };

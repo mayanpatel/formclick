@@ -30,7 +30,7 @@
     blocks.forEach(({ block }) => { sound.set(block, at); at += block.length; });
     const zero = blocks[0].time - turn.delay;
     // In seconds from the start of the recording.
-    const notes = turn.hits.filter(({ when }) => when !== undefined).map(({ when, until, midi, colour }) => ({ at: Math.max(0, when - zero), length: until ? until - when : 0.3, midi, colour }));
+    const notes = turn.hits.filter(({ when }) => when !== undefined).map(({ when, until, midi, colour, drum, also }) => ({ at: Math.max(0, when - zero), length: until ? until - when : 0.3, midi, colour, drum, also }));
     last = { start: turn.start, bars: turn.bars, sound, rate: turn.rate, notes, name: `formclick-${turn.voice}-${turn.bpm}bpm-${turn.bars}bars.wav` };
     changed();
   }
@@ -73,10 +73,12 @@
   function playHeard({ piano, drums }) {
     const audio = open("heard");
     const zero = audio.currentTime + 0.1;
-    last.notes.forEach(({ at, length, midi, colour }) => {
+    last.notes.forEach(({ at, length, midi, colour, drum, also }) => {
       if (midi === undefined || !piano) {
-        const hit = drums?.[{ low: "kick", mid: "snare", high: "ride" }[colour] || "snare"]?.[0];
-        if (hit) sample(audio, hit, zero + at, { level: 0.6 });
+        [drum || { low: "kick", mid: "snare", high: "ride" }[colour] || "snare", also].forEach((name) => {
+          const hit = drums?.[name]?.[0];
+          if (hit) sample(audio, hit, zero + at, { level: 0.6 });
+        });
         return;
       }
       const note = Math.round(midi);

@@ -1,5 +1,5 @@
 // Works out what to play back to someone. It takes the hits from their turn, finds the idea in them and picks a way to answer.
-// Rhythm, loudness and rough brightness are all it knows. It never needs their notes.
+// Rhythm, loudness and rough brightness are all it needs. Notes, or the names of their drums, help when they're known.
 (function (root) {
   "use strict";
   const { offBeat } = root.FormClickWalking || require("./walking.js");
@@ -42,6 +42,10 @@
     return { miss, places };
   };
 
+  // How high a hit sounds: bass drum, floor tom, snare, high tom, cymbals. Without a drum's name, how bright it was has to do.
+  const HEIGHT = { kick: 0, ltom: 0.5, snare: 1, cross: 1, htom: 1.4, ride: 2, crash: 2, pedal: 2 };
+  const heightOf = ({ drum, colour }) => HEIGHT[drum] ?? { low: 0, mid: 1, high: 2 }[colour];
+
   // hits: [{ at, db or level, colour }], with "at" in beats from the start of their turn. "late" is how many seconds behind
   // the hits have been arriving, learned from earlier turns, so nobody has to calibrate anything. Until it's "settled" the search is wider.
   function hear(hits, { bars, beatsPerBar = 4, bpm, straight = false, late = 0, settled = false }) {
@@ -64,11 +68,14 @@
       const spot = best.places[index];
       if (spot.beat < 0 || spot.beat >= total) return;
       const key = `${spot.beat}${spot.part}`;
-      const note = { ...spot, force: loudness[index] / top, loud: loudness[index] > usual * 1.25 || (spot.part === "&" && loudness[index] > usual * 1.12), colour: hit.colour || "mid", midi: hit.midi };
+      const note = { ...spot, force: loudness[index] / top, loud: loudness[index] > usual * 1.25 || (spot.part === "&" && loudness[index] > usual * 1.12), colour: hit.colour || "mid", midi: hit.midi, drum: hit.drum, also: hit.also };
       if (!seen.has(key) || seen.get(key).force < note.force) seen.set(key, note);
     });
     const value = { "": 0, e: 0.25, t: 0.333, i: 0.5, "&": 0.62, T: 0.667, a: 0.75 };
-    const notes = [...seen.values()].sort((a, b) => a.beat + value[a.part] - b.beat - value[b.part]);
+    // The hi-hat foot keeps time underneath, so it isn't part of what they said unless it's all they played.
+    const all = [...seen.values()];
+    const said = all.filter(({ drum }) => drum !== "pedal");
+    const notes = (said.length ? said : all).sort((a, b) => a.beat + value[a.part] - b.beat - value[b.part]);
     const inBar = (bar) => notes.filter(({ beat }) => Math.floor(beat / beatsPerBar) === bar).map((note) => ({ ...note, beat: note.beat - bar * beatsPerBar }));
     const measures = Array.from({ length: bars }, (_, bar) => inBar(bar));
 
@@ -94,7 +101,6 @@
 
   // A line for one note at a time: at most two notes a beat unless they played triplets, loudest first, and rising when their sound gets brighter.
   function toLine(bar) {
-    const rank = { low: 0, mid: 1, high: 2 };
     const beats = new Map();
     bar.forEach((note) => { beats.set(note.beat, [...(beats.get(note.beat) || []), note]); });
     const kept = [...beats.values()].flatMap((list) => (list.length <= 3 && !list.some(({ part }) => "eia".includes(part) && part) ? list
@@ -104,7 +110,7 @@
       const before = kept[index - 1];
       // A sung or played note says which way the line went. Otherwise brighter sounds go up.
       const sung = note.midi !== undefined;
-      const step = !before ? 0 : sung ? Math.round(note.midi) - Math.round(before.midi) : rank[note.colour] - rank[before.colour];
+      const step = !before ? 0 : sung ? Math.round(note.midi) - Math.round(before.midi) : heightOf(note) - heightOf(before);
       if (!step && index % 3 === 0) up = !up;
       return { ...note, tune: note.midi, move: !before ? "*" : step > 0 ? "+" : step < 0 ? "-" : sung ? "=" : up ? "+" : "-" };
     });
@@ -129,13 +135,12 @@
 
   // ---- Carrying on the shape of the whole turn ----
   const average = (list) => list.reduce((sum, value) => sum + value, 0) / Math.max(1, list.length);
-  const rankOf = { low: 0, mid: 1, high: 2 };
   // What each bar had: how many notes, how hard and how high (in semitones if they sang, else by how bright the sound was).
   function shapeOf(heard) {
     const sung = heard.notes.some(({ midi }) => midi !== undefined);
     let height = 0;
     const bars = heard.measures.map((bar) => {
-      if (bar.length) height = average(bar.map((note) => (sung ? note.midi : rankOf[note.colour] * 3)));
+      if (bar.length) height = average(bar.map((note) => (sung ? note.midi : heightOf(note) * 3)));
       return { count: bar.length, force: bar.length ? average(bar.map(({ force }) => force)) : 0, height };
     });
     const half = Math.ceil(bars.length / 2);

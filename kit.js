@@ -85,7 +85,7 @@
       if (!best) return null;
       const found = { drum: best.sound.drum, also: null };
       if (best.sound.cymbal) return found;
-      let closest = best.distance - 0.05; // a second sound has to make it clearly closer
+      let closest = best.distance - 0.1; // a second sound has to make it clearly closer. Chosen on 12 kits, not one.
       sounds.forEach(function (sound) {
         if (!sound.cymbal) return;
         for (let db = -24; db <= 30; db += 3) {
@@ -99,7 +99,35 @@
     };
   }
 
-  const api = { describe: describe, createMatcher: createMatcher, NEEDS: NEEDS };
+  // Keeps the last few seconds of sound, so a hit can be described once enough has followed it.
+  // Give it every block of sound, and the time it began. after() runs its function once that many seconds have followed a moment.
+  function createEar(rate) {
+    const size = 1 << 18, kept = new Float32Array(size);
+    let written = 0, anchor = { time: 0, index: 0 }, waiting = [];
+    const timeOf = function (index) { return anchor.time + (index - anchor.index) / rate; };
+    const sampleOf = function (time) { return anchor.index + Math.round((time - anchor.time) * rate); };
+    const read = function (i) { return i < 0 || i >= written || i < written - size ? 0 : kept[i % size]; };
+    const loudest = function (from, to) { let peak = 0; for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(read(i))); return peak; };
+    return {
+      sound: function (block, time) {
+        // Sound can arrive with small gaps, so the time of each sample is worked out afresh.
+        if (!written || Math.abs(time - timeOf(written)) > 0.0005) anchor = { time: time, index: written };
+        for (let i = 0; i < block.length; i++) kept[(written + i) % size] = block[i];
+        written += block.length;
+        const now = timeOf(written), due = waiting.filter(function (each) { return each.time < now; });
+        waiting = waiting.filter(function (each) { return each.time >= now; });
+        due.forEach(function (each) { each.then(); });
+      },
+      after: function (time, seconds, then) { waiting.push({ time: time + seconds, then: then }); },
+      now: function () { return written ? timeOf(written) : 0; },
+      describe: function (sample) { return describe(read, sample, rate); },
+      sampleOf: sampleOf,
+      // A new hit is clearly louder than what was there just before. The last one still ringing isn't.
+      isFresh: function (sample) { return loudest(sample, sample + Math.round(0.03 * rate)) > 2 * loudest(sample - Math.round(0.06 * rate), sample - Math.round(0.004 * rate)); },
+    };
+  }
+
+  const api = { describe: describe, createMatcher: createMatcher, createEar: createEar, NEEDS: NEEDS };
   root.FormClickKit = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

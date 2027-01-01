@@ -975,7 +975,12 @@
   }
 
   // ---- Drums ----
-  const asHit = ({ beat, part, loud, colour }) => ({ beat, part, roll: 0, accent: false, hits: [{ drum: { low: "kick", mid: "snare", high: "ride" }[colour], loud: loud || colour !== "mid" }] });
+  // If the app knows their kit, the same drum comes back. Otherwise it's a guess from how bright the hit was.
+  const asHit = ({ beat, part, loud, colour, drum, also }) => {
+    const name = drum || { low: "kick", mid: "snare", high: "ride" }[colour];
+    const hits = [{ drum: name, loud: loud || !["snare", "htom", "ltom", "pedal"].includes(name) }];
+    return { beat, part, roll: 0, accent: false, hits: also ? [...hits, { drum: also, loud: true }] : hits };
+  };
   function buildDrumSolo({ style, words, bars, beatsPerBar, turn, seed, bpm, straight, chance, feel, shape, reply, lean, some }) {
     const pair = Math.floor(turn / 2);
     const answering = turn % 2 === 1;
