@@ -41,6 +41,12 @@
     return node;
   }
 
+  // On a short screen the whole window scrolls, not only the list.
+  function toTop() {
+    $("library-list").scrollTop = 0;
+    dialog.scrollTop = 0;
+  }
+
   function renderRow(item) {
     const row = button("", () => {
       applySongPreset(item.key);
@@ -77,7 +83,7 @@
     const found = matches();
     const count = (tab) => (tab === "all" ? found.length : found.filter((item) => item.group === tab).length);
     $("library-tabs").replaceChildren(...tabs.map(([tab, name]) => {
-      const node = button(`${name} ${count(tab).toLocaleString("en-GB")}`, () => { view.tab = tab; view.limit = 60; render(); $("library-list").scrollTop = 0; }, "library-tab");
+      const node = button(`${name} ${count(tab).toLocaleString("en-GB")}`, () => { view.tab = tab; view.limit = 60; render(); toTop(); }, "library-tab");
       node.setAttribute("aria-pressed", String(view.tab === tab));
       return node;
     }));
@@ -154,7 +160,7 @@
     try { data = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); } catch (error) { /* reported by runImport */ }
     runImport(data, file.name);
   });
-  $("library-search").addEventListener("input", () => { view.limit = 60; render(); $("library-list").scrollTop = 0; });
+  $("library-search").addEventListener("input", () => { view.limit = 60; render(); toTop(); });
   $("library-search").addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault(); // or the same key press reopens the list from the song button
@@ -179,6 +185,7 @@
     buildIndex();
     render();
     dialog.showModal();
-    $("library-list").focus();
+    dialog.scrollTop = 0;
+    $("library-list").focus({ preventScroll: true });
   }));
 }

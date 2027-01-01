@@ -3693,6 +3693,17 @@ function bindEvents() {
   document.querySelector(".app-shell").addEventListener("change", persistAppState);
 }
 
+// The first time someone opens the app, Play gives them a tune with a bass and piano. They're the drummer, so the drums wait in the Mixer.
+// Anyone who has been here before keeps what they had.
+function startWithBand() {
+  applySongPreset("std-all-of-me");
+  els.bassStyle.value = "walking";
+  els.rootEditEnabled.checked = true;
+  state.pianoEnabled = true;
+  renderCustomRootLabels();
+  renderPosition();
+}
+
 async function init() {
   setRuntimeStatus("Ready");
   samplesArrive("FormClickBassSamples", "bass-samples.js").then(loadBassSamples);
@@ -3715,11 +3726,7 @@ async function init() {
   }
 
   if (!restored) {
-    setSongPresetDisplay(null);
-    renderSectionLoopOptions();
-    renderTradingModeOptions();
-    renderFormGrid();
-    renderPosition();
+    startWithBand();
   }
 
   syncSongEditorFromCurrent();

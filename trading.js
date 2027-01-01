@@ -4,6 +4,8 @@ const trading = (() => {
   const key = "formclick-trade-v1";
   const saved = (() => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } })();
   const options = { listen: "tap", voice: "drums", engine: "improved", follow: "idea", want: "auto", styles: {}, feel: {}, dropped: ["drums"], ...saved };
+  // Nobody is asked how they play twice. Settings saved before the app asked count as an answer.
+  options.chosen = saved.chosen ?? "listen" in saved;
   if (options.voice === "notes") options.voice = "instrument"; // before voice and instrument were told apart
   delete options.improved; // it was off by default at first, so this never said whether anyone chose that
   const save = () => { try { localStorage.setItem(key, JSON.stringify(options)); } catch { /* private window */ } };
@@ -360,6 +362,19 @@ const trading = (() => {
   };
   let trouble = "";
   let opening = 0;
+  // Listens without playing, to check it hears them before the music starts. Gives back a way to stop, or throws what went wrong.
+  async function tryMic(voice, { onHit, onLevel, onEnded }) {
+    const audio = new (getAudioContextConstructor())();
+    const close = () => audio.close().catch(() => {});
+    audio.resume().catch(() => {}); // while the tap still counts
+    try {
+      const opened = await window.FormClickListening.openMicrophone(audio, { onOnset: onHit, onLevel, onEnded: () => { close(); onEnded(); }, pitch: voice !== "drums", voice: voice === "voice" });
+      return () => { opened.stop(); close(); };
+    } catch (error) {
+      close();
+      throw error;
+    }
+  }
   async function openMic() {
     const audio = state.audioContext;
     if (!audio || mic || options.listen !== "mic") return;
@@ -407,6 +422,7 @@ const trading = (() => {
   }
   function set(name, value) {
     options[name] = value;
+    if (name === "listen") options.chosen = true;
     save();
     if (name === "listen" || name === "voice" || name === "engine") {
       closeMic();
@@ -453,7 +469,7 @@ const trading = (() => {
   function clear() { log = new Map(); ready = new Map(); changed("song"); }
 
   const hearing = () => (sounding ? sounding.heard : null);
-  return { options, set, hearing, drumNow, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn,
+  return { options, set, tryMic, hearing, drumNow, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn,
     markBeat, now, tap, started, stopped, clear, log: () => log, level: () => (mic ? level : 0), trouble: () => trouble || (unheard ? "Nothing was heard on your turn. Try playing closer to the microphone." : ""), isExample,
     // The device can't keep up with improved recognition, so the base engine is worth suggesting.
     struggling: () => isImproved() && !keepTrying && noteCheck.state() === "slow", carryOn: () => { keepTrying = true; changed("options"); },

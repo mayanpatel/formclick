@@ -317,3 +317,25 @@
 }
 @media (min-width: 561px) and (max-width: 720px) { .player .control-layout .bar-buttons { grid-template-columns: repeat(5, minmax(0, 1fr)); } .player .bar-buttons .fold .unit { display: none; } }
 @media (max-width: 360px) { .player .bar-buttons .fold .chev { display: none; } }
+
+/* How will you play? Then a check that it hears you */
+.ask { display: grid; gap: 10px; }
+.page .ask .ask-title { color: var(--text); font-size: 1.25rem; font-weight: 600; outline: none; }
+.ask .note { font-size: 0.9375rem; }
+.ask-body { display: grid; gap: 8px; }
+.page .ask-way { display: flex; min-height: 60px; align-items: center; gap: 14px; padding: 8px 14px; border: 1px solid transparent; background: var(--soft); color: var(--muted); font: inherit; text-align: start; cursor: pointer; }
+.page .ask-way:hover { border-color: var(--gold); }
+.ask-way .pic { flex: none; color: var(--gold); }
+.ask-way b { color: var(--text); font-weight: 600; }
+.ask-way small { font-size: 0.875rem; }
+.page .ask .secondary-button { min-height: 52px; }
+.page .ask .secondary-button.is-main { border-color: var(--gold); background: var(--gold); color: #15120a; }
+.page .ask .text-button { min-height: 44px; }
+.ask-level { height: 12px; border-radius: 6px; background: #2c302b; overflow: hidden; }
+.ask-level i { display: block; height: 100%; background: var(--blue); transform: scaleX(0); transform-origin: left; transition: transform 80ms linear; }
+.page .check-mic { justify-self: start; min-height: 44px; padding: 0; }
+
+/* While the chart scrolls on a narrow screen, whose turn it is stays under the player bar */
+@media (max-width: 999px) {
+  .is-playing:not(.trade-off) .trade-row { position: sticky; z-index: 19; top: calc(var(--band, 110px) + env(safe-area-inset-top)); margin-inline: -4px; padding: 6px 4px; background: #111111; }
+}
