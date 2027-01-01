@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="styles.css?v=3.13">
     <link rel="stylesheet" href="library.css?v=3.16">
     <link rel="stylesheet" href="player.css?v=3.13">
-    <link rel="stylesheet" href="trade.css?v=3.16">
+    <link rel="stylesheet" href="trade.css?v=3.17">
     <link rel="stylesheet" href="tour.css?v=3.13">
   </head>
   <body class="page player loading">
@@ -22,7 +22,7 @@
       <section class="status-band" aria-label="Player">
         <button id="start-stop" class="transport-button" type="button" aria-label="Start metronome" aria-keyshortcuts="Space"><span class="play-icon" aria-hidden="true"><svg class="go" viewBox="0 0 20 20" fill="currentColor"><path d="M5 2.500v15L18 10z"/></svg><svg class="halt" viewBox="0 0 20 20" fill="currentColor"><path d="M4 4h12v12H4z"/></svg></span><span id="transport-label" class="sr-only">Start</span></button>
         <div class="tune"><h2 class="tune-title"><button id="song-button" class="song-title" type="button" data-open-library aria-haspopup="dialog" aria-describedby="song-label"><span id="song-button-title">Custom</span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></h2><span id="song-label" hidden>Change song</span><select id="song-preset" hidden></select><p class="where"><b id="where-now"></b> <span id="where-next"></span></p></div>
-        <div class="bar-buttons"><button class="fold" type="button" data-fold="tempo" aria-expanded="false" aria-controls="tempo-panel"><span class="chip-said"><strong data-bpm>140</strong><span class="unit">BPM</span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button class="fold" type="button" data-fold="setup" aria-expanded="false" aria-controls="setup-panel">Set up<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button class="fold" type="button" data-fold="mixer" aria-expanded="false" aria-controls="mixer-panel">Mixer<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button id="trade-button" class="fold trade-button" type="button" aria-expanded="false">Trade</button></div>
+        <div class="bar-buttons"><button class="fold" type="button" data-fold="tempo" aria-expanded="false" aria-controls="tempo-panel"><span class="chip-said"><strong data-bpm>140</strong><span class="unit">BPM</span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button class="fold" type="button" data-fold="setup" aria-expanded="false" aria-controls="setup-panel">Set up<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button class="fold" type="button" data-fold="mixer" aria-expanded="false" aria-controls="mixer-panel">Mixer<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button id="trade-button" class="fold trade-button" type="button" aria-expanded="false">Trade</button><button id="rhythm-button" class="fold trade-button" type="button" aria-haspopup="dialog">Rhythm</button></div>
         <div id="beat-strip" class="beat-strip" aria-hidden="true"></div>
       </section>
       <section class="control-layout" aria-label="Metronome controls">
@@ -201,6 +201,8 @@
       <input id="library-file" type="file" hidden>
     </dialog>
 
+    <dialog id="rhythm" class="rhythm" aria-label="Rhythm trainer"><div></div></dialog>
+
     <dialog id="format-dialog" class="library format-dialog" aria-labelledby="format-title">
       <div class="library-head">
         <h2 id="format-title">File format</h2>
@@ -289,12 +291,14 @@
     <script src="trading.js?v=3.16"></script>
     <script src="kit.js?v=3.14"></script>
     <script src="kit-view.js?v=3.15"></script>
-    <script src="my-kit.js?v=3.15"></script>
+    <script src="my-kit.js?v=3.17"></script>
     <script src="app.js?v=3.16"></script>
     <script src="library-ui.js?v=3.16"></script>
     <script src="player.js?v=3.16"></script>
-    <script src="trade-ui.js?v=3.16"></script>
-    <script src="tour.js?v=3.13"></script>
+    <script src="trade-ui.js?v=3.17"></script>
+    <script src="trainer-timing.js?v=3.17"></script>
+    <script src="trainer.js?v=3.17"></script>
+    <script src="tour.js?v=3.17"></script>
     <script>document.body.classList.remove("loading");</script>
     <script async fetchpriority="low" src="bass-samples.js?v=3.16"></script>
     <script async fetchpriority="low" src="piano-samples.js?v=3.13"></script>

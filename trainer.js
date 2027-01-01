@@ -1,7 +1,57 @@
-// Rhythm trainer: plays a click, listens through the microphone, and shows how close each hit was.
-(() => {
+// The Rhythm trainer, opened by the button next to Trade: plays a click, listens through the microphone, and shows how close each hit was.
+// trainer-timing.js does the matching and the report. It lives in a shadow root, so its names and styles can't touch the rest of the app's.
+const rhythmTrainer = (() => {
   "use strict";
-  const $ = (id) => document.getElementById(id);
+  const page = document.getElementById("rhythm");
+  const root = page.firstElementChild.attachShadow({ mode: "open" });
+  root.innerHTML = `<link rel="stylesheet" href="trainer.css?v=3.17">
+  <div id="app" data-mode="table" data-step="ready">
+  <header><button id="leave" type="button"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M8 2 4 6 8 10"/></svg><span id="leave-to"></span></button>
+    <div class="modes" role="group" aria-label="Mode"><button id="table" type="button">Table of time</button><button id="rudiments" type="button">Rudiments</button></div></header>
+  <main id="trainer">
+    <div class="words">
+      <h1 id="title"></h1>
+      <p id="say" role="status"></p>
+    </div>
+    <div class="stage">
+      <svg id="stage" role="img"></svg>
+      <p id="middle" aria-hidden="true"><b id="now"></b><span id="next"></span></p>
+    </div>
+    <div class="picks"><div id="list" role="group" aria-label="What to play"></div>
+      <div id="six" role="group" aria-label="How to play the sixes"><span>Sixes as</span><button type="button" data-six="single">16th-note triplets</button><button type="button" data-six="paradd">Paradiddle-diddle</button></div>
+    </div>
+    <div class="controls">
+      <div class="go"><button id="start" type="button" class="main">Start</button><button id="hear" type="button">Hear it</button></div>
+      <div class="sets">
+        <div class="tempo"><button id="slower" type="button" aria-label="Slower">−</button><p><b id="bpm"></b><span>BPM</span></p><button id="faster" type="button" aria-label="Faster">+</button></div>
+        <label><span id="bars-label"></span><select id="bars"></select></label>
+        <label id="count-wrap"><span>Count hits on</span><select id="count"></select></label>
+      </div>
+      <button id="match" type="button" class="quiet"></button>
+      <p class="key"><i class="early"></i>Early <i class="on"></i>On time <i class="late"></i>Late</p>
+      <div id="mic" hidden><div class="meter" aria-hidden="true"><i id="level"></i></div><button id="mic-off" type="button" class="quiet">Turn microphone off</button><button id="recheck" type="button" class="quiet"></button></div>
+    </div>
+    <p class="muted only-rudiments">R and L are for you to follow. The mic hears when you hit, not which hand.</p>
+  </main>
+
+  <main id="report" hidden>
+    <div class="top"><p id="what" class="muted"></p><div class="go"><button id="back" type="button">Choose another</button><button id="worst" type="button"></button><button id="again" type="button" class="main">Go again</button></div></div>
+    <div class="finding"><h1 id="headline" tabindex="-1"></h1><dl id="figures"></dl></div>
+    <p id="caveat"></p>
+    <div id="rows"></div>
+    <p class="muted">On time means within 25 ms of the click. Each dot is one hit and the bar is your average.</p>
+    <div class="go"><button id="fours" type="button"></button></div>
+  </main>
+
+  <dialog id="setup" aria-labelledby="setup-title">
+    <h2 id="setup-title"></h2>
+    <p id="setup-say" aria-live="polite"></p>
+    <div class="meter" aria-hidden="true"><i id="setup-level"></i></div>
+    <div class="go"><button id="setup-go" type="button" class="main"></button><button id="setup-skip" type="button">Skip</button><button id="setup-close" type="button" class="quiet">Cancel</button></div>
+  </dialog>
+  </div>`;
+  const $ = (id) => root.getElementById(id);
+  const all = (selector) => root.querySelectorAll(selector);
   const T = globalThis.FormClickTiming;
   const EARLY = "early", ON = "on", LATE = "late";
   const side = (off) => (off < -T.ON_TIME ? EARLY : off > T.ON_TIME ? LATE : ON);
@@ -9,7 +59,7 @@
 
   // ---- What's kept on this device ----
   const store = "formclick-rhythm-trainer-v1";
-  const kept = { mode: "table", bpm: 70, table: "all", rudiments: "para", six: "single", allBars: 2, oneBars: 4 };
+  const kept = { mode: "table", bpm: 70, table: "all", rudiments: "para", six: "single", allBars: 2, oneBars: 4, count: "" };
   try { Object.assign(kept, JSON.parse(localStorage.getItem(store))); } catch { /* private window */ }
   const keep = () => { try { localStorage.setItem(store, JSON.stringify(kept)); } catch { /* private window */ } };
   const isTable = () => kept.mode === "table";
@@ -25,8 +75,10 @@
   async function wake() {
     if (!audio) {
       audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
-      await Promise.all(Object.entries(globalThis.FormClickSnare).map(async ([name, text]) => {
-        const buffer = await audio.decodeAudioData(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer);
+      await samplesArrive("FormClickDrumSamples", "drum-samples.js");
+      await Promise.all(Object.entries({ normal: 0.42, accent: 0.86 }).map(async ([name, hard]) => {
+        const { data } = FormClickDrumSamples.snare.find(({ v }) => v >= hard);
+        const buffer = await audio.decodeAudioData(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer);
         // MP3s begin with a little silence, which would make every note late.
         const sound = buffer.getChannelData(0);
         const peak = sound.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
@@ -57,19 +109,26 @@
 
   // ---- Microphone ----
   let mic = null;
+  let namer = null; // tells the drums apart, when the app has learned the kit
+  let visit = 0; // goes up each time the trainer closes
   let level = 0;
   let onsets = []; // every sound since the last clear, in the audio clock's time
   let delay = null; // { seconds, measured }: how long a click takes to reach the ears plus how long a hit takes to get in
   async function listen() {
     if (mic) return true;
     delay = null;
+    const mine = visit;
+    namer = myKit.has() ? myKit.createNamer(audio.sampleRate) : null;
     try {
-      mic = await window.FormClickListening.openMicrophone(audio, {
-        onOnset: heard, onLevel: (value) => { level = Math.max(level, Math.min(1, Math.sqrt(value * 2))); },
-        onEnded: () => { mic = null; delay = null; stop(); paintControls(); $("say").textContent = "The microphone stopped. Press Start to turn it on again."; }
+      const opened = await window.FormClickListening.openMicrophone(audio, {
+        onOnset: heard, onSound: (...sound) => namer?.sound(...sound), onLevel: (value) => { level = Math.max(level, Math.min(1, Math.sqrt(value * 2))); },
+        onEnded: () => { mic = null; delay = null; stop(); paintControls(); if (page.open) setup("The microphone stopped", "Press Start to turn it on again.", "Close", () => $("setup").close()); }
       });
+      if (mine !== visit) { opened.stop(); return false; } // they went back to the song first
+      mic = opened;
       return true;
     } catch (error) {
+      if (mine !== visit) return false;
       const framed = window.self !== window.top;
       const [title, text] = {
         MicrophoneDenied: ["Microphone not allowed", framed ? "If you just allowed it, press Start again. The Claude app blocks it, so open this page in your browser." : "Allow the microphone for this page in your browser's settings, then press Start again."],
@@ -84,19 +143,24 @@
   function heard(hit) {
     // A pedal creak just before a hit is replaced by the hit.
     if (hit.replaces) onsets = onsets.filter(({ time }) => hit.time - time > 0.05);
-    onsets.push({ time: hit.time, db: hit.db });
+    const onset = { time: hit.time, db: hit.db };
+    onsets.push(onset);
+    // With a kit the app has learned, hits on anything but the chosen drum are left out once they've been named.
+    if (counted()) namer?.hit(hit, ({ id, with: cymbal }) => { onset.other = ![id, cymbal].includes(counted()); if (onset.other && run?.test) score(); });
     if (run?.test) score();
   }
+  const counted = () => (myKit.drums().some(({ id }) => id === kept.count) ? kept.count : "");
 
   // ---- Sound check ----
   let setupGo = null;
   let checking = 0;
-  function setup(title, text, go, then, skip) {
+  function setup(title, text, go, then, skip, skipSays) {
     $("setup-title").textContent = title;
     $("setup-say").textContent = text;
     $("setup-go").textContent = go;
     $("setup-go").disabled = !then;
     $("setup-skip").hidden = !skip;
+    $("setup-skip").textContent = skipSays || "Skip";
     $("setup-skip").onclick = skip || null;
     $("setup-close").hidden = go === "Close";
     setupGo = then;
@@ -105,7 +169,15 @@
   }
   // Without this, the time sound takes to get out and back in would look like dragging.
   function askCheck(then, go = "Start") {
-    setup("Measure the sound delay", "It plays eight clicks and times how long they take to come back through the microphone. On speakers, just stay quiet. On headphones, hold one earcup against the microphone.", "Play the clicks", () => check(then, go), () => guess(then));
+    setup("Measure the sound delay", "It plays eight clicks and times how long they take to come back through the microphone. On speakers, just stay quiet. On headphones, hold one earcup against the microphone.", "Play the clicks", () => check(then, go), () => again(then), last && `Use ${Math.round(last * 1000)} ms again`);
+  }
+  let last = 0; // the last delay measured, while the app stays open
+  function again(then) {
+    if (!last) { guess(then); return; }
+    delay = { seconds: last, measured: true };
+    $("setup").close();
+    paintControls();
+    then();
   }
   // What the browser says its own delay is, which can be well off.
   function guess(then) {
@@ -127,7 +199,8 @@
     if (mine !== checking || !mic) return;
     const found = T.findDelay(clicks, onsets);
     if (!found) { setup("The microphone didn't hear the clicks", "Turn the sound up, or hold an earcup right against the microphone.", "Try again", () => check(then, go), () => guess(then)); return; }
-    delay = { seconds: found.delay, measured: true };
+    last = found.delay;
+    delay = { seconds: last, measured: true };
     paintControls();
     setup(`Sound delay: ${Math.round(found.delay * 1000)} ms`, go === "Start" ? "It's taken off every hit from now on. If you use headphones, put them back on. You get a count-in before you play." : "It's taken off every hit from now on.", go, () => { $("setup").close(); then(); });
     $("setup-go").focus();
@@ -139,13 +212,15 @@
   let result = null;
   async function start() {
     if (run) { finish(); return; }
+    const mine = visit;
     await wake();
-    if (!(await listen())) return;
+    if (mine !== visit || !(await listen())) return;
     if (!delay) { askCheck(begin); return; }
     begin();
   }
   async function begin() {
     await wake();
+    if (!mic || !delay) return;
     fresh();
     const spb = 60 / kept.bpm, plan = T.plan(chosen(), bars()), lead = isTable() ? 8 : 4;
     const from = audio.currentTime + 0.25;
@@ -158,7 +233,9 @@
     began();
   }
   async function hear() {
+    const mine = visit;
     await wake();
+    if (mine !== visit) return;
     fresh();
     const spb = 60 / kept.bpm, demo = T.plan(chosen(), 1), from = audio.currentTime + 0.15;
     playNotes(demo, from, spb);
@@ -172,7 +249,7 @@
   let awake = null;
   function began() {
     shown = "";
-    document.body.dataset.step = "playing";
+    $("app").dataset.step = "playing";
     navigator.wakeLock?.request("screen").then((lock) => { if (run) awake = lock; else lock.release(); }, () => {});
     paintControls();
     requestAnimationFrame(frame);
@@ -182,19 +259,19 @@
     run = null;
     awake?.release().catch(() => {});
     awake = null;
-    document.body.dataset.step = "ready";
+    $("app").dataset.step = "ready";
     shown = "";
     paintControls();
     paintReady();
   }
   function score() {
     const { spb, play, plan, lead } = run;
-    const hits = onsets.map(({ time, db }) => ({ time: time - delay.seconds - play, db }));
+    const hits = onsets.map(({ time, db, other }) => ({ time: time - delay.seconds - play, db, other }));
     if (run.leak === undefined) {
       if (hits.at(-1).time < -0.15) return;
       run.leak = T.clickLeak(Array.from({ length: lead }, (_, i) => (i - lead) * spb), hits);
     }
-    const real = hits.filter((hit) => hit.time > -0.15 && hit.time < (plan.beats - 0.25) * spb + 0.15 && !T.isLeak(hit, spb, run.leak));
+    const real = hits.filter((hit) => !hit.other && hit.time > -0.15 && hit.time < (plan.beats - 0.25) * spb + 0.15 && !T.isLeak(hit, spb, run.leak));
     const loudest = Math.max(...real.map(({ db }) => db)); // rattles and echoes are far below any real hit
     run.drowned = run.leak !== null && real.length && T.mean(real.map(({ db }) => db)) < run.leak + 10;
     Object.assign(run, T.place(plan.targets, plan.levels, real.filter(({ db }) => db > loudest - 32), spb));
@@ -208,7 +285,7 @@
     if (asked && onsets.length) score();
     stop();
     if (asked < 4) return;
-    result = { ...T.report(ended.plan, ended.off, ended.extra, asked), leak: ended.leak ?? null, drowned: ended.drowned, measured: delay?.measured, bpm: kept.bpm, all: ended.plan.levels.length > 1, item: ended.plan.levels[0].item };
+    result = { ...T.report(ended.plan, ended.off, ended.extra, asked), leak: ended.leak ?? null, drowned: ended.drowned, measured: delay?.measured, bpm: kept.bpm, whole: ended.plan.levels.length > 1, item: ended.plan.levels[0].item };
     paintReport();
   }
 
@@ -275,7 +352,7 @@
     },
     hits(item, notes) {
       const s = shape();
-      document.querySelectorAll("[data-note]").forEach((head) => { const mine = notes.find(({ note, old }) => !old && note.i === +head.dataset.note); head.setAttribute("class", mine ? side(mine.off) : "todo"); });
+      all("[data-note]").forEach((head) => { const mine = notes.find(({ note, old }) => !old && note.i === +head.dataset.note); head.setAttribute("class", mine ? side(mine.off) : "todo"); });
       return notes.map(({ note, off, old, fresh }) => { const [x, y] = sheet.at(note.i / item.n); return `<circle class="${side(off)}${old ? " faint" : ""}${fresh ? " new" : ""}" cx="${x}" cy="${y + s.mid + Math.max(-s.half / s.scale, Math.min(s.half / s.scale, off)) * s.scale}" r="7"/>`; }).join("");
     },
     sweep(item, beat) { const s = shape(), [x, y] = sheet.at(beat % 4); return `<path stroke="#f3f0e8" stroke-width="2" opacity=".6" d="M${x} ${y + 70}V${y + s.mid + s.half}"/>`; }
@@ -300,8 +377,8 @@
     const [item] = chosen();
     drawFrame(item);
     $("sweep").innerHTML = ""; $("hits").innerHTML = view().hits(item, []);
-    document.querySelectorAll(".lit").forEach((each) => each.classList.remove("lit"));
-    document.querySelectorAll("#list .current").forEach((each) => each.classList.remove("current"));
+    all(".lit").forEach((each) => each.classList.remove("lit"));
+    all("#list .current").forEach((each) => each.classList.remove("current"));
     put(isAll() ? "Table of time" : item.name, isAll() ? "From quarter notes to sevens, without stopping." : isTable() ? `Once round is ${turnOf(item) > 1 ? "the whole pattern" : "one beat"}.` : "You hear it once, get a bar of clicks, then play it.", isAll() ? "1 to 7" : String(item.n * turnOf(item)), isAll() ? "notes to a beat" : turnOf(item) > 1 ? "notes in the pattern" : item.n === 1 ? "note to a beat" : "notes to a beat", "", !isAll());
   }
   function paintRun() {
@@ -311,11 +388,11 @@
     const beat = listening ? Math.max(0, (at - run.hear) / spb) : (at - run.play) / spb;
     const place = Math.max(0, Math.min(plan.beats - 0.001, beat)), index = plan.levels.findIndex(({ to }) => place < to), { item, from } = plan.levels[index];
     drawFrame(item);
-    if (isAll()) document.querySelectorAll("#list button").forEach((each) => each.classList.toggle("current", beat >= 0 && each.dataset.id === item.id));
+    if (isAll()) all("#list button").forEach((each) => each.classList.toggle("current", beat >= 0 && each.dataset.id === item.id));
     const inBar = (place - from) % 4, bar = Math.floor((place - from) / 4);
     $("sweep").innerHTML = beat < 0 ? "" : view().sweep(item, inBar);
     const note = Math.floor(inBar * item.n + 0.001);
-    document.querySelectorAll("#stage text[data-step], #stage text[data-hand]").forEach((each) => each.classList.toggle("lit", listening && (each.dataset.hand ? +each.dataset.hand === note : +each.dataset.step === note % (item.n * turnOf(item)))));
+    all("#stage text[data-step], #stage text[data-hand]").forEach((each) => each.classList.toggle("lit", listening && (each.dataset.hand ? +each.dataset.hand === note : +each.dataset.step === note % (item.n * turnOf(item)))));
     if (listening) { if (shown !== "listen") { shown = "listen"; $("hits").innerHTML = view().hits(item, []); } put(item.name, run.test ? "Listen. You play after the count-in." : "Listen.", "Listen", run.test ? "Then you play" : ""); return; }
     if (beat < 0) {
       if (shown !== "count") { shown = "count"; $("hits").innerHTML = view().hits(item, []); }
@@ -355,10 +432,10 @@
   // ---- Report ----
   const spread = (i, seed) => { const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5; return 24 + 52 * (x - Math.floor(x)); };
   function paintReport() {
-    const { title, rows, heard: got, total, missed, extra, mean, onTime, leak, drowned, measured, all, item } = result;
+    const { title, rows, heard: got, total, missed, extra, mean, onTime, leak, drowned, measured, whole, item } = result;
     const across = (off) => 50 + (Math.max(-58, Math.min(58, off)) / 60) * 50;
     $("trainer").hidden = true; $("report").hidden = false;
-    $("what").textContent = `${all ? "Table of time" : item.name}, ${result.bpm} BPM`;
+    $("what").textContent = `${whole ? "Table of time" : item.name}, ${result.bpm} BPM`;
     $("headline").textContent = title;
     $("figures").innerHTML = [[`${Math.round(onTime * 100)}%`, "on time"], [got ? words(mean) : "–", "on average"], [missed, "missed"], [extra, "extra"]].map(([value, name]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join("");
     const notes = [];
@@ -370,10 +447,11 @@
     $("caveat").hidden = !notes.length;
     $("rows").innerHTML = `<div class="row head"><span></span><div><span>Early</span><span>On the click</span><span>Late</span></div><span>Tendency</span><span>On time</span></div>`
       + rows.map((row, seed) => `<div class="row"><div class="name">${row.item ? glyph(row.item.n) : row.hand ? `<b>${row.hand}</b>` : ""}<span>${row.name}</span></div><div class="strip" aria-hidden="true">${row.got.map((off, i) => `<i class="${side(off)}" style="left:${across(off).toFixed(2)}%;top:${spread(i, seed + 9).toFixed(1)}%"></i>`).join("")}${row.got.length ? `<b class="${row.lean < 0 ? EARLY : row.lean > 0 ? LATE : ON}" style="left:${across(row.mean).toFixed(2)}%"></b>` : ""}</div><span class="says ${row.lean < 0 ? EARLY : row.lean > 0 ? LATE : ""}">${row.got.length < 2 ? "Not heard" : row.lean ? `${row.lean < 0 ? "Rushes" : "Drags"} ${Math.round(Math.abs(row.mean))} ms` : "Steady"}</span><span>${Math.round(row.onTime * 100)}%</span></div>`).join("");
-    const worst = all ? [...rows].filter((row) => row.got.length > 1).sort((a, b) => a.onTime - b.onTime || Math.abs(b.mean) - Math.abs(a.mean))[0] : null;
+    const worst = whole ? [...rows].filter((row) => row.got.length > 1).sort((a, b) => a.onTime - b.onTime || Math.abs(b.mean) - Math.abs(a.mean))[0] : null;
     $("worst").hidden = !worst || worst.onTime > 0.95;
     if (worst) { $("worst").textContent = `Practise ${worst.item.say}`; $("worst").onclick = () => { kept.table = worst.item.id; keep(); leave(); start(); }; }
-    window.scrollTo(0, 0);
+    page.scrollTop = 0;
+    $("fours").textContent = `Now trade fours at ${result.bpm}`;
     $("headline").focus({ preventScroll: true });
   }
   function leave() { $("report").hidden = true; $("trainer").hidden = false; paint(); }
@@ -383,36 +461,48 @@
     const busy = Boolean(run);
     $("start").textContent = busy ? "Stop" : "Start";
     $("hear").disabled = busy;
-    ["slower", "faster", "bars"].forEach((id) => { $(id).disabled = busy; });
-    document.querySelectorAll("#list button, #six button, .modes button").forEach((each) => { each.disabled = busy; });
+    ["slower", "faster", "bars", "count", "match"].forEach((id) => { $(id).disabled = busy; });
+    all("#list button, #six button, .modes button").forEach((each) => { each.disabled = busy; });
     $("mic").hidden = !mic;
     $("recheck").hidden = !delay || busy;
     $("mic-off").hidden = busy;
     if (delay) $("recheck").textContent = delay.measured ? `Sound delay ${Math.round(delay.seconds * 1000)} ms. Measure again` : "Measure the sound delay";
   }
   function paint() {
-    document.body.dataset.mode = kept.mode;
+    $("app").dataset.mode = kept.mode;
     ["table", "rudiments"].forEach((id) => $(id).setAttribute("aria-pressed", String(kept.mode === id)));
-    const all = isTable() ? [{ id: "all", short: "All, in order", num: "All" }] : [];
-    $("list").innerHTML = [...all, ...choices()].map((item) => `<button type="button" data-id="${item.id}" aria-label="${item.name || item.short}" aria-pressed="${kept[kept.mode] === item.id}">${isTable() ? `${item.n ? glyph(item.n) : ""}<span>${item.short}</span><span class="num">${item.num || item.n}</span>` : `<span class="pat">${item.pat}</span><span>${item.name}</span>`}</button>`).join("");
-    const picked = document.querySelector("#list [aria-pressed=true]");
+    const every = isTable() ? [{ id: "all", short: "All, in order", num: "All" }] : [];
+    $("list").innerHTML = [...every, ...choices()].map((item) => `<button type="button" data-id="${item.id}" aria-label="${item.name || item.short}" aria-pressed="${kept[kept.mode] === item.id}">${isTable() ? `${item.n ? glyph(item.n) : ""}<span>${item.short}</span><span class="num">${item.num || item.n}</span>` : `<span class="pat">${item.pat}</span><span>${item.name}</span>`}</button>`).join("");
+    const picked = root.querySelector("#list [aria-pressed=true]");
     if (picked) $("list").scrollLeft = picked.offsetLeft - ($("list").clientWidth - picked.offsetWidth) / 2; // the row scrolls on a phone
     $("six").hidden = !isTable() || !["all", "6"].includes(kept.table);
-    document.querySelectorAll("[data-six]").forEach((each) => each.setAttribute("aria-pressed", String(each.dataset.six === kept.six)));
+    all("[data-six]").forEach((each) => each.setAttribute("aria-pressed", String(each.dataset.six === kept.six)));
     $("bpm").textContent = kept.bpm;
     $("bars-label").textContent = isAll() ? "Bars of each" : "Bars to play";
     $("bars").innerHTML = (isAll() ? [1, 2, 4] : [2, 4, 8, 16]).map((count) => `<option${count === bars() ? " selected" : ""}>${count}</option>`).join("");
+    const drums = myKit.drums();
+    $("count-wrap").hidden = !drums.length;
+    $("count").innerHTML = [{ id: "", name: "Any drum" }, ...drums].map(({ id, name }) => `<option value="${id}"${id === counted() ? " selected" : ""}>${name}</option>`).join("");
+    const song = songName(), half = state.bpm > FAST, tempo = half ? Math.round(state.bpm / 2) : state.bpm;
+    $("leave-to").textContent = song || "Back";
+    $("leave").setAttribute("aria-label", song ? `Back to ${song}` : "Back to the song");
+    $("match").hidden = tempo === kept.bpm || tempo < SLOW || tempo > FAST;
+    $("match").textContent = `Use ${tempo} BPM, ${half ? "half " : ""}${song ? `the tempo of ${song}` : "your song's tempo"}`;
+    $("match").onclick = () => { change({ bpm: tempo }); $("start").focus({ preventScroll: true }); };
     paintControls();
     paintReady();
   }
+  const SLOW = 40, FAST = 140;
+  const songName = () => songPresets[state.songPresetKey]?.title || "";
   const change = (more) => { Object.assign(kept, more); keep(); paint(); };
   $("table").addEventListener("click", () => change({ mode: "table" }));
   $("rudiments").addEventListener("click", () => change({ mode: "rudiments" }));
-  $("list").addEventListener("click", ({ target }) => { const id = target.closest("button")?.dataset.id; if (id) { change({ [kept.mode]: id }); document.querySelector(`#list [data-id="${id}"]`).focus({ preventScroll: true }); } });
+  $("list").addEventListener("click", ({ target }) => { const id = target.closest("button")?.dataset.id; if (id) { change({ [kept.mode]: id }); root.querySelector(`#list [data-id="${id}"]`).focus({ preventScroll: true }); } });
   $("six").addEventListener("click", ({ target }) => { if (target.dataset.six) change({ six: target.dataset.six }); });
-  $("slower").addEventListener("click", () => change({ bpm: Math.max(40, kept.bpm - 5) }));
-  $("faster").addEventListener("click", () => change({ bpm: Math.min(140, kept.bpm + 5) }));
+  $("slower").addEventListener("click", () => change({ bpm: Math.max(SLOW, kept.bpm - 5) }));
+  $("faster").addEventListener("click", () => change({ bpm: Math.min(FAST, kept.bpm + 5) }));
   $("bars").addEventListener("change", () => change({ [isAll() ? "allBars" : "oneBars"]: Number($("bars").value) }));
+  $("count").addEventListener("change", () => change({ count: $("count").value }));
   $("start").addEventListener("click", start);
   $("hear").addEventListener("click", hear);
   $("mic-off").addEventListener("click", closeMic);
@@ -425,6 +515,43 @@
   narrow.addEventListener("change", () => { framed = ""; shown = ""; if (!run) paintReady(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && run) stop(); });
   window.addEventListener("pagehide", () => mic?.stop());
-  window.rhythmTest = { run: () => run, result: () => result, delay: () => delay, onsets: () => onsets }; // for tests
-  paint();
+
+  // The space bar starts and stops, as it does on the song. Someone moving around with Tab still presses buttons with it.
+  let tabbing = false, swallow = false;
+  page.addEventListener("pointerdown", () => { tabbing = false; }, true);
+  page.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") tabbing = true;
+    if (event.code !== "Space" || event.metaKey || event.ctrlKey || event.altKey || $("setup").open) return;
+    if (tabbing && event.composedPath()[0].closest?.("button, select")) return;
+    event.preventDefault();
+    swallow = true;
+    if (!event.repeat) $($("report").hidden ? "start" : "again").click();
+  });
+  page.addEventListener("keyup", (event) => { if (swallow && event.code === "Space") { swallow = false; event.preventDefault(); } });
+
+  // ---- Opening it, and going back to the song ----
+  function open(more = {}) {
+    if (page.open) return;
+    if (state.isPlaying) stopMetronome();
+    window.FormClickLastTurn?.stop();
+    Object.assign(kept, more);
+    page.showModal();
+    page.scrollTop = 0;
+    leave();
+  }
+  page.addEventListener("close", () => {
+    visit += 1;
+    checking += 1;
+    if ($("setup").open) $("setup").close();
+    closeMic();
+    namer = null;
+    audio?.suspend().catch(() => {});
+  });
+  $("leave").addEventListener("click", () => page.close());
+  $("fours").addEventListener("click", () => { const { bpm } = result; page.close(); setBpm(bpm); persistAppState(); window.FormClickTradeFours(); });
+  const button = document.getElementById("rhythm-button");
+  button.addEventListener("click", () => open());
+  els.editToggle.addEventListener("click", () => queueMicrotask(() => { button.disabled = Boolean(state.isEditing); }));
+
+  return { open, run: () => run, result: () => result, delay: () => delay, onsets: () => onsets }; // all but open are for tests
 })();

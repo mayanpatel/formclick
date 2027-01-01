@@ -681,6 +681,12 @@
     if (!touring && !last) partner.put("single");
     refresh();
   }
+  // From the Rhythm trainer's report. Someone who hasn't traded before is asked how they'll play first.
+  window.FormClickTradeFours = () => {
+    if (trading.options.chosen) { turnOn(); length.put("trade4"); refresh(); return; }
+    if (narrow.matches) openSheet(); else { beside = "open"; store(PANEL, beside); }
+    ask.start();
+  };
   paints.push(() => {
     const on = trading.on();
     toggle.setAttribute("aria-checked", String(on));

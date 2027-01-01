@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const T = require("../experiments/rhythm-trainer/timing.js");
+const T = require("../trainer-timing.js");
 
 const clicks = [0, 0.47, 1, 1.61, 2.05, 2.63, 3.13, 3.8];
 const table = (id) => T.TABLE.find((item) => item.id === id);

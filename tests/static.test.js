@@ -60,6 +60,11 @@ Array.from(html.matchAll(/(?:src|href)="([^"#]+)"/g), (match) => match[1])
     assert.ok(cachedFiles.includes(asset), `sw.js must cache the exact address the page requests: ${asset}`);
   });
 
+// The Rhythm trainer fetches its own stylesheet, and looks for its own elements.
+const trainer = fs.readFileSync(path.join(root, "trainer.js"), "utf8");
+assert.ok(cachedFiles.includes(trainer.match(/href="(trainer\.css[^"]*)"/)[1]), "sw.js must cache the trainer's stylesheet");
+Array.from(trainer.matchAll(/\$\("([\w-]+)"\)/g)).forEach(([, id]) => assert.ok(trainer.includes(`id="${id}"`), `Missing trainer element #${id}`));
+
 const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
 const credits = readme.slice(readme.indexOf("## Credits"));
 // The credits have to be readable offline, so they're in the page as well as the README.

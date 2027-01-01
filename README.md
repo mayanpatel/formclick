@@ -2,7 +2,7 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v3.16
+## Current Milestone: v3.17
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords. A new player starts on All of Me with both of them on. The space bar plays and stops.
 
@@ -87,11 +87,17 @@ node --test tests/*.test.js
 
 `experiments/learn-my-instrument/` asks a singer, guitarist or pianist for a few known notes and chords, then checks itself on others, with and without what it learned. `instrument.js` turns the note model's output into chords or a sung line. What a setup learns is only the player's range and softest note: on recordings of 29 singers (vocadito) and 6 guitarists (GuitarSet), tuning anything else to one player didn't help.
 
-`experiments/rhythm-trainer/` tests timing through the microphone. Table of time goes from quarter notes to groups of seven around a circle, and Rudiments plays a pattern, shows it as notation, then tests you on it. Both end in a report of what was rushed or dragged. It first plays eight clicks and times how long they take to come back, because that delay would otherwise read as dragging. `timing.js` holds the patterns, matching and report.
-
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.17: The Rhythm trainer
+
+- Rhythm, next to Trade, tests your timing through the microphone. Table of time goes from quarter notes to groups of seven around a circle. Rudiments plays a pattern, shows it as notation with sticking, then tests you on it.
+- Both end in a report of what was rushed or dragged, and by how much. From there you can practise the weakest part, or trade fours at the same tempo.
+- It first plays eight clicks and times how long they take to come back, because that delay would otherwise read as dragging.
+- If the app has learned your kit, Count hits on can leave out everything but one drum, such as the snare while your foot keeps time.
+- `trainer-timing.js` holds the patterns, the matching and the report. `trainer.js` is the screen.
 
 ### v3.16: Six first-use fixes
 
