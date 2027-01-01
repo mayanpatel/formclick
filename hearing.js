@@ -9,7 +9,7 @@
   function createHearing({ rate, voice, quick = true, onChange = () => {} }) {
     let marks = [], read = [], horizon = -Infinity, now = 0, next = 0;
     const closest = (list, time, within) => list.reduce((best, each) => (Math.abs(each.time - time) < within && (!best || Math.abs(each.time - time) < Math.abs(best.time - time)) ? each : best), null);
-    const detector = root.FormClickListening.createDetector({
+    const open = () => root.FormClickListening.createDetector({
       sampleRate: rate, pitch: true, voice, quick,
       onAttack: (time) => { marks.push({ key: ++next, time, seen: now }); onChange(); },
       onOnset: ({ id, time, midi, db }) => {
@@ -19,6 +19,7 @@
       },
       onEnd: ({ id, time }) => { const mark = marks.find((each) => each.id === id); if (mark) mark.end = time; onChange(); }
     });
+    let detector = open();
     function push(block, time) {
       now = time + block.length / rate;
       detector.push(block, time);
@@ -46,7 +47,9 @@
     }
     // A new turn. Keeps what it has learned about the room.
     function clear() { marks = []; read = []; horizon = -Infinity; }
-    return { push, correct, list, clear };
+    // Quick marks are only as good as the model that checks them. Without it, the slower and surer way is better. Switch between turns.
+    function setQuick(value) { quick = value; detector = open(); clear(); }
+    return { push, correct, list, clear, setQuick, isQuick: () => quick };
   }
 
   const api = { createHearing };
