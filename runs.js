@@ -69,7 +69,8 @@
   // Every turn of a run, in order: { start, bars, who, count, stretch, part }.
   // "who" is "head" or "mine" when the band plays behind you, "you" when everyone stops for you, a player, or "band".
   // count is how many turns that side has had. stretch changes when a different musician should take over.
-  function turnsOf(run, chorus, lineup) {
+  // Everyone stops for a drum solo, so that's "you" as well.
+  function turnsOf(run, chorus, lineup, drums = false) {
     const turns = [];
     const had = {};
     const stints = {};
@@ -96,7 +97,7 @@
       }
       if (part.kind === "comp") stints[part.who] = (stints[part.who] ?? -1) + 1;
       for (let time = 0; time < part.times; time += 1) {
-        const who = { head: "head", solo: "mine", comp: part.who }[part.kind];
+        const who = { head: "head", solo: drums ? "you" : "mine", comp: part.who }[part.kind];
         add(part.start + time * chorus, chorus, who, part.index, stints[who] || 0);
       }
     });
@@ -104,9 +105,9 @@
   }
 
   let known = { key: "", turns: [], bars: 0 };
-  function turnAt(run, bar, chorus, lineup = []) {
-    const key = JSON.stringify([run, chorus, lineup]);
-    if (known.key !== key) known = { key, turns: turnsOf(run, chorus, lineup), bars: layOut(run, chorus).bars };
+  function turnAt(run, bar, chorus, lineup = [], drums = false) {
+    const key = JSON.stringify([run, chorus, lineup, drums]);
+    if (known.key !== key) known = { key, turns: turnsOf(run, chorus, lineup, drums), bars: layOut(run, chorus).bars };
     const { turns, bars } = known;
     if (bar < 0 || (bar >= bars && run.end !== "round")) return null;
     const lap = Math.floor(bar / bars);
@@ -140,7 +141,7 @@
     if (part.kind === "head" && drums) return ending && index ? "Comp again, then end together" : "Bass and piano play, you comp";
     if (part.kind === "head") return ending && index ? "Melody again, then end together" : "You play the melody";
     if (part.kind === "comp") return `${NAMES[part.who]} ${part.who === "drums" ? "solo, the band drops out" : "solos, you back it"}`;
-    if (part.kind === "solo") return "The band backs you";
+    if (part.kind === "solo") return drums ? "Just you, the band drops out" : "The band backs you";
     return part.who === "single" ? "You and the band take turns" : part.who === "band" ? "The whole band, then you" : `You and the ${part.who} take turns`;
   }
 

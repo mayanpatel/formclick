@@ -112,3 +112,12 @@ test("more times round shares out the middle and leaves the ends, and back again
   const head = { kind: "head", times: 1 };
   assert.deepEqual(runs.resize({ end: "stop", parts: [head, head] }, 1).parts.map((part) => part.times), [2, 1]);
 });
+
+test("everyone stops for a drummer's solo, and plays behind anyone else's", () => {
+  const run = { end: "stop", parts: [{ kind: "head", times: 1 }, { kind: "solo", times: 2 }, { kind: "head", times: 1 }] };
+  const who = (drums) => runs.turnsOf(run, 32, lineup, drums).map((turn) => turn.who);
+  assert.deepEqual(who(true), ["head", "you", "you", "head"]);
+  assert.deepEqual(who(false), ["head", "mine", "mine", "head"]);
+  assert.equal(runs.turnAt(run, 40, 32, lineup, true).who, "you");
+  assert.equal(runs.turnAt(run, 40, 32, lineup, false).who, "mine");
+});

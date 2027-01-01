@@ -59,7 +59,7 @@ const trading = (() => {
   // and in a run also "head" or "mine", when the band plays behind you.
   function turnAt(bar) {
     if (!on() || bar < 0) return null;
-    if (isRun()) return window.FormClickRuns.turnAt(run(), bar, loopBars(), lineupNow());
+    if (isRun()) return window.FormClickRuns.turnAt(run(), bar, loopBars(), lineupNow(), playsDrums());
     const position = getPositionFromBeat(bar * state.beatsPerBar);
     const mode = els.practiceMode.value;
     const loop = getActiveLoopRange();

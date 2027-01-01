@@ -172,7 +172,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
   });
 
   // ---- Above the chart ----
-  const doing = (kind) => (kind === "head" && drums() ? "Comp with the band" : DOING[kind]);
+  const doing = (kind) => (kind === "head" && drums() ? "Comp with the band" : kind === "solo" && drums() ? "The band drops out" : DOING[kind]);
   const until = (kind) => (kind === "head" && drums() ? "Keep time" : UNTIL[kind]);
   const DOING = { head: "Play the melody", solo: "The band backs you" };
   const UNTIL = { head: "Keep playing the melody", comp: "Keep comping", solo: "Keep soloing" };
@@ -190,6 +190,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
     const turn = trading.turnAt(bar);
     if (!now || !turn) return { kind: "them", tone: "you", chip: "The end", main: "", sub: "" };
     const { part, left, next } = now;
+    const kind = turn.who === "you" ? "you" : "them";
     const after = next ? nameOf(plan, next.index) : "The end";
     if (part.kind === "trade") {
       // Whose turn it is matters most here, so what's next goes beside it.
@@ -203,9 +204,9 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
     }
     // The last four bars say what's coming, as large as what you were doing.
     if (left <= Math.min(4, Math.floor(part.length / 2))) {
-      return { kind: "them", turn, tone: next ? tone(next) : "you", soon: true, chip: after, main: inBars(left), sub: next ? `${until(part.kind)} until then` : "Everyone stops on the next beat 1" };
+      return { kind, turn, tone: next ? tone(next) : "you", soon: true, chip: after, main: inBars(left), sub: next ? `${until(part.kind)} until then` : "Everyone stops on the next beat 1" };
     }
-    return { kind: "them", turn, tone: tone(part), chip: nameOf(plan, part.index), main: part.kind === "comp" ? `${INSTRUMENT[part.who]} ${part.who === "drums" ? "are" : "is"} soloing` : doing(part.kind), sub: `${after} ${inBars(left)}` };
+    return { kind, turn, tone: tone(part), chip: nameOf(plan, part.index), main: part.kind === "comp" ? `${INSTRUMENT[part.who]} ${part.who === "drums" ? "are" : "is"} soloing` : doing(part.kind), sub: `${after} ${inBars(left)}` };
   }
   return { node, status };
 };
