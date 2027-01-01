@@ -87,6 +87,8 @@ node --test tests/*.test.js
 
 `experiments/learn-my-instrument/` asks a singer, guitarist or pianist for a few known notes and chords, then checks itself on others, with and without what it learned. `instrument.js` turns the note model's output into chords or a sung line. What a setup learns is only the player's range and softest note: on recordings of 29 singers (vocadito) and 6 guitarists (GuitarSet), tuning anything else to one player didn't help.
 
+`experiments/rhythm-trainer/` tests timing through the microphone. Table of time goes from quarter notes to groups of seven around a circle, and Rudiments plays a pattern, shows it as notation, then tests you on it. Both end in a report of what was rushed or dragged. It first plays eight clicks and times how long they take to come back, because that delay would otherwise read as dragging. `timing.js` holds the patterns, matching and report.
+
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
