@@ -33,6 +33,7 @@ legend { padding: 0; margin-bottom: 8px; color: var(--muted); font-size: 15px; }
 #kit .cymbal circle { fill: #24231d; }
 #kit text { fill: var(--muted); font-size: 13px; text-anchor: middle; }
 #kit g.off { opacity: .25; }
+#kit g.none { display: none; }
 #kit g.known circle { stroke: var(--gold); }
 #kit g.ask circle { fill: var(--gold); stroke: var(--gold); }
 #kit g.ask text { fill: #111; font-weight: 700; }

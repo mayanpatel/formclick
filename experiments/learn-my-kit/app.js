@@ -11,24 +11,26 @@
     { id: "snare", name: "Snare", ask: "Snare", kind: "snare", pad: "snare" },
     { id: "cross", name: "Cross-stick", ask: "Cross-stick on the snare", kind: "snare", pad: "snare" },
     { id: "htom", name: "High tom", ask: "High tom", kind: "tom", pad: "htom" },
+    { id: "mtom", name: "Middle tom", ask: "Middle tom", kind: "tom", pad: "mtom", extra: true },
     { id: "ftom", name: "Floor tom", ask: "Floor tom", kind: "tom", pad: "ftom" },
     { id: "closed", name: "Hi-hat closed", ask: "Hi-hat, closed, with the stick", kind: "cymbal", pad: "hat" },
     { id: "open", name: "Hi-hat open", ask: "Hi-hat, open", kind: "cymbal", pad: "hat" },
     { id: "foot", name: "Hi-hat foot", ask: "Hi-hat with your foot", kind: "cymbal", pad: "hat" },
     { id: "ride", name: "Ride", ask: "Ride cymbal", kind: "cymbal", pad: "ride" },
     { id: "bell", name: "Ride bell", ask: "Bell of the ride", kind: "cymbal", pad: "ride" },
-    { id: "crash", name: "Crash", ask: "Crash", kind: "cymbal", pad: "crash" }
+    { id: "crash", name: "Crash", ask: "Crash", kind: "cymbal", pad: "crash" },
+    { id: "crash2", name: "Second crash", ask: "Second crash, or any other cymbal", kind: "cymbal", pad: "crash2", extra: true }
   ];
   // Steady time on the ride sounds unlike one clean hit, because it rings all the way through. So it's learned as well.
   const TIME = { id: "ride:time", name: "Ride", ask: "Play time on the ride", kind: "cymbal", pad: "ride", steady: true };
   const TIME_HITS = 12;
   const byId = Object.fromEntries([...DRUMS, TIME].map((drum) => [drum.id, drum]));
   const needs = (drum) => (drum.steady ? TIME_HITS : HITS);
-  const PADS = [["kick", 200, 118, 50, "Bass"], ["hat", 62, 178, 42, "Hi-hat", 1], ["snare", 136, 214, 42, "Snare"], ["htom", 146, 66, 36, "Tom"], ["ftom", 292, 214, 50, "Floor tom"], ["crash", 62, 60, 48, "Crash", 1], ["ride", 322, 92, 62, "Ride", 1]];
+  const PADS = [["kick", 200, 118, 50, "Bass"], ["hat", 62, 178, 42, "Hi-hat", 1], ["snare", 136, 214, 42, "Snare"], ["htom", 146, 66, 36, "Tom"], ["mtom", 222, 46, 33, "Mid tom"], ["crash2", 366, 188, 30, "Crash 2", 1], ["ftom", 286, 214, 50, "Floor tom"], ["crash", 62, 60, 48, "Crash", 1], ["ride", 322, 92, 62, "Ride", 1]];
 
   // ---- What's kept on this device ----
   const store = "formclick-learn-my-kit-v1";
-  let kept = { have: DRUMS.map(({ id }) => id), examples: null, rate: 0 };
+  let kept = { have: DRUMS.filter(({ extra }) => !extra).map(({ id }) => id), examples: null, rate: 0 };
   try { Object.assign(kept, JSON.parse(localStorage.getItem(store))); } catch { /* private window */ }
   kept.have = kept.have.filter((id) => byId[id] && !byId[id].steady);
   const keep = () => { try { localStorage.setItem(store, JSON.stringify(kept)); } catch { /* private window */ } };
@@ -242,7 +244,12 @@
       return row;
     }));
   }
-  function stopAll() { job = null; hush(); show("choose", "Learn my kit", "Hit each drum twice when asked. Then play each one again to see if it helped. It takes about two minutes."); $("resume").hidden = !kept.examples; }
+  // With a kit saved, the first screen goes straight to playing.
+  function offerSaved() {
+    document.querySelectorAll(".saved").forEach((button) => { button.hidden = !kept.examples; });
+    $("start").textContent = kept.examples ? "Learn my kit again" : "Start";
+  }
+  function stopAll() { job = null; hush(); show("choose", "Learn my kit", "Hit each drum twice when asked. Then play each one again to see if it helped. It takes about two minutes."); offerSaved(); }
 
   // ---- Playing freely, and the minute of swing ----
   const isPlaying = () => step === "play" || step === "swing";
@@ -285,7 +292,9 @@
     const want = job && byId[job.list[job.at]]?.pad;
     PADS.forEach(([id]) => {
       const pad = $(`pad-${id}`).classList;
-      pad.toggle("off", !kept.have.some((each) => byId[each].pad === id));
+      const used = kept.have.some((each) => byId[each].pad === id);
+      pad.toggle("off", !used);
+      pad.toggle("none", !used && DRUMS.some((drum) => drum.pad === id && drum.extra));
       pad.toggle("ask", (step === "learn" || step === "check") && want === id);
       pad.toggle("known", Object.keys(examples).some((each) => byId[each].pad === id));
     });
@@ -386,6 +395,7 @@
   $("start").disabled = !kept.have.length;
   $("start").addEventListener("click", learn);
   $("resume").addEventListener("click", () => { examples = kept.examples; play(); });
+  $("swing3").addEventListener("click", () => { examples = kept.examples; playSwing(); });
   $("redo").addEventListener("click", redo);
   $("skip").addEventListener("click", skip);
   $("quit").addEventListener("click", () => { if (step === "check") { job = null; rest(); } else stopAll(); });
@@ -397,7 +407,7 @@
   document.querySelectorAll(".restart").forEach((button) => button.addEventListener("click", () => { examples = {}; stopAll(); }));
   window.addEventListener("resize", () => { if (step === "stopped") drawRoll(heard.at(-1)?.time + 0.5 || 0); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && mic) { if (isPlaying() || step === "check") { job = null; rest(); } else stopAll(); } });
-  $("resume").hidden = !kept.examples;
+  offerSaved();
   window.kitTest = { inOrder: false, seconds: 60, results: () => results, heard: () => heard, asked: () => asked }; // for tests
   drawKit();
 })();

@@ -1,4 +1,4 @@
-const cacheName = "formclick-v46.1";
+const cacheName = "formclick-v47";
 // Addresses must match index.html exactly, including ?v=, or the first offline load fails.
 // tests/static.test.js checks this.
 const appFiles = [
@@ -7,7 +7,7 @@ const appFiles = [
   "./styles.css?v=3.13",
   "./library.css?v=3.13",
   "./player.css?v=3.13",
-  "./trade.css?v=3.13",
+  "./trade.css?v=3.14",
   "./tour.css?v=3.13",
   "./bass-samples.js?v=3.13",
   "./piano-samples.js?v=3.13",
@@ -17,20 +17,22 @@ const appFiles = [
   "./walking.js?v=3.13",
   "./comping.js?v=3.13",
   "./drumming.js?v=3.13",
-  "./soloing.js?v=3.13",
+  "./soloing.js?v=3.14",
   "./library.js?v=3.13",
   "./core.js?v=3.13",
   "./listening.js?v=3.13.1",
-  "./replying.js?v=3.13",
+  "./replying.js?v=3.14",
   "./players.js?v=3.13",
-  "./last-turn.js?v=3.13",
+  "./last-turn.js?v=3.14",
   "./hearing.js?v=3.13",
   "./note-check.js?v=3.13",
-  "./trading.js?v=3.13.1",
+  "./trading.js?v=3.14",
+  "./kit.js?v=3.14",
+  "./my-kit.js?v=3.14",
   "./app.js?v=3.13",
   "./library-ui.js?v=3.13",
   "./player.js?v=3.13",
-  "./trade-ui.js?v=3.13",
+  "./trade-ui.js?v=3.14",
   "./tour.js?v=3.13",
   "./inter.woff2",
   "./manifest.webmanifest",

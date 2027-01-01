@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { describe, createMatcher } = require("../experiments/learn-my-kit/kit.js");
+const { describe, createMatcher, createEar, NEEDS } = require("../kit.js");
 
 const rate = 48000;
 let seed = 1;
@@ -31,3 +31,18 @@ test("a cymbal is heard with a drum, and not when there isn't one", () => {
   assert.deepEqual(match(play([[0.5, "kick", 0.8]])(0.5)), { drum: "kick", also: null });
 });
 test("nothing learned, nothing named", () => assert.equal(createMatcher({}, () => false)(play([[0.5, "kick", 0.8]])(0.5)), null));
+
+test("a hit is named once enough sound has followed it", () => {
+  const ear = createEar(rate);
+  const sound = new Float32Array(rate);
+  for (let i = 0; i < rate / 2; i += 1) sound[rate / 2 + i] = 0.8 * sounds.kick(i / rate);
+  let named = null;
+  for (let at = 0; at < rate; at += 480) {
+    ear.sound(sound.subarray(at, at + 480), 7 + at / rate);
+    if (at === rate / 2) ear.after(7.5, NEEDS, () => { named = { at: ear.now(), drum: match(ear.describe(ear.sampleOf(7.5))).drum }; });
+  }
+  assert.equal(named.drum, "kick");
+  assert.ok(named.at > 7.5 + NEEDS && named.at < 7.6);
+  assert.ok(ear.isFresh(ear.sampleOf(7.5)));
+  assert.ok(!ear.isFresh(ear.sampleOf(7.7)), "still ringing");
+});
