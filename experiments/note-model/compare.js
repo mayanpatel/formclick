@@ -1,4 +1,4 @@
-// Record once, then both engines listen to the same recording: the live app's listening as it is now, and the improved one.
+// Record once, then both engines listen to the same recording: the app's base engine, and the improved one.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -74,7 +74,7 @@
     const whole = new Float32Array(sound.length + Math.round(rate * 0.5));
     whole.set(sound);
     try {
-      const app = await hearAsApp(whole, rate, (done) => mine === job && tell(`The live app's engine is listening: ${Math.round(done * 100)}%`), () => mine !== job);
+      const app = await hearAsApp(whole, rate, (done) => mine === job && tell(`The base engine is listening: ${Math.round(done * 100)}%`), () => mine !== job);
       if (mine !== job) return;
       const improved = await hearImproved(whole, rate, (done) => mine === job && tell(`The improved engine is listening: ${Math.round(done * 100)}%`), mine);
       if (mine !== job) return;
@@ -85,7 +85,7 @@
       $("sheet").scrollLeft = 0;
     } catch { if (mine === job) tell("The improved engine can't run in this browser, so there's nothing to compare."); }
   }
-  // Exactly what the live app runs in Instrument mode, in the same sized blocks.
+  // The base engine: what the app runs in Instrument mode with improved note recognition switched off, in the same sized blocks.
   async function hearAsApp(sound, rate, progress, stopped) {
     const notes = [];
     const detector = FormClickListening.createDetector({
@@ -99,14 +99,20 @@
     }
     return notes.map((note) => ({ ...note, end: note.end ?? sound.length / rate }));
   }
+  // What the app runs with improved note recognition switched on: quick marks, put right by the note model as it goes along.
   function hearImproved(sound, rate, progress, id) {
+    const hearing = FormClickHearing.createHearing({ rate });
+    let at = 0;
     return new Promise((resolve, reject) => {
       const send = () => checker.worker.postMessage({ type: "whole", sound, rate, id });
       checker.onWhole = (data) => {
         if (data.type === "failed") reject(new Error("failed"));
         else if (data.id !== id) return;
-        else if (data.type === "progress") progress(data.done);
-        else resolve(data.notes);
+        else if (data.type === "progress") {
+          for (; at + 1024 <= data.heard; at += 1024) hearing.push(sound.subarray(at, at + 1024), at / rate);
+          hearing.correct(data.notes, data.horizon);
+          progress(data.heard / sound.length);
+        } else resolve(hearing.list().map((note) => ({ ...note, end: note.end ?? sound.length / rate })));
       };
       if (checker.state === "failed") reject(new Error("failed"));
       else if (checker.state === "ready") send();
@@ -134,8 +140,8 @@
     const { app, improved, sound, length } = take;
     const found = match(app, improved);
     const many = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-    const apart = [found.improvedOnly && `Only the improved engine heard ${many(found.improvedOnly, "more note")}.`, found.appOnly && `Only the live app heard ${many(found.appOnly, "more note")}.`,
-      found.pitch && `They name ${many(found.pitch, "note")} differently, or the live app gave no pitch.`].filter(Boolean);
+    const apart = [found.improvedOnly && `Only the improved engine heard ${many(found.improvedOnly, "more note")}.`, found.appOnly && `Only the base engine heard ${many(found.appOnly, "more note")}.`,
+      found.pitch && `They name ${many(found.pitch, "note")} differently, or one of them gave no pitch.`].filter(Boolean);
     tell(!app.length && !improved.length ? "Neither engine heard any notes. Try again closer to the microphone."
       : `They agree on ${many(found.same, "note")}. ${apart.join(" ") || "They don't disagree on any."} Play your recording to hear who's right.`);
     const pitches = [...app, ...improved].map(({ midi }) => midi).filter((midi) => midi !== undefined);

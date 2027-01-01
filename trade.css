@@ -14,6 +14,10 @@
 .page .seg button { min-width: 0; min-height: 44px; flex: 1 1 auto; padding: 0 8px; border: 1px solid transparent; background: var(--soft); color: #d0cdc2; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; }
 .page .seg button[aria-pressed="true"] { border-color: var(--gold); background: #3a3524; color: #f0d48c; }
 .page .seg button:disabled { opacity: 1; cursor: default; }
+.slow-note { flex-basis: 100%; }
+.slow-note p { margin: 0 0 8px; font-size: 0.9375rem; }
+.slow-note div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.page .slow-note .secondary-button { min-height: 44px; padding: 0 14px; }
 .trouble { flex-basis: 100%; margin: 0; color: #f0b9a8; font-size: 0.9375rem; }
 .note { margin: 0; color: var(--muted); font-size: 0.875rem; }
 
@@ -116,7 +120,7 @@
   .turn-now b { font-size: 0.875rem; }
   .turn-now span { display: -webkit-box; font-size: 0.8125rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .turn-chip { min-width: 76px; padding: 6px 8px; font-size: 0.9375rem; }
-  .trade-row .trouble { order: 1; }
+  .trade-row .trouble, .trade-row .slow-note { order: 1; }
   .player .form-grid .bar-cell { min-height: 58px; }
   .player .form-grid .bar-root-label { margin-top: 14px; }
   .player .bar-cell .trace { right: 6px; bottom: 9px; left: 5px; height: 11px; }

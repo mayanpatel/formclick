@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Learn my kit</title>
+  <meta name="claude:search" content="A test page that learns the sound of a drum kit through the microphone. It asks for each drum and cymbal in turn on a picture of a kit, then checks itself and shows how many hits it names correctly before and after. It can also record a minute of swing. A free play view shows each hit on its own line. Dark page with gold highlights.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-step="choose">
+  <main>
+    <div class="stage">
+      <section class="words">
+        <p id="progress" class="muted"></p>
+        <h1 id="title" aria-live="polite">Learn my kit</h1>
+        <p id="say" aria-live="polite">Hit each drum twice when asked. Then play each one again to see if it helped. It takes about two minutes.</p>
+
+        <div class="only choose">
+          <fieldset><legend>Tap to remove anything you don’t have</legend><div id="drums" class="chips"></div></fieldset>
+          <div class="row"><button id="start" type="button" class="main">Start</button><button id="resume" type="button" hidden>Use the kit I saved</button></div>
+        </div>
+
+        <div class="only learn check">
+          <div id="dots" class="dots" aria-hidden="true"></div>
+          <div class="row"><button id="redo" type="button">Redo last hit</button><button id="skip" type="button">Skip this one</button><button id="quit" type="button">Stop</button></div>
+        </div>
+
+        <div class="only result">
+          <div class="scores">
+            <div><span>App today</span><b id="before"></b><i class="bar"><i id="before-bar"></i></i></div>
+            <div class="new"><span>With your kit</span><b id="after"></b><i class="bar"><i id="after-bar"></i></i></div>
+          </div>
+          <p id="exact"></p>
+          <div class="row"><button id="swing" type="button" class="main">Play a minute of swing</button><button id="play" type="button">Play freely</button><button id="again" type="button">Check again</button><button class="restart" type="button">Start over</button></div>
+        </div>
+
+        <div class="only swing">
+          <p id="clock"></p>
+          <div class="row"><button id="done2" type="button">Stop early</button></div>
+        </div>
+        <div class="only play">
+          <div class="row"><button id="done" type="button" class="main">Stop</button></div>
+        </div>
+        <div class="only stopped">
+          <div class="row"><button id="swing2" type="button">Play a minute of swing</button><button id="resume2" type="button">Play freely</button><button id="again2" type="button">Check again</button><button class="restart" type="button">Start over</button></div>
+        </div>
+        <div class="meter" aria-hidden="true"><i id="level"></i></div>
+      </section>
+      <svg id="kit" viewBox="0 0 400 300" role="img" aria-label="Drum kit seen from above"></svg>
+    </div>
+
+    <section class="only result" aria-label="Each hit">
+      <table><thead><tr><th>You played</th><th>App today</th><th>With your kit</th></tr></thead><tbody id="rows"></tbody></table>
+      <p class="muted">The app today only knows bass drum, snare and cymbal, so it's marked right if it gets the kind of drum right.</p>
+    </section>
+
+    <section class="only play swing stopped" aria-label="What it heard">
+      <canvas id="roll"></canvas>
+      <p class="muted">It can hear a cymbal with a drum, but two drums together still count as one.</p>
+    </section>
+
+    <section class="only result stopped">
+      <div class="row"><button id="save" type="button" class="main">Save my recording</button><p id="saved" class="muted">It has everything from the first drum to the swing, and stays on this device until you send it.</p></div>
+    </section>
+  </main>
+  <script src="../../listening.js"></script>
+  <script src="kit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
