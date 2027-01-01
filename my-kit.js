@@ -1,5 +1,5 @@
 // The drummer's own kit: teaches the app how each drum and cymbal sounds, remembers it on this device, and names hits while trading.
-// kit.js does the comparing. Loaded after trading.js, which asks for names, and before trade-ui.js, which opens the setup.
+// kit.js does the comparing and kit-view.js draws the kit. Loaded after trading.js, which asks for names, and before trade-ui.js, which opens the setup.
 const myKit = (() => {
   // plays: the drum in the app's own kit that answers it.
   const DRUMS = [
@@ -77,33 +77,44 @@ const myKit = (() => {
   // ---- The setup ----
   const listeners = new Set();
   let dialog = null;
-  let step = "choose"; // choose, learn or try
+  let step = "choose"; // choose, learn, try or free
   let audio = null;
   let mic = null;
   let opening = 0;
   let ear = null;
   let namer = null;
   let job = null; // { list, at, hits, after, loudest, examples, waiting }
+  let picture = null;
+  let picked = null; // the piece of the kit being asked about
+  let landed = []; // in Play freely: { time, ids, hard }
   const $ = (name) => dialog.querySelector(`[data-part="${name}"]`);
 
   function build() {
     dialog = document.createElement("dialog");
     dialog.className = "kit-sheet";
     dialog.setAttribute("aria-labelledby", "kit-title");
-    dialog.innerHTML = `<p class="kit-step" data-part="step"></p><h2 id="kit-title" data-part="title" aria-live="polite"></h2><p class="kit-say" data-part="say"></p>
-      <div class="kit-dots" data-part="dots" aria-hidden="true"></div><div class="kit-level" data-part="level" aria-hidden="true"><i></i></div>
-      <p class="trouble" data-part="trouble" role="status" hidden></p><div class="kit-drums" data-part="drums" role="group" aria-label="Your drums"></div><div class="kit-buttons" data-part="buttons"></div>`;
+    dialog.innerHTML = `<div class="kit-top"><p class="kit-step" data-part="step"></p><h2 id="kit-title" data-part="title" aria-live="polite"></h2><p class="kit-say" data-part="say"></p></div>
+      <div class="kit-view" data-part="view"></div>
+      <div class="kit-rest"><div class="kit-dots" data-part="dots" aria-hidden="true"></div>
+        <div class="kit-heard" data-part="heard"><div><span>Just heard</span><b data-part="last"></b></div><button type="button" class="kit-turn" data-part="turn"></button></div>
+        <div class="kit-again" data-part="again" role="group"><div><span data-part="which"></span><button type="button" class="kit-quiet" data-part="cancel">Cancel</button></div><div data-part="sounds"></div></div>
+        <div class="kit-level" data-part="level" aria-hidden="true"><i></i></div>
+        <p class="trouble" data-part="trouble" role="status" hidden></p><div class="kit-drums" data-part="drums" role="group" aria-label="Your drums"></div><div class="kit-buttons" data-part="buttons"></div></div>
+      <div class="kit-lines"><canvas data-part="lines" role="img" aria-label="Each hit, on the line of the drum it heard"></canvas><p>It can hear a cymbal with a drum, but two drums together count as one.</p></div>`;
     $("drums").append(...DRUMS.map(({ id, name }) => {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = name;
       button.dataset.drum = id;
       button.addEventListener("click", () => {
-        if (step === "choose") { kept.have = DRUMS.map((drum) => drum.id).filter((each) => (each === id ? !kept.have.includes(id) : kept.have.includes(each))); paint(); }
-        else if (step === "try") learn(keysFor([id]));
+        kept.have = DRUMS.map((drum) => drum.id).filter((each) => (each === id ? !kept.have.includes(id) : kept.have.includes(each)));
+        paint();
       });
       return button;
     }));
+    $("turn").addEventListener("click", () => { kept.view = kept.view === "above" ? "stool" : "above"; keep(); drawKit(); });
+    $("cancel").addEventListener("click", () => { const piece = picked; pick(null); dialog.querySelector(`[data-tap="${piece}"]`)?.focus(); });
+    window.addEventListener("resize", () => { if (dialog.open && step === "free" && !mic) drawLines(); });
     dialog.addEventListener("close", closed);
     dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
     document.addEventListener("visibilitychange", () => { if (document.hidden && dialog.open) dialog.close(); });
@@ -149,11 +160,10 @@ const myKit = (() => {
       const { drum: id } = button.dataset;
       const has = kept.have.includes(id);
       button.hidden = step !== "choose" && !has;
-      button.disabled = step === "learn";
+      button.disabled = step !== "choose";
       if (step === "choose") button.setAttribute("aria-pressed", String(has)); else button.removeAttribute("aria-pressed");
       button.classList.toggle("known", known.includes(id));
       button.classList.toggle("asked", Boolean(job) && drumOf(job.list[job.at])?.id === id);
-      if (step === "try") button.setAttribute("aria-label", `${known.includes(id) ? "Learn again" : "Learn"}: ${byId[id].name}`); else button.removeAttribute("aria-label");
     });
     const main = dialog.querySelector(".kit-main");
     if (step === "choose" && main) {
@@ -161,6 +171,37 @@ const myKit = (() => {
       main.disabled = kept.have.length < 2;
     }
   }
+  // ---- The picture of the kit ----
+  function drawKit() {
+    const above = kept.view === "above";
+    picture = FormClickKitView.picture({ view: above ? "above" : "stool", have: kept.have, known: learned(), tap: step === "try" ? pick : null });
+    $("view").replaceChildren(picture.node);
+    $("turn").textContent = above ? "From the stool" : "From above";
+    $("turn").setAttribute("aria-label", above ? "See the kit from the drum stool" : "See the kit from above");
+    pick(null);
+  }
+  // Asks which of its sounds to learn again.
+  function pick(piece) {
+    picked = piece === picked ? null : piece;
+    picture.pick(picked);
+    $("heard").hidden = Boolean(picked);
+    $("again").hidden = !picked;
+    if (!picked) return;
+    const { name, sounds } = FormClickKitView.PIECES[picked];
+    const mine = sounds.filter((id) => kept.have.includes(id));
+    $("which").textContent = mine.some((id) => learned().includes(id)) ? `${name} wrong? Learn it again` : `${name} isn't learned yet`;
+    $("again").setAttribute("aria-label", $("which").textContent);
+    $("sounds").replaceChildren(...mine.map((id) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = byId[id].name.replace(/^Hi-hat ./, (start) => start.at(-1).toUpperCase());
+      button.addEventListener("click", () => learn(keysFor([id])));
+      return button;
+    }));
+    $("sounds").firstChild.focus();
+  }
+  const drawLines = () => FormClickKitView.drawLines($("lines"), DRUMS.filter(({ id }) => learned().includes(id)).reverse(), landed, audio ? audio.currentTime : landed.stoppedAt || 0);
+
   const missing = () => kept.have.filter((id) => !kept.examples?.[id]?.length);
   // The ride is asked for twice: as single hits, then in time.
   const keysFor = (ids) => ids.flatMap((id) => (id === "ride" ? [id, TIME] : [id]));
@@ -223,19 +264,56 @@ const myKit = (() => {
     tryIt();
   }
   async function tryIt() {
-    show("try", "Your kit is saved", "Play anything. Each drum lights up when it's heard. If one is wrong, tap its name to learn it again.", "",
-      [["Done", () => dialog.close(), "kit-main"], ["Change drums", choose], ["Forget my kit", forget]]);
+    show("try", "Your kit is saved", "Play anything. Each drum lights up when it's heard. If one is wrong, tap it.", "",
+      [["Done", () => dialog.close(), "kit-main"], ["Play freely", playFreely], ["Change drums", choose, "kit-quiet"], ["Forget my kit", forget, "kit-quiet"]]);
+    $("last").textContent = "Nothing yet";
+    drawKit();
     await listen();
   }
+  // Each hit also lands on the line of the drum it was heard as.
+  async function playFreely() {
+    landed = [];
+    show("free", "Play freely", "Each hit lights its drum and lands on its line.", "", [["Stop", rest, "kit-main"], ["Back to my kit", tryIt]]);
+    $("last").textContent = "Nothing yet";
+    drawKit();
+    drawLines();
+    dialog.scrollTop = 0;
+    if (!(await listen())) { if (step === "free" && dialog.open) offerListen(); return; }
+    const scroll = () => { if (step !== "free" || !mic) return; drawLines(); requestAnimationFrame(scroll); };
+    scroll();
+  }
+  function offerListen() {
+    const button = $("buttons").firstChild;
+    const again = button.cloneNode();
+    again.textContent = "Listen";
+    again.addEventListener("click", playFreely);
+    button.replaceWith(again);
+    again.focus();
+  }
+  function rest() {
+    landed.stoppedAt = audio?.currentTime;
+    hush();
+    drawLines();
+    offerListen();
+  }
   function forget() {
-    kept = { ...fresh(), have: kept.have };
+    kept = { ...fresh(), have: kept.have, view: kept.view };
     remake();
     keep();
     choose();
   }
 
   function onHit(hit) {
-    if (step === "try") { namer.hit(hit, ({ id, with: cymbal }) => { light(id); if (cymbal) light(cymbal); }); return; }
+    if (step === "try" || step === "free") {
+      namer.hit(hit, ({ id, with: cymbal }) => {
+        if (step !== "try" && step !== "free") return;
+        const ids = cymbal ? [id, cymbal] : [id];
+        ids.forEach((each) => picture.light(each, hit.level));
+        $("last").textContent = ids.map((each, index) => (index ? byId[each].name.toLowerCase() : byId[each].name)).join(" + ");
+        if (step === "free") landed = [...landed, { time: hit.time, ids, hard: hit.level }].slice(-200);
+      });
+      return;
+    }
     if (!job) return;
     const heard = { ...hit, sample: ear.sampleOf(hit.time) };
     if (job.list[job.at] === TIME) {
@@ -259,12 +337,6 @@ const myKit = (() => {
       job.loudest = Math.max(job.loudest, best.db);
       take(best);
     });
-  }
-  function light(id) {
-    const { classList } = dialog.querySelector(`[data-drum="${id}"]`);
-    classList.add("hit");
-    clearTimeout(light[id]);
-    light[id] = setTimeout(() => classList.remove("hit"), 180);
   }
 
   const TROUBLE = {
@@ -301,6 +373,7 @@ const myKit = (() => {
     mic = null;
     audio?.close().catch(() => {});
     audio = null;
+    $("level").firstChild.style.transform = "";
   }
 
   return { open, createNamer, has: () => Boolean(matcher), count: () => learned().length, listen: (listener) => listeners.add(listener) };

@@ -91,6 +91,13 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 ## Version Notes
 
+### v3.15: See your kit light up
+
+- "Your kit is saved" shows a picture of the kit, and each drum lights up when it's heard. It starts from the drum stool, and a button switches to a view from above, where every sound has its own place and harder hits get a wider ring. The choice is remembered.
+- Tap a drum to learn one of its sounds again.
+- "Play freely" fills the screen with the kit and a line for each sound, so you can see what was heard and when.
+- `kit-view.js` draws both pictures and the lines.
+
 ### v3.14: Learn my kit
 
 - In the Trade panel, with the microphone and Drums chosen, "Learn my kit" asks for each drum and cymbal twice. From then on the app knows which one you hit, and not only whether it was low, middle or high.
