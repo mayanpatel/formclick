@@ -33,16 +33,15 @@ async function read() {
 async function readAll({ sound, rate, id }) {
   const whole = FormClickNotes.createReader({ model, rate });
   const size = 1024, every = Math.round((rate * 0.7) / size);
-  let notes = [];
   for (let at = 0, count = 1; at < sound.length; at += size, count += 1) {
     whole.push(sound.subarray(at, at + size), at / rate);
     if (count % every === 0 || at + size >= sound.length) {
-      ({ notes } = await whole.read());
-      postMessage({ type: "progress", id, done: Math.min(1, (at + size) / sound.length) });
+      const { notes, horizon } = await whole.read();
+      postMessage({ type: "progress", id, notes, horizon, heard: Math.min(sound.length, at + size) });
       await new Promise((resolve) => setTimeout(resolve));
     }
   }
-  postMessage({ type: "whole", id, notes });
+  postMessage({ type: "whole", id });
 }
 onmessage = ({ data }) => {
   if (data.type === "whole") readAll(data).catch((error) => postMessage({ type: "failed", reason: String(error?.message || error).slice(0, 200) }));

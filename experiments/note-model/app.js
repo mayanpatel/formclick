@@ -90,50 +90,11 @@
   }
 
   // ---- Microphone ----
-  // The sound comes over in small blocks and is listened to here, so hard work can never make the piano crackle.
-  const relay = `registerProcessor("mic-relay", class extends AudioWorkletProcessor {
-    constructor() { super(); this.block = new Float32Array(1024); this.filled = 0; this.on = true; this.port.onmessage = () => { this.on = false; }; }
-    process([input]) {
-      if (input[0]) {
-        if (!this.filled) this.time = currentTime;
-        this.block.set(input[0], this.filled);
-        this.filled += input[0].length;
-        if (this.filled >= this.block.length) { this.port.postMessage({ time: this.time, block: this.block.slice() }); this.filled = 0; }
-      }
-      return this.on;
-    }
-  });`;
+  // Opened by the app's own code, so both hear the same sound. What listens to it is chosen here.
   async function openMic(onBlock, onEnded) {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");
-    const session = navigator.audioSession;
-    try { if (session) session.type = "play-and-record"; } catch { /* optional */ }
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 } } });
-    let node = null;
-    let source = null;
-    let quiet = null;
-    const close = () => {
-      if (node) { node.port.onmessage = null; node.port.postMessage("stop"); }
-      [source, node, quiet].forEach((each) => each?.disconnect());
-      stream.getTracks().forEach((track) => track.stop());
-      try { if (session) session.type = "auto"; } catch { /* optional */ }
-    };
-    try {
-      if (!audio.micRelay) {
-        const url = URL.createObjectURL(new Blob([relay], { type: "text/javascript" }));
-        await audio.audioWorklet.addModule(url);
-        URL.revokeObjectURL(url);
-        audio.micRelay = true;
-      }
-      source = audio.createMediaStreamSource(stream);
-      node = new AudioWorkletNode(audio, "mic-relay", { outputChannelCount: [1], channelCount: 1, channelCountMode: "explicit" });
-      quiet = audio.createGain();
-      quiet.gain.value = 0; // never played back, this only keeps it running
-      node.port.onmessage = ({ data }) => onBlock(data.block, data.time);
-      source.connect(node).connect(quiet).connect(audio.destination);
-      const [track] = stream.getAudioTracks();
-      track.addEventListener("ended", onEnded);
-      return { close, delay: Math.min(0.12, (track.getSettings?.().latency || 0.02) + (audio.outputLatency || audio.baseLatency || 0)) };
-    } catch (error) { close(); throw error; }
+    const opened = await FormClickListening.openMicrophone(audio, { detector: { push() {} }, onSound: onBlock, onEnded });
+    const { inputLatency, outputLatency, baseLatency } = opened.settings;
+    return { close: opened.stop, delay: Math.min(0.12, (inputLatency || 0.02) + (outputLatency || baseLatency || 0)) };
   }
 
   // ---- The note model ----
@@ -142,8 +103,8 @@
   const checks = () => set.engine === "improved" && set.voice === "instrument";
   function showSpeed() {
     const seconds = (checker.took / 1000).toFixed(2);
-    $("speed").textContent = set.engine === "app" ? "This is how the live app listens now."
-      : set.voice === "voice" ? "Improved listening is only for instruments for now, so this is how the live app listens."
+    $("speed").textContent = set.engine === "app" ? "This is how the app listens with improved note recognition switched off."
+      : set.voice === "voice" ? "Improved listening is only for instruments for now, so this is the base engine."
       : checker.state === "loading" ? "Getting the note checker ready…"
       : checker.state === "failed" ? "The note checker can't run in this browser, so these are quick guesses."
       : `Faint notes are quick guesses. Solid ones have been checked. Each check takes ${seconds} seconds on this device.`;
@@ -244,9 +205,9 @@
   function trouble(error) {
     const framed = window.self !== window.top;
     const [title, text] = {
-      NotAllowedError: ["Microphone not allowed", framed ? "If you just allowed it, tap Start again. In the Claude app it's blocked, so open this page in Safari." : "Allow the microphone for this page in your browser's settings, then tap Start again."],
-      NotFoundError: ["No microphone found", "Plug one in, then tap Start again."],
-      NotReadableError: ["Microphone is busy", "Close the other app that's using it, then tap Start again."]
+      MicrophoneDenied: ["Microphone not allowed", framed ? "If you just allowed it, tap Start again. In the Claude app it's blocked, so open this page in Safari." : "Allow the microphone for this page in your browser's settings, then tap Start again."],
+      MicrophoneNotFound: ["No microphone found", "Plug one in, then tap Start again."],
+      MicrophoneBusy: ["Microphone is busy", "Close the other app that's using it, then tap Start again."]
     }[error.name] || ["The microphone didn't start", "Reload the page and try again."];
     say(title, text);
   }
