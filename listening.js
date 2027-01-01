@@ -462,8 +462,8 @@
     const name = error && error.name;
     if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
       const result = problem("MicrophoneDenied", "The microphone was not allowed.", error);
-      // Only Chromium says outright when the page around a frame forbids it, so flag the doubt elsewhere.
-      result.maybeBlockedByPage = frameBlocks || root.self !== root.top;
+      // Inside a frame it may be the page around it that forbids it.
+      result.maybeBlockedByPage = root.self !== root.top;
       return result;
     }
     if (name === "NotFoundError" || name === "OverconstrainedError") return problem("MicrophoneNotFound", "No microphone was found.", error);
@@ -482,9 +482,6 @@
     const nav = root.navigator;
     if (root.isSecureContext === false) throw problem("MicrophoneUnsupported", "The microphone needs a secure (https) page.");
     if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) throw problem("MicrophoneUnsupported", "This browser has no microphone access.");
-    const policy = root.document && (root.document.permissionsPolicy || root.document.featurePolicy);
-    // The page's own policy is only a hint: let the browser decide and report its answer.
-    const frameBlocks = Boolean(policy && policy.allowsFeature && !policy.allowsFeature("microphone"));
 
     if (audioContext.state !== "running") audioContext.resume().catch(function () {}); // while the tap still counts
 
@@ -584,7 +581,16 @@
     }
   }
 
-  const api = { createDetector: createDetector, openMicrophone: openMicrophone };
+  // Asks for the microphone and lets go of it again, to find out if it's allowed. Call from a tap or click.
+  async function askPermission() {
+    const nav = root.navigator;
+    if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) throw problem("MicrophoneUnsupported", "This browser has no microphone access.");
+    let stream;
+    try { stream = await nav.mediaDevices.getUserMedia({ audio: true }); } catch (error) { throw translate(error); }
+    stream.getTracks().forEach(function (track) { track.stop(); });
+  }
+
+  const api = { createDetector: createDetector, openMicrophone: openMicrophone, askPermission: askPermission };
   root.FormClickListening = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

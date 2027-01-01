@@ -85,6 +85,48 @@
     }
   });
 
+  // Finds out if the browser lets the app use the microphone, before the music starts. It only moves on by itself once it does.
+  const allowMic = {
+    read: true,
+    allowed: false,
+    asking: false,
+    problem: "",
+    only: () => usesMic(),
+    enter() {
+      this.allowed = false;
+      this.asking = false;
+      this.problem = "";
+      // Some browsers can say it's already allowed.
+      navigator.permissions?.query({ name: "microphone" }).then(({ state: answer }) => { if (answer === "granted") this.allowed = true; }, () => {});
+    },
+    async ask() {
+      if (this.asking) return;
+      this.asking = true;
+      this.problem = "";
+      try {
+        await window.FormClickListening.askPermission();
+        this.allowed = true;
+      } catch (error) {
+        this.problem = { MicrophoneDenied: "denied", MicrophoneNotFound: "missing", MicrophoneBusy: "busy" }[error.name] || "other";
+      }
+      this.asking = false;
+    },
+    action() { return this.asking ? null : [this.problem ? "Try again" : "Turn it on", () => this.ask()]; },
+    at() {
+      const [chip, open] = inPanel(".trade-panel .with-meter .chip", "");
+      if (open) return [chip, open];
+      if (this.asking) return [chip, "Choose Allow", "Your browser is asking to use the microphone. Without it the piano can't hear you."];
+      const [title, why] = {
+        denied: ["The microphone is blocked", "Open this site's settings from the address bar and set Microphone to Allow, then tap Try again. If it's still blocked, reload the page and start the tour again."],
+        missing: ["No microphone was found", "Plug one in, then tap Try again."],
+        busy: ["Something else is using it", "Close the other app that's using the microphone, then tap Try again."],
+        other: ["The microphone didn't start", "Try again, or open the app in Safari or Chrome."]
+      }[this.problem] || ["Allow the microphone", "Tap the button, then choose Allow when your browser asks. The sound stays on your device."];
+      return [chip, title, why];
+    },
+    done() { return this.allowed; }
+  };
+
   // Five practice problems. "band" says whether the bass and piano play. Drums join them if they were on.
   const paths = [
     {
@@ -204,19 +246,20 @@
       sub: "Play or sing into the microphone, and the piano answers you.",
       mini: ["", "", "", "", "you", "you", "you", "you"],
       band: true,
-      partner: "piano", // one player, so there's somebody to answer
+      partner: ["piano", "kelly"], // Piano 1, so there's always the same somebody to answer
       steps: [
         song("Blue Monk", "This is a blues. It's only 12 bars long, so it's a good first tune for trading solos."),
         {
-          why: "The piano solos for four bars, then the band stops for your four, even the click.",
+          why: "Piano 1 solos for four bars, then the band stops for your four, even the click.",
           at: () => inPanel(".trade-switch", "Turn trading on"),
           done: () => els.practiceMode.value === "trade4"
         },
         {
-          why: "This is how the piano hears you. Your browser will ask to use it when you press play. The demos in this list are only for trying it without an instrument.",
+          why: "This is how the piano hears you. The demos in this list are only for trying it without an instrument.",
           at: () => inPanel(".trade-panel .with-meter .chip", "Set Hears you by to Microphone"),
           done: () => usesMic()
         },
+        allowMic,
         {
           read: true,
           only: () => usesMic(),
@@ -227,8 +270,8 @@
           start: true,
           get why() {
             return usesMic()
-              ? "The piano starts. Your turn is the blue bars. Stay close to the microphone and keep phrases short and clear. It catches most of what you play, not every note."
-              : "The piano starts. Your turn is the blue bars. This is only a demo, so choose Microphone in Trade when you want to play for real.";
+              ? "Piano 1 starts. Your turn is the blue bars. Stay close to the microphone and keep phrases short and clear. It catches most of what you play, not every note."
+              : "Piano 1 starts. Your turn is the blue bars. This is only a demo, so choose Microphone in Trade when you want to play for real.";
           },
           at: () => [$("start-stop"), "Press play"],
           done: () => false
@@ -333,7 +376,7 @@
     menuBox.close();
     if (!before) {
       before = structuredClone(getPracticeSnapshot());
-      beforeTrade = { listen: trading.options.listen, voice: trading.options.voice };
+      beforeTrade = { listen: trading.options.listen, voice: trading.options.voice, styles: trading.options.styles };
       if (JSON.stringify(before) !== untouched) usedBefore = true;
     }
     if (state.isPlaying) stopMetronome();
@@ -377,10 +420,13 @@
       setSound("Bass", path.band);
       setSound("Piano", path.band);
       setSound("Drums", path.band && Boolean(before.controls?.drumsEnabled)); // only if the player had them on
-      els.tradeWith.value = path.partner || "band";
+      const [partner, style] = path.partner || ["band"];
+      els.tradeWith.value = partner;
+      if (style) trading.set("styles", { ...trading.options.styles, [partner]: style });
     }
     if (state.isEditing && !step.edits) setEditing(false);
     step.already = !step.read && step.done();
+    layer.classList.toggle("is-reading", Boolean(step.read));
     layer.classList.toggle("is-playing-step", Boolean(step.live));
     layer.classList.remove("is-waiting");
     if (step.start) {
@@ -494,7 +540,7 @@
     mode = "";
     before = null;
     usedBefore = true;
-    layer.classList.remove("is-listening", "is-done", "is-playing-step", "is-waiting", "is-compact");
+    layer.classList.remove("is-listening", "is-done", "is-playing-step", "is-waiting", "is-compact", "is-reading");
     hideLayer();
     if (layer.parentElement !== document.body) document.body.append(layer);
     document.body.classList.remove("tour-on");
@@ -507,7 +553,7 @@
     const current = steps[index];
     // Once it plays, the start step waits, so what to play can be read.
     const waiting = Boolean(current.start) && isPlaying();
-    if (mode !== "ticking" && !current.start && !current.read && !current.already && current.done()) {
+    if (mode !== "ticking" && !current.start && current.done && !current.already && current.done()) {
       complete(current);
       return;
     }
@@ -528,7 +574,10 @@
       const onward = (name, style) => button(name, () => { target.closest("dialog[open]")?.close(); next(); }, style);
       layer.classList.toggle("is-waiting", waiting);
       layer.classList.toggle("is-playing-step", Boolean(current.live || waiting));
-      if (waiting || (current.read && target !== $("trade-button"))) {
+      const act = target !== $("trade-button") && current.action?.();
+      if (current.action) {
+        drawCard(title, why, [...(act ? [button(...act, "is-main")] : []), onward("Skip step", "is-plain"), leave]);
+      } else if (waiting || (current.read && target !== $("trade-button"))) {
         drawCard(title, why, [onward("Next", "is-main"), leave]);
       } else if (current.already) {
         drawCard("Already done", current.why, [onward("Next", "is-main"), leave]);

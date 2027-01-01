@@ -87,6 +87,11 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 ## Version Notes
 
+### v3.11: Microphone check in the tour
+
+- The tour's trading path asks for the microphone before the music starts, and says what to do if it's blocked.
+- Piano 1 always answers in that path.
+
 ### v3.10: Voice, Instrument and checking your turn
 
 - The microphone listens for a voice, an instrument or drums. Voice ignores breaths and consonants. Instrument picks out each new string while others are still ringing.

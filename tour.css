@@ -57,7 +57,7 @@ body.tour-on #library-list { padding-bottom: 200px; }
 .tour-actions .tour-button { padding-inline: 12px; }
 .page .tour-actions .is-plain { padding-inline: 6px; }
 .tour-actions .is-last { margin-inline-start: auto; }
-.tour-layer.is-listening :is(.tour-shield, .tour-ring, .tour-hand), .tour-layer.is-done .tour-hand { display: none; }
+.tour-layer.is-listening :is(.tour-shield, .tour-ring, .tour-hand), .tour-layer.is-done .tour-hand, .tour-layer.is-reading .tour-hand { display: none; }
 /* While it plays, nothing is dimmed or blocked */
 .tour-layer.is-playing-step .tour-shield { display: none; }
 .tour-layer.is-playing-step .tour-ring { box-shadow: none; }
