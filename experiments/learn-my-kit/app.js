@@ -395,6 +395,7 @@
   ["swing", "swing2"].forEach((id) => $(id).addEventListener("click", playSwing));
   $("save").addEventListener("click", save);
   document.querySelectorAll(".restart").forEach((button) => button.addEventListener("click", () => { examples = {}; stopAll(); }));
+  window.addEventListener("resize", () => { if (step === "stopped") drawRoll(heard.at(-1)?.time + 0.5 || 0); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && mic) { if (isPlaying() || step === "check") { job = null; rest(); } else stopAll(); } });
   $("resume").hidden = !kept.examples;
   window.kitTest = { inOrder: false, seconds: 60, results: () => results, heard: () => heard, asked: () => asked }; // for tests
