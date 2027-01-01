@@ -85,6 +85,8 @@ node --test tests/*.test.js
 
 `experiments/learn-my-kit/` asks for each drum and cymbal, learns how they sound, and compares its naming with the app's. It can also record a minute of swing. `kit.js` does the naming. It uses the app's own listening.
 
+`experiments/learn-my-instrument/` asks a singer, guitarist or pianist for a few known notes and chords, then checks itself on others, with and without what it learned. `instrument.js` turns the note model's output into chords or a sung line. What a setup learns is only the player's range and softest note: on recordings of 29 singers (vocadito) and 6 guitarists (GuitarSet), tuning anything else to one player didn't help.
+
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
