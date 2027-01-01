@@ -74,7 +74,7 @@ const BandTakes = (() => {
     const pad = (value, width) => String(value).padEnd(width);
     const lines = [
       "FormClick band that reacts: decision log", `${log.title}. Made ${log.made}.`,
-      `Soloist: ${log.soloist}. Blues in ${log.key}, tempo ${log.tempo}. Plan: ${log.plan.levels.map(percent).join(", ")}${log.plan.trade ? ", trading fours in the last chorus" : ""}. Following: ${log.followingName}.`,
+      `New band version ${log.bandVersion}. Soloist: ${log.soloist}. Blues in ${log.key}, tempo ${log.tempo}. Plan: ${log.plan.levels.map(percent).join(", ")}${log.plan.trade ? ", trading fours in the last chorus" : ""}. Following: ${log.followingName}.`,
       log.version === "before" ? "This is today's band. It makes no decisions, so \"After would\" shows what the new band would have done." : "Heard is how hard the soloist played in the bar before, which is what the After band reacts to.", "",
       `${pad("Time", 8)}${pad("Bar", 18)}${pad("Band", 8)}${pad("Chord", 7)}${pad("Heard", 6)}${pad("Plan", 6)}${pad("After", 7)}What was played, and why`
     ];

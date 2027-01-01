@@ -96,7 +96,6 @@
     let lastComp = null;
     let lastChat = null;
     let reached = false; // the piano has already played this bar's chord, just ahead of it
-    let fills = 0;
     let before = null;
 
     const pick = (list, last) => {
@@ -178,12 +177,11 @@
         doing.bass = energy > 0.72 ? "Walking hard" : "Walking";
       }
 
-      // Piano: louder and busier with the energy, but it leaves room while you're busy.
-      const dense = clamp(energy - Math.max(0, call.busy - 0.55) * 0.45 + (call.space ? 0.08 : 0));
-      const filling = role === "you" && call.space && !setup && fills < 2;
-      fills = filling ? fills + 1 : 0;
-      let slots = setup || (filling ? [0] : pick(forEnergy(COMP, dense), lastComp));
-      if (!setup && !filling) lastComp = slots;
+      // Piano: firmer with the energy, but the busier you are, the fewer and smaller its chords. Gaps are filled live, by the filler below.
+      const room = clamp((call.busy - 0.45) / 0.35);
+      const dense = clamp(energy * (1 - 0.55 * room) + (call.space ? 0.05 : 0));
+      let slots = setup || pick(forEnergy(COMP, dense), lastComp);
+      if (!setup) lastComp = slots;
       if (place === 0 && before !== null && energy > 0.55 && !slots.includes(0) && !reached) slots = [0, ...slots.filter((slot) => slot > 1)];
       if (reached) slots = slots.filter((slot) => slot > 0);
       const touch = 0.42 + energy * 0.44;
@@ -192,19 +190,12 @@
         const hold = setup ? 0.35 : energy < 0.3 ? 3 : random() < 0.34 ? 1.6 : 0.5;
         let chord = slot === 7 ? voicingAt(index + 1) : notes;
         if (energy < 0.28) chord = chord.slice(0, 3);
-        if (energy > 0.7) chord = [...chord, chord.at(-1) + 12, ...(energy > 0.84 ? [chord[0] + 12] : [])];
+        if (energy > 0.7 && (setup || room < 0.3)) chord = [...chord, chord.at(-1) + 12, ...(energy > 0.84 ? [chord[0] + 12] : [])];
+        else if (room > 0.6) chord = chord.slice(0, 3);
         add("piano", Math.floor(slot / 2) + (slot % 2 ? swing : 0), { notes: [...new Set(chord)].sort((a, b) => a - b), length: Math.max(0.25, Math.min(hold, gap * 0.94)), velocity: near(touch + (slot % 2 ? 0.05 : 0) + (setup ? 0.08 : 0), 0.1) });
       });
       reached = slots.includes(7);
-      if (filling) {
-        const two = [...rows[place], ...rows[(place + 1) % BARS], ...rows[(place + 2) % BARS]];
-        Soloing.buildSolo({ style: "kelly", chords: two, bars: 2, beatsPerBar: BEATS, seed: seed + index, turn: 0, bpm, feel: {} })
-          .filter((note) => note.beat < BEATS).forEach((note) => {
-            const at = note.beat + Soloing.noteOffset(note, bpm);
-            if (at < BEATS - 0.3) add("piano", at, { notes: note.notes, length: Math.min(note.length, BEATS - at), velocity: clamp(note.velocity * (0.62 + energy * 0.3), 0.2, 0.95), fill: true });
-          });
-      }
-      doing.piano = setup ? "Hits with the drums" : filling ? "Filling your gap" : energy < 0.28 ? "Soft, long chords" : dense < 0.47 ? "Light chords" : dense < 0.7 ? "Steady chords" : "Big, busy chords";
+      doing.piano = setup ? "Hits with the drums" : room > 0.6 && energy > 0.28 ? "Leaving you room" : energy < 0.28 ? "Soft, long chords" : dense < 0.47 ? "Light chords" : dense < 0.7 ? "Steady chords" : "Big, busy chords";
 
       // Drums: brushes, then ride cymbal, then everything. They only change sticks at the start of a phrase.
       if (brushes === null || place % 4 === 0) brushes = brushes ? energy < 0.44 : energy < 0.3;
@@ -243,5 +234,35 @@
     return { bar };
   }
 
-  return { BARS, BEATS, totalBars, roleAt, planAt, createConductor, createBand };
+  const WAIT = 3; // beats
+  // The piano's answers. It waits until you've really stopped, then plays one short phrase to its end.
+  // Ask at every beat. silent: how many beats since your last note ended, going only by what's been heard so far.
+  function createFiller({ chart, seed = 1, bpm = 120 }) {
+    let free = -Infinity; // the beat from which it may speak again
+    return {
+      at(bar, beat, { silent, energy }) {
+        const now = bar * BEATS + beat;
+        // A shorter silence is usually just a breath. Starting by beat 3 means it's finished before the next bar, where soloists like to come back in.
+        if (silent < WAIT || beat > 2 || now < free) return null;
+        const name = chart[((bar % BARS) + BARS) % BARS];
+        const { tones } = Walking.parseChord(name);
+        let best = null;
+        for (let tries = 0; tries < 10; tries += 1) {
+          const all = Soloing.buildSolo({ style: "kelly", chords: Array(3).fill([name, "", "", ""]).flat(), bars: 2, beatsPerBar: BEATS, seed: seed + now + tries * 31, turn: 0, bpm, feel: {} })
+            .map((note) => ({ at: note.beat + Soloing.noteOffset(note, bpm), notes: note.notes, length: note.length, velocity: note.velocity }));
+          const first = Math.floor(all[0]?.at ?? 0);
+          const notes = all.map((note) => ({ ...note, at: Math.max(0, note.at - first) })).filter((note) => note.at < 1.75).slice(0, 5);
+          while (notes.length > 3 && !tones.has(notes.at(-1).notes.at(-1) % 12)) notes.pop();
+          const miss = Math.abs(notes.length - 4) + (notes.length && tones.has(notes.at(-1).notes.at(-1) % 12) ? 0 : 2);
+          if (!best || miss < best.miss) best = { miss, notes };
+        }
+        if (best.notes.length < 3) return null;
+        free = now + 6;
+        return best.notes.map((note, index) => ({ kind: "piano", at: beat + note.at, notes: note.notes, fill: true,
+          length: index === best.notes.length - 1 ? 0.7 : Math.min(note.length, 0.6), velocity: clamp(note.velocity * (0.6 + energy * 0.3), 0.2, 0.9) }));
+      }
+    };
+  }
+
+  return { createFiller, BARS, BEATS, totalBars, roleAt, planAt, createConductor, createBand };
 });

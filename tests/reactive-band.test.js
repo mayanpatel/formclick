@@ -36,9 +36,23 @@ test("playing harder than the plan lifts the band, and playing softer brings it 
   perform(playing(0.95), 0).forEach(({ call }) => assert.ok(Math.abs(call.energy - call.planned) < 1e-9));
 });
 
-test("the piano fills a gap, and everything played can be played", () => {
+test("the piano fills only a real gap, with a short phrase that finishes inside the bar", () => {
+  const filler = Band.createFiller({ chart, seed: 7, bpm: 120 });
+  assert.equal(filler.at(4, 1, { silent: 2, energy: 0.5 }), null); // only a breath
+  assert.equal(filler.at(4, 3, { silent: 4, energy: 0.5 }), null); // too near the next bar
+  const phrase = filler.at(5, 1, { silent: 3.5, energy: 0.5 });
+  assert.ok(phrase.length >= 3 && phrase.length <= 5);
+  phrase.forEach(({ at, velocity }) => assert.ok(at >= 1 && at < 3 && velocity < 0.9));
+  assert.equal(filler.at(6, 0, { silent: 6, energy: 0.5 }), null); // it doesn't go on and on
+});
+
+test("the piano plays less while the soloist is busy", () => {
+  const count = (busy) => { const band = Band.createBand({ chart, seed: 3, bpm: 120 }); let notes = 0; for (let bar = 24; bar < 35; bar += 1) notes += band.bar(bar, { energy: 0.92, busy, space: false }).events.filter(({ kind }) => kind === "piano").reduce((sum, event) => sum + event.notes.length, 0); return notes; };
+  assert.ok(count(0.85) < count(0.2) * 0.6);
+});
+
+test("everything played can be played", () => {
   const bars = perform((bar) => (bar % 4 === 2 ? { energy: 0, busy: 0, rest: true, gap: true } : playing(0.6)()));
-  assert.ok(bars.some(({ events }) => events.some(({ fill }) => fill)));
   bars.forEach(({ events, role }) => events.forEach((event) => {
     assert.ok(event.at >= 0 && event.at < (role === "drums" ? 16 : 4) + 0.01);
     assert.ok(event.velocity > 0 && event.velocity <= 1);

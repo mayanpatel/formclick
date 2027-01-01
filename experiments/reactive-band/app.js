@@ -7,7 +7,7 @@
   const INTRO = 4; // bars
   const SEED = 7;
   const AHEAD = 0.2; // seconds: each bar is worked out this long before it starts
-  const MATCH = { before: 1, after: 1 }; // evens out the two bands. Measured over the whole example performance, both come out at -21.8 dB, so neither needs changing
+  const MATCH = { before: 1, after: 1.035 }; // evens out the two bands: over the whole example performance they measured -21.8 and -22.1 dB
   const NAMES = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
   const PLAIN = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
   // Short stretches of the example solo worth hearing with both bands. Bars count from the top of chorus 1, the last one not included.
@@ -195,6 +195,9 @@
     const { chart, seed, bpm } = run;
     run.conductor = FormClickBand.createConductor();
     run.bands = { after: FormClickBand.createBand({ chart, seed, bpm }), before: FormClickToday.createToday({ chart, bpm }) };
+    run.filler = FormClickBand.createFiller({ chart, seed, bpm });
+    run.askedAt = -Infinity;
+    run.fill = null;
     run.sax = run.mic ? null : FormClickExample.createExample({ chart, seed, bpm, plan: thePlan(), planAt, roleAt });
     run.replyBefore = null;
   }
@@ -278,10 +281,13 @@
     const now = audio.currentTime;
     if (run.follower && !run.learned && now > timeOf(0) - AHEAD - 0.05) { run.learned = true; run.follower.learn(); }
     while (run && !run.over && timeOf(run.next) <= now + AHEAD) { if (!(run.clip && run.next >= run.clip.to) && prepare(run.next)) run.next += 1; else run.over = timeOf(run.next) + (run.clip && run.clip.to <= totalBars(thePlan()) ? 0.05 : 1.5); }
+    if (run) offerFill(now);
     run.queue.sort((a, b) => a.when - b.when);
     while (run.queue.length && run.queue[0].when <= now + 0.12) {
       const event = run.queue.shift();
-      if (event.fill && playedJustNow(event.when)) { event.noted.skipped = true; continue; } // you've come back in, so the piano gets out of the way
+      // If you come back in mid-phrase, the piano says enough to make sense and then stops.
+      if (event.fill && event.place > 2 && silentBeats(event.when) < 1) { event.noted.skipped = true; continue; }
+      if (event.kind === "piano" && !event.fill && run.fill && event.when > run.fill.from - 0.02 && event.when < run.fill.to) { event.noted.skipped = true; continue; }
       run.out.play(event, Math.max(now, event.when), run.beat, event.level);
     }
     if (run.over && now > run.over) {
@@ -298,9 +304,46 @@
       if (more) { set.version = "after"; save(); showVersion(); both = "after"; start(); } else say("That's the end", "Both the sound and the log are kept under Recordings.");
     }
   }
-  function playedJustNow(when) {
-    if (run.sax) { const bar = Math.floor((when - run.zero) / (BEATS * run.beat)); return bar >= 0 && run.sax.bar(bar).some((note) => { const at = timeOf(bar) + note.at * run.beat; return at <= when && at > when - run.beat * 1.5; }); }
-    return run.follower.notes().some(({ time }) => time > audio.currentTime - run.beat * 1.5 - 0.1);
+  // How long you've been silent by a given moment, in beats, going only by what's been heard so far.
+  function silentBeats(when) {
+    const now = audio.currentTime;
+    const bar = Math.floor((when - run.zero) / (BEATS * run.beat));
+    let first = bar; // your silence can only be counted from when it became your turn
+    while (first > 0 && roleAt(thePlan(), first - 1) === "you") first -= 1;
+    let last = timeOf(first);
+    if (run.sax) {
+      for (let back = Math.max(first, bar - 3); back <= bar; back += 1) run.sax.bar(back).forEach((note) => {
+        const from = timeOf(back) + note.at * run.beat;
+        if (from <= now) last = Math.max(last, Math.min(when, from + note.length * run.beat));
+      });
+    } else {
+      const late = run.follower.heard > 0.25 ? run.follower.lag : run.mic.delay;
+      const heard = run.follower.notes().at(-1);
+      if (heard) last = Math.max(last, heard.time - late + run.beat * 0.5); // a plucked note rings a little
+    }
+    return (when - last) / run.beat;
+  }
+  // Just before each beat, the piano sees whether there's a gap to fill.
+  function offerFill(now) {
+    const beat = Math.ceil((now + 0.13 - run.zero) / run.beat);
+    if (beat === run.askedAt) return;
+    run.askedAt = beat;
+    const bar = Math.floor(beat / BEATS);
+    const mark = run.marks.find((each) => each.bar === bar);
+    if (!mark || mark.version !== "after" || mark.role !== "you") return;
+    const when = run.zero + beat * run.beat;
+    const phrase = run.filler.at(bar, beat - bar * BEATS, { silent: silentBeats(when), energy: run.history[bar].band });
+    if (!phrase) return;
+    const bars = run.take?.bars.find((each) => each.bar === bar);
+    run.queue.push(...phrase.map((event, place) => {
+      const noted = { beat: BandTakes.round(event.at), player: "piano", what: event.notes, loud: BandTakes.round(event.velocity), length: BandTakes.round(event.length), fill: true };
+      bars?.played.push(noted);
+      return { ...event, place, when: mark.at + event.at * run.beat, level: MATCH.after, noted };
+    }));
+    run.fill = { from: when, to: mark.at + (phrase.at(-1).at + 0.7) * run.beat };
+    mark.doing = { ...mark.doing, piano: "Filling your gap" };
+    if (bars) { bars.doing = mark.doing; bars.why += ` You'd been silent for ${silentBeats(when).toFixed(1)} beats by beat ${beat - bar * BEATS + 1}, so the piano filled in.`; }
+    mark.filling = when;
   }
   // Goes to the top of a chorus, keeping time from the next beat.
   function jump(chorus) {
@@ -335,7 +378,7 @@
     run.take = BandTakes.create({
       rate: audio.sampleRate,
       about: {
-        made: new Date().toISOString(), soloist: run.mic ? "You, by microphone" : "Example sax", key: NAMES[Number(set.key)], tempo: run.bpm, beatsPerBar: BEATS, plan: JSON.parse(JSON.stringify(thePlan())),
+        made: new Date().toISOString(), soloist: run.mic ? "You, by microphone" : "Example sax", key: NAMES[Number(set.key)], bandVersion: 2, tempo: run.bpm, beatsPerBar: BEATS, plan: JSON.parse(JSON.stringify(thePlan())),
         following: Number(set.follow), followingName: { 0: "only the plan", 0.55: "the solo a little", 1: "the solo a lot" }[set.follow], chart: run.chart, seed: run.seed
       }
     });
@@ -535,6 +578,7 @@
     if (run.follower) $("level").style.transform = `scaleX(${run.follower.level})`;
     else $("level").style.transform = `scaleX(${(place >= 0 && preview()[Math.floor(place)]?.you) || 0})`;
     if (mark && mark !== run.sounding) { const before = run.sounding?.version; run.sounding = mark; if (before !== mark.version) showVersion(); describe(mark); }
+    if (mark?.filling && heardAt >= mark.filling) $("do-piano").textContent = mark.doing.piano;
     if (!mark) say(title(set.version), run.mic ? "Stay quiet for four bars while it learns your room." : run.clip ? run.clip.listen : "Four bars of band, then the sax comes in.");
     const total = totalBars(thePlan());
     placeNow = Math.min(total, Math.max(0, place));
