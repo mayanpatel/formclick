@@ -91,3 +91,30 @@ test("a turn a whole chorus long keeps every note", async () => {
   const { notes: heard } = await hear(pluck(notes, 27));
   assert.deepEqual(heard.map(({ midi }) => midi), notes.map(([, midi]) => midi));
 });
+
+test("a page that keeps stalling during your turn stops checking, but not between turns", () => {
+  const { check, sent, say } = fakeCheck();
+  const block = new Float32Array(4);
+  const stall = (times) => { for (let i = 0; i < times; i += 1) { check.sound(block, i, 0.3); check.sound(block, i, 0.2); check.sound(block, i, 0.01); } };
+  check.begin(rate);
+  say({ type: "ready", took: 100 });
+  stall(5);
+  check.turn(1);
+  stall(2); // each long stall counts once
+  assert.equal(check.state(), "ready");
+  stall(1);
+  assert.equal(check.state(), "slow");
+  assert.equal(sent.at(-1), "stop");
+});
+
+test("without the model, the hearing is the base engine's", () => {
+  const sound = pluck([[0.5, 57], [1, 60], [1.5, 64]], 2.5);
+  const run = (listener) => { for (let at = 0; at + 1024 <= sound.length; at += 1024) listener.push(sound.subarray(at, at + 1024), at / rate); };
+  const base = [];
+  run(globalThis.FormClickListening.createDetector({ sampleRate: rate, pitch: true, onOnset: ({ time, midi }) => base.push([time, midi]) }));
+  const hearing = Hearing.createHearing({ rate });
+  hearing.setQuick(false);
+  run(hearing);
+  assert.ok(base.length >= 3);
+  assert.deepEqual(hearing.list().map(({ time, midi }) => [time, midi]), base);
+});

@@ -81,11 +81,24 @@ node --test tests/*.test.js
 
 `experiments/mic-trading/` is a separate page for testing trading by microphone with Piano 1. It uses the app's own listening, piano, solos and replies.
 
-`experiments/note-model/` records you once and shows what two listening engines heard, one above the other: the app's usual listening, and improved note recognition. You can also trade with Piano 1 using either. It uses the app's own files.
+`experiments/note-model/` records you once and shows what two listening engines heard, one above the other: the base engine, and improved note recognition. You can also trade with Piano 1 using either. It uses the app's own files.
+
+`experiments/learn-my-kit/` asks for each drum and cymbal, learns how they sound, and compares its naming with the app's. It can also record a minute of swing. `kit.js` does the naming. It uses the app's own listening.
 
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.13.1: Bass drum hits no longer go missing
+
+- With the microphone on Drums, a quiet sound just before a bass drum, such as the pedal moving, made the app ignore the hit itself. A much louder sound now takes the quiet one's place (`replaces` in `listening.js`).
+
+### v3.13: Improved note recognition by default
+
+- With the microphone on Instrument, improved note recognition is on unless you switch it off. The note model (about 2.3 MB) is loaded the first time it's needed, not when the app opens.
+- The base engine listens until the model is ready, and if it can't load.
+- If checks take too long, or the page keeps stalling during your turn, the base engine takes over and the app offers to stay on it. That choice is remembered.
+- Before this, off was the default, so an "off" saved in v3.12 isn't kept.
 
 ### v3.12: Improved note recognition
 

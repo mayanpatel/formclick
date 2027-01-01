@@ -367,6 +367,16 @@
   // The whole set of settings. It sits beside the chart, or opens over it on narrower screens.
   const troubleNotes = [];
   const troubleNote = () => { const node = make("p", { className: "trouble", role: "status", hidden: true }); troubleNotes.push(node); return node; };
+  const slowNotes = [];
+  function slowNote() {
+    const change = make("button", { type: "button", className: "secondary-button" }, "Use the base engine");
+    change.addEventListener("click", () => { trading.set("engine", "base"); refresh(); });
+    const keep = make("button", { type: "button", className: "text-button" }, "Keep improved");
+    keep.addEventListener("click", () => { trading.carryOn(); refresh(); });
+    const node = make("div", { className: "slow-note", role: "status", hidden: true }, make("p", {}, "Improved note recognition is too much for this device right now."), make("div", {}, change, keep));
+    slowNotes.push(node);
+    return node;
+  }
   const panelStatus = make("span", { className: "panel-status" });
   // A voice slides and has consonants. An instrument has a clear start to each note, and strings that ring on. They're listened to differently.
   const voice = make("div", { className: "stack voice-pick" }, make("h3", {}, "It's listening for"),
@@ -374,9 +384,9 @@
   const improvedSaid = make("small");
   const improved = make("button", { type: "button", className: "improved-switch", role: "switch", ariaLabel: "Improved note recognition" },
     make("span", { className: "row-name" }, make("b", {}, "Improved note recognition"), improvedSaid), make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
-  improved.addEventListener("click", () => { trading.set("improved", !trading.options.improved); refresh(); });
-  const CHECKING = { loading: "Getting ready…", ready: "Each note is checked just after you play it", slow: "This device can't keep up, so these are quick guesses", failed: "It couldn't load, so these are quick guesses. Switch it off and on to try again" };
-  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, improved, troubleNote());
+  improved.addEventListener("click", () => { trading.set("engine", trading.options.engine === "base" ? "improved" : "base"); refresh(); });
+  const CHECKING = { loading: "Getting ready. The base engine is listening until then", ready: "Each note is checked just after you play it", slow: "This device can't keep up, so the base engine is listening", failed: "It couldn't load, so the base engine is listening. It tries again when you press play" };
+  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, improved, slowNote(), troubleNote());
   const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
   const replies = make("div", { className: "stack" },
     chip("What they pick up on", () => [["idea", "One motif I played"], ["shape", "My overall shape"]], option("follow").get, option("follow").put), want);
@@ -402,8 +412,8 @@
     playing.hidden = partner.get() === "band"; // nobody solos, so there's no style to set
     voice.hidden = trading.options.listen !== "mic";
     improved.hidden = voice.hidden || trading.options.voice !== "instrument";
-    improved.setAttribute("aria-checked", String(Boolean(trading.options.improved)));
-    improvedSaid.textContent = trading.options.improved ? CHECKING[trading.checking()] || "Gets ready when you press play" : "Catches more notes. Works your device harder";
+    improved.setAttribute("aria-checked", String(trading.options.engine !== "base"));
+    improvedSaid.textContent = trading.options.engine === "base" ? "Off, so the base engine is listening. It hears fewer notes, but it's easier on your device" : CHECKING[trading.checking()] || "Gets ready when you press play";
     // Carrying on the shape of a turn decides the reply by itself.
     want.hidden = trading.options.follow === "shape";
     const now = status();
@@ -460,7 +470,7 @@
     });
     return node;
   }
-  const row = make("div", { className: "trade-row" }, turnChip(), hearing, troubleNote(), lastTurnCheck());
+  const row = make("div", { className: "trade-row" }, turnChip(), hearing, slowNote(), troubleNote(), lastTurnCheck());
   const stage = document.querySelector(".form-stage");
   const wrap = make("div", { className: "stage-wrap" });
   const aside = make("aside", { className: "trade-aside", ariaLabel: "Trade settings" });
@@ -549,6 +559,7 @@
   function refresh() {
     if (!state.initialized) return;
     paints.forEach((paint) => paint());
+    slowNotes.forEach((node) => { node.hidden = !trading.struggling(); });
     const said = trading.trouble();
     troubleNotes.forEach((node) => { node.hidden = !said; node.textContent = said; });
     document.body.classList.toggle("can-tap", trading.on() && trading.options.listen === "tap");

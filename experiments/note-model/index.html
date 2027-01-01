@@ -24,12 +24,13 @@
     <section id="compare" aria-label="Compare the engines">
       <div class="lane listen">
         <p id="compare-say" role="status">Play anything for up to a minute. Both engines then listen to the same recording.</p>
+        <p class="hint">Improved is how the app listens to an instrument, with Spotify's note model. Base is how it listens with "Improved note recognition" switched off.</p>
         <div id="result" hidden>
           <div class="transport" role="group" aria-label="Listen to">
-            <button type="button" data-play="mine">My recording</button><button type="button" data-play="app">What the live app heard</button><button type="button" data-play="improved">What improved heard</button></div>
+            <button type="button" data-play="mine">My recording</button><button type="button" data-play="app">What base heard</button><button type="button" data-play="improved">What improved heard</button></div>
           <p class="key"><i></i> Both heard the same note <i class="odd"></i> They disagree</p>
           <div class="sheet" id="sheet" tabindex="0" aria-label="The notes each engine heard"><div class="inside">
-            <div class="strip"><h3>Live app</h3><div class="notes" id="app-notes"></div></div>
+            <div class="strip"><h3>Base</h3><div class="notes" id="app-notes"></div></div>
             <div class="strip"><h3>Improved</h3><div class="notes" id="improved-notes"></div></div>
             <canvas id="wave" height="48" aria-hidden="true"></canvas>
             <div class="line"></div>
@@ -45,7 +46,7 @@
       <fieldset data-name="voice"><legend>Listening for</legend>
         <button type="button" value="voice">Voice</button><button type="button" value="instrument">Instrument</button></fieldset>
       <fieldset data-name="engine"><legend>Listening engine</legend>
-        <button type="button" value="app">Live app</button><button type="button" value="improved">Improved</button></fieldset>
+        <button type="button" value="app">Base</button><button type="button" value="improved">Improved</button></fieldset>
       <fieldset data-name="bars"><legend>Trade</legend>
         <button type="button" value="2">2 bars</button><button type="button" value="4">4 bars</button></fieldset>
       <fieldset data-name="want"><legend>Piano 1</legend>

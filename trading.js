@@ -3,8 +3,9 @@
 const trading = (() => {
   const key = "formclick-trade-v1";
   const saved = (() => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } })();
-  const options = { listen: "tap", voice: "drums", improved: false, follow: "idea", want: "auto", styles: {}, feel: {}, dropped: ["drums"], ...saved };
+  const options = { listen: "tap", voice: "drums", engine: "improved", follow: "idea", want: "auto", styles: {}, feel: {}, dropped: ["drums"], ...saved };
   if (options.voice === "notes") options.voice = "instrument"; // before voice and instrument were told apart
+  delete options.improved; // it was off by default at first, so this never said whether anyone chose that
   const save = () => { try { localStorage.setItem(key, JSON.stringify(options)); } catch { /* private window */ } };
   const LINEUP = ["piano", "sax", "bass", "drums"];
 
@@ -140,7 +141,9 @@ const trading = (() => {
     if (turn?.who !== "you") return;
     if (time !== undefined && lastNoteOf(turn, beat, hit.midi)) return;
     const heard = { ...hit, colour: hit.colour || "mid", at: beat - turn.start * per, when: time };
-    entryFor(turn).hits.push(heard);
+    const { hits } = entryFor(turn);
+    if (hit.replaces && time - hits.at(-1)?.when < 0.05) hits.pop();
+    hits.push(heard);
     if (time !== undefined && hit.id) { sounding = { ...hit, heard, start: beat, most: turn.bars * per - heard.at }; heard.open = true; }
     unheard = false;
     changed("hit");
@@ -277,20 +280,27 @@ const trading = (() => {
   }
 
   // ---- Improved note recognition ----
-  // For instruments, when switched on. Notes are marked sooner, then a note model checks them, so what was heard on a turn can still change.
+  // For instruments, unless the base engine is chosen. Notes are marked sooner, then a note model checks them, so what was heard on a turn can still change.
+  // The base engine listens until the model is ready, and whenever it can't be used.
   let ears = null;
+  let begun = false; // the model has been asked for since the microphone opened
+  let keepTrying = false; // told that the device struggles, and chose to carry on
   let following = null; // the turn being listened to: { turn, entry, over }
   const noteCheck = globalThis.FormClickNoteCheck?.createNoteCheck({ onNotes: (notes, until) => ears?.correct(notes, until), onChange: () => changed("listen") });
-  const isImproved = () => Boolean(options.improved && options.voice === "instrument" && options.listen === "mic" && noteCheck);
+  const isImproved = () => Boolean(options.engine === "improved" && options.voice === "instrument" && options.listen === "mic" && noteCheck);
   // Listens from half a beat before your turn to half a second after it, which is time to check the last notes.
   function followTurn(block, time) {
     if (!ears) return;
+    const { sampleRate, currentTime } = state.audioContext;
+    if (!begun && on()) { begun = true; noteCheck.begin(sampleRate); }
+    const checked = noteCheck.state() === "ready";
+    if ((!following || following.over) && ears.isQuick() !== checked) ears.setQuick(checked);
     const per = state.beatsPerBar;
     const beat = beatAt(time - (mic?.delay || 0));
     const turn = beat === null ? null : turnAt(Math.floor((beat + 0.5) / per));
     if (turn?.who === "you" && following?.turn.start !== turn.start) {
       ears.clear();
-      noteCheck.turn(time);
+      if (ears.isQuick()) noteCheck.turn(time);
       following = { turn, entry: entryFor(turn), over: false };
     } else if (following && !following.over && beat !== null && (beat - (following.turn.start + following.turn.bars) * per) * getBeatDuration() > 0.5) {
       heardAgain();
@@ -298,7 +308,7 @@ const trading = (() => {
       following.over = true;
       noteCheck.rest();
     }
-    noteCheck.sound(block, time);
+    noteCheck.sound(block, time, currentTime - time - block.length / sampleRate);
     if (stale && performance.now() - caughtUp > 50) heardAgain();
   }
   // Redrawing is most of the work on a slow phone, so it's done a few times a second at most, and only when a note has changed.
@@ -344,9 +354,9 @@ const trading = (() => {
     const audio = state.audioContext;
     if (!audio || mic || options.listen !== "mic") return;
     const mine = ++opening;
-    ears = isImproved() ? window.FormClickHearing.createHearing({ rate: audio.sampleRate, onChange: () => { stale = true; } }) : null;
+    ears = isImproved() ? window.FormClickHearing.createHearing({ rate: audio.sampleRate, quick: false, onChange: () => { stale = true; } }) : null;
     following = null;
-    if (ears) noteCheck.begin(audio.sampleRate);
+    begun = false;
     let delay = 0; // how long a sound takes to come round through the speaker and the microphone, as far as the browser knows
     try {
       const opened = await window.FormClickListening.openMicrophone(audio, {
@@ -385,9 +395,10 @@ const trading = (() => {
   function set(name, value) {
     options[name] = value;
     save();
-    if (name === "listen" || name === "voice" || name === "improved") {
+    if (name === "listen" || name === "voice" || name === "engine") {
       closeMic();
-      if (isImproved()) noteCheck.load(); else if (name === "improved") noteCheck?.off();
+      if (!isImproved()) noteCheck?.off(); else if (on()) noteCheck.load();
+      keepTrying = false;
       example = [];
       trouble = "";
       late = null;
@@ -431,6 +442,8 @@ const trading = (() => {
   const hearing = () => (sounding ? sounding.heard : null);
   return { options, set, hearing, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn,
     markBeat, now, tap, started, stopped, clear, log: () => log, level: () => (mic ? level : 0), trouble: () => trouble || (unheard ? "Nothing was heard on your turn. Try playing closer to the microphone." : ""), isExample,
+    // The device can't keep up with improved recognition, so the base engine is worth suggesting.
+    struggling: () => isImproved() && !keepTrying && noteCheck.state() === "slow", carryOn: () => { keepTrying = true; changed("options"); },
     checking: () => noteCheck?.state() || "off", checkTook: () => noteCheck?.took() || 0,
     listening: () => Boolean(mic), listen: (listener) => listeners.add(listener) };
 })();

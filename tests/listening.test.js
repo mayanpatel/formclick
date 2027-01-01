@@ -58,3 +58,23 @@ test("the page's own click is not a note", () => {
   assert.equal(listen([], 4, { loud: 0, ticks: 0.01 }).length, 0);
   same(listen(line(55), 4.5, { loud: 0.01, plucked: true, ticks: 0.01 }), line(55));
 });
+
+// hits: [[start, loudness]] of a low thump, like a bass drum.
+function drum(hits, seconds) {
+  const sound = new Float32Array(seconds * sampleRate).map(() => noise() * 0.0004);
+  hits.forEach(([start, loud]) => { for (let i = 0; i < 0.25 * sampleRate; i += 1) { const at = i / sampleRate; sound[Math.floor(start * sampleRate) + i] += loud * Math.exp(-18 * at) * Math.min(1, at / 0.001, (0.25 - at) / 0.1) * (Math.sin(2 * Math.PI * 60 * at) + noise() * 0.3 * Math.exp(-200 * at)); } });
+  const heard = [];
+  const detector = createDetector({ sampleRate, onOnset: (hit) => heard.push(hit) });
+  for (let i = 0; i + 1024 <= sound.length; i += 1024) detector.push(sound.subarray(i, i + 1024), i / sampleRate);
+  return heard;
+}
+test("a bass drum is heard when the pedal makes a small noise just before it", () => {
+  [0.025, 0.03, 0.04].forEach((gap) => {
+    const heard = drum([[0.5, 0.01], [0.5 + gap, 0.8], [1.2, 0.8]], 2);
+    const hit = heard.find(({ time, db }) => Math.abs(time - 0.5 - gap) < 0.01 && db > -12);
+    assert.ok(hit, `the hit ${gap} s after the pedal: ${JSON.stringify(heard)}`);
+    assert.equal(hit.replaces, true);
+    assert.equal(heard.filter(({ replaces }) => !replaces).length, 2);
+  });
+});
+test("one drum hit counts once", () => assert.equal(drum([[0.5, 0.8], [1, 0.1], [1.5, 0.8]], 2).length, 3));
