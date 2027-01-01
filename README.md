@@ -81,7 +81,7 @@ node --test tests/*.test.js
 
 `experiments/mic-trading/` is a separate page for testing trading by microphone with Piano 1. It uses the app's own listening, piano, solos and replies.
 
-`experiments/reactive-band/` is a separate page that compares today's band (Before) with one that follows a plan for the whole performance and bends it to the player (After). `band.js` holds the plan and the playing, `following.js` measures the player and takes the band's own sound back out of the microphone, and `example.js` is a sax solo that's the same every time. `takes.js` keeps each time through as an MP3 and a log of what was heard, decided and played in every bar.
+`experiments/reactive-band/` is a separate page that compares today's band (`before` in the code) with a new one (`after`) that follows a plan for the whole performance and bends it to the player. `band.js` holds the plan and the playing, `following.js` measures the player and takes the band's own sound back out of the microphone, and `example.js` is a sax solo that's the same every time. `takes.js` keeps each time through as an MP3 and a log of what was heard, decided and played in every bar.
 
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 

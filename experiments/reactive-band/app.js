@@ -5,10 +5,18 @@
   const { BARS, BEATS, totalBars, roleAt, planAt } = FormClickBand;
   const COUNT_IN = 4; // clicks
   const INTRO = 4; // bars
+  const SEED = 7;
   const AHEAD = 0.2; // seconds: each bar is worked out this long before it starts
   const MATCH = { before: 1, after: 1 }; // evens out the two bands. Measured over the whole example performance, both come out at -21.8 dB, so neither needs changing
   const NAMES = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
   const PLAIN = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+  // Short stretches of the example solo worth hearing with both bands. Bars count from the top of chorus 1, the last one not included.
+  const MOMENTS = [
+    { name: "The sax gets busy", listen: "The new band should rise with it, about a bar later.", from: 3, to: 10 },
+    { name: "The sax leaves space", listen: "The new band eases off, and its piano fills the gap.", from: 7, to: 14 },
+    { name: "The peak arrives", listen: "The new band builds up to it, and everyone hits it together.", from: 20, to: 27 },
+    { name: "The ending", listen: "The new band finishes. Today's just stops.", from: 43, to: 49 }
+  ];
   const SHAPES = { build: [0.18, 0.5, 0.92, 0.62], peaks: [0.25, 0.8, 0.35, 0.95], hot: [0.85, 0.6, 0.25, 0.7] };
 
   // ---- Settings ----
@@ -26,34 +34,52 @@
       return Math.round((from[low] + ((from[low + 1] ?? from[low]) - from[low]) * (place - low)) * 100) / 100;
     });
   }
-  const thePlan = () => ({ levels: set.levels, trade: set.trade === "on" });
+  const USUAL = { levels: SHAPES.build, trade: true }; // the moments always come from the same performance
+  const thePlan = () => (run?.clip ? USUAL : { levels: set.levels, trade: set.trade === "on" });
   function change(name, value) {
     if (set[name] === value && name !== "shape") return;
     set[name] = value;
     if (name === "shape" || name === "count") shapeLevels();
     save();
     showSettings();
-    if (run && !["follow"].includes(name)) { stop(); start(); } // a new setting starts again from the count-in
+    if (run && name !== "follow") { // a new setting starts again from the count-in, apart from a change of soloist
+      stop();
+      if (name !== "player") start();
+    }
   }
   function showSettings() {
     document.querySelectorAll("fieldset button").forEach((button) => button.setAttribute("aria-pressed", String(set[button.closest("fieldset").dataset.name] === button.value)));
     $("key").value = set.key;
     $("bpm").value = set.bpm;
     $("bpm-out").textContent = set.bpm;
-    $("who").textContent = set.player === "mic" ? "You" : "Sax";
-    document.querySelector(".k.you").textContent = set.player === "mic" ? "You" : "Sax";
+    const mic = set.player === "mic";
+    $("who").textContent = $("key-you").textContent = mic ? "You" : "Sax";
+    $("chart-title").textContent = mic ? "When you play harder, so should the new band" : "When the sax plays harder, so does the new band";
+    $("moments").hidden = mic;
+    if (!run) ready_();
     showVersion();
     buildChart();
   }
   const other = (version) => (version === "before" ? "after" : "before");
-  const title = (version) => (version === "before" ? "Before" : "After");
+  const title = (version) => (version === "before" ? "Today's band" : "New band");
+  function ready_() {
+    say("Ready when you are", set.player === "mic" ? "Tap a band, then stay quiet for the count-in and four bars while it learns your room. Headphones work best." : "Tap a band to hear the whole performance. Tap the other one at any time to switch.");
+  }
   function showVersion() {
-    const sounding = run?.sounding?.version ?? set.version;
+    const sounding = run ? run.sounding?.version ?? set.version : null;
     document.querySelectorAll("[data-version]").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.version === sounding));
-      button.classList.toggle("next", button.dataset.version === set.version && set.version !== sounding);
+      const mine = button.dataset.version;
+      button.setAttribute("aria-pressed", String(mine === sounding));
+      if (!ready) return;
+      button.querySelector("em").textContent = mine === sounding ? "Playing" : run && mine === set.version ? "Next bar…" : run && !run.clip ? "Switch to this" : "Play";
     });
-    $("again").textContent = `Play this chorus again with ${title(other(set.version))}`;
+    $("stop").hidden = !run;
+    document.body.dataset.sounding = sounding || "";
+    [...$("moment-list").children].forEach((row, at) => {
+      const on = run?.clip === MOMENTS[at];
+      row.classList.toggle("on", on);
+      row.querySelector("em").textContent = on ? `${title(set.version)}…` : "Hear both";
+    });
   }
 
   // ---- Microphone ----
@@ -109,10 +135,10 @@
   function trouble(error) {
     const framed = window.self !== window.top;
     const [title_, text] = {
-      NotAllowedError: ["Microphone not allowed", framed ? "If you just allowed it, tap Start again. In the Claude app it's blocked, so open this page in Safari, or choose Example sax." : "Allow the microphone for this page in your browser's settings, then tap Start."],
-      NotFoundError: ["No microphone found", "Plug one in, or choose Example sax."],
-      NotReadableError: ["Microphone is busy", "Close the other app that's using it, then tap Start again."]
-    }[error.name] || ["The microphone didn't start", "Reload the page and try again, or choose Example sax."];
+      NotAllowedError: ["Microphone not allowed", framed ? "If you just allowed it, tap the band again. In the Claude app it's blocked, so open this page in Safari, or choose the example sax." : "Allow the microphone for this page in your browser's settings, then tap the band."],
+      NotFoundError: ["No microphone found", "Plug one in, or choose the example sax."],
+      NotReadableError: ["Microphone is busy", "Close the other app that's using it, then tap the band again."]
+    }[error.name] || ["The microphone didn't start", "Reload the page and try again, or choose the example sax."];
     say(title_, text);
   }
   const say = (head, text) => { if ($("turn").textContent !== head) $("turn").textContent = head; if ($("say").textContent !== text) $("say").textContent = text; };
@@ -120,39 +146,42 @@
   // ---- The performance ----
   let audio = null;
   let run = null;
+  let ready = false;
   let starting = 0;
   const chartIn = (key) => [0, 5, 0, 0, 5, 5, 0, 0, 7, 5, 0, 7].map((step) => `${PLAIN[(Number(key) + step) % 12]}7`);
   const timeOf = (bar) => run.zero + bar * BEATS * run.beat;
 
-  async function start() {
+  // clip: one of the moments, or nothing for the whole performance.
+  async function start(clip = null) {
     stop();
     const mine = ++starting;
-    $("start").disabled = true;
     audio ||= new (window.AudioContext || window.webkitAudioContext)();
     audio.resume();
     stopTake();
     let mic = null;
     let tape = null;
     try {
-      if (set.player === "mic") mic = await openMic(() => { if (run?.starting === mine) { stop(); say("The microphone stopped", "Tap Start to carry on."); } });
+      if (set.player === "mic") mic = await openMic(() => { if (run?.starting === mine) { stop(); say("The microphone stopped", "Tap a band to carry on."); } });
       await audio.resume();
       tape = await openRelay((data) => { if (run?.starting !== mine) return; run.follower?.push(data.mic, data.out, data.time); run.take.add(data); });
-    } catch (error) { mic?.close(); both = null; if (mine === starting) trouble(error); return; } finally { if (mine === starting) $("start").disabled = false; }
+    } catch (error) { mic?.close(); both = null; if (mine === starting) trouble(error); return; }
     if (mine !== starting) { mic?.close(); tape.close(); return; }
-    const bpm = Number(set.bpm);
-    run = { starting: mine, mic, tape, bpm, beat: 60 / bpm, chart: chartIn(set.key), seed: 7, history: [], marks: [], queue: [], sounding: null };
+    const bpm = clip ? 120 : Number(set.bpm);
+    const first = clip ? clip.from : -INTRO;
+    run = { clip, starting: mine, mic, tape, bpm, beat: 60 / bpm, chart: chartIn(set.key), seed: SEED, history: [], marks: [], queue: [], sounding: null };
     run.follower = mic ? FormClickFollowing.createFollower({ rate: audio.sampleRate }) : null;
     run.out = BandSound.open(audio);
     connectTape();
     newTake();
     // The microphone first hears the count-in clicks' surroundings: a moment of the room on its own.
     const from = audio.currentTime + (mic ? 0.8 : 0.25);
-    run.zero = from + (COUNT_IN + INTRO * BEATS) * run.beat;
+    run.zero = from + (COUNT_IN - first * BEATS) * run.beat;
     for (let at = 0; at < COUNT_IN; at += 1) run.queue.push({ kind: "drums", drum: "cross", velocity: at ? 0.5 : 0.65, when: from + at * run.beat });
     cast();
-    run.next = -INTRO;
-    $("start").textContent = "Stop";
-    $("again").disabled = false;
+    for (let bar = -INTRO; bar < first; bar += 1) prepare(bar, true);
+    run.next = first;
+    buildChart();
+    showVersion();
     run.timer = setInterval(work, 25);
     work();
     requestAnimationFrame(show);
@@ -171,7 +200,6 @@
   }
   function stop() {
     starting += 1;
-    $("start").disabled = !ready;
     if (!run) return;
     endTake();
     const old = run;
@@ -180,22 +208,21 @@
     old.mic?.close();
     old.tape.close();
     old.out.close();
-    $("start").textContent = "Start";
-    $("again").disabled = true;
     $("level").style.transform = "";
     $("beats").querySelectorAll("i").forEach((dot) => { dot.className = ""; });
     ["you", "piano", "bass", "drums"].forEach((name) => { $(`do-${name}`).textContent = "–"; });
-    say("Band that reacts", "Hear the same solo with each band.");
+    ready_();
     showVersion();
-    draw();
+    buildChart();
   }
 
+  const heardFrom = (sax, bar, beat) => FormClickFollowing.describe(sax.bar(bar).map((note) => ({ time: note.at * beat, db: 26 * Math.log10(note.velocity) })), 0, BEATS * beat, beat, -5.5);
   // What was played in one bar, whoever played it.
   function listenTo(bar) {
     if (roleAt(thePlan(), bar) !== "you") return null;
     const from = bar * BEATS * run.beat;
     const to = from + BEATS * run.beat;
-    if (run.sax) return FormClickFollowing.describe(run.sax.bar(bar).map((note) => ({ time: from + note.at * run.beat, db: 26 * Math.log10(note.velocity) })), from, to, run.beat, -5.5);
+    if (run.sax) return heardFrom(run.sax, bar, run.beat);
     // The microphone runs a little behind, and the bar is read just before it ends.
     const late = run.follower.heard > 0.25 ? run.follower.lag : run.mic.delay;
     return run.follower.bar(run.zero + from + late - AHEAD * 0.5, Math.min(audio.currentTime, run.zero + to + late), run.beat);
@@ -250,7 +277,7 @@
     if (!run) return;
     const now = audio.currentTime;
     if (run.follower && !run.learned && now > timeOf(0) - AHEAD - 0.05) { run.learned = true; run.follower.learn(); }
-    while (run && !run.over && timeOf(run.next) <= now + AHEAD) { if (prepare(run.next)) run.next += 1; else run.over = timeOf(run.next) + 1.5; }
+    while (run && !run.over && timeOf(run.next) <= now + AHEAD) { if (!(run.clip && run.next >= run.clip.to) && prepare(run.next)) run.next += 1; else run.over = timeOf(run.next) + (run.clip && run.clip.to <= totalBars(thePlan()) ? 0.05 : 1.5); }
     run.queue.sort((a, b) => a.when - b.when);
     while (run.queue.length && run.queue[0].when <= now + 0.12) {
       const event = run.queue.shift();
@@ -258,10 +285,17 @@
       run.out.play(event, Math.max(now, event.when), run.beat, event.level);
     }
     if (run.over && now > run.over) {
+      const { clip } = run;
+      if (clip) {
+        const again = set.version === "before";
+        stop();
+        if (again) { set.version = "after"; start(clip); } else say("Which did you prefer?", "Tap the same moment to hear it again, or try another.");
+        return;
+      }
       const more = both === "before";
       both = null;
       stop();
-      if (more) { set.version = "after"; save(); showVersion(); both = "after"; start(); } else say("That's the end", "Your takes are below, ready to play or save.");
+      if (more) { set.version = "after"; save(); showVersion(); both = "after"; start(); } else say("That's the end", "Both the sound and the log are kept under Recordings.");
     }
   }
   function playedJustNow(when) {
@@ -270,7 +304,7 @@
   }
   // Goes to the top of a chorus, keeping time from the next beat.
   function jump(chorus) {
-    if (!run) return;
+    if (!run || run.clip) return;
     if (run.follower && !run.learned) return; // it still needs the intro to learn the room
     endTake();
     const now = audio.currentTime;
@@ -310,6 +344,7 @@
     const { take } = run;
     if (!take) return;
     run.take = null;
+    if (run.clip) return;
     // Bars that were only getting ready when it stopped weren't played.
     const now = audio.currentTime;
     while (take.bars.length && take.bars.at(-1).at > now - 0.1) take.bars.pop();
@@ -387,6 +422,7 @@
   }
   function showTakes() {
     $("takes").hidden = !takes.length;
+    $("take-count").textContent = takes.length ? `(${takes.length})` : "";
     $("take-list").replaceChildren(...takes.map((entry) => {
       const row = document.createElement("li");
       const words = document.createElement("div");
@@ -407,11 +443,11 @@
   const MARGIN = 10;
   const yOf = (energy, height) => MARGIN + (1 - energy) * (height - MARGIN * 2);
   function buildChart() {
-    const count = set.levels.length;
     const plan = thePlan();
+    const count = plan.levels.length;
     $("handles").innerHTML = "";
     $("names").innerHTML = "";
-    set.levels.forEach((level, at) => {
+    plan.levels.forEach((level, at) => {
       const handle = document.createElement("button");
       handle.type = "button";
       handle.setAttribute("role", "slider");
@@ -419,10 +455,11 @@
       handle.setAttribute("aria-valuemax", "100");
       handle.setAttribute("aria-label", `Energy of chorus ${at + 1}`);
       const put = (value, keep) => {
-        set.levels[at] = Math.round(Math.min(1, Math.max(0.05, value)) * 100) / 100;
-        handle.setAttribute("aria-valuenow", String(Math.round(set.levels[at] * 100)));
+        const rounded = Math.round(Math.min(1, Math.max(0.05, value)) * 100) / 100;
+        if (keep) set.levels[at] = rounded;
+        handle.setAttribute("aria-valuenow", String(Math.round(rounded * 100)));
         handle.style.left = `${((at + 0.5) / count) * 100}%`;
-        handle.style.top = `${yOf(set.levels[at], $("plot").clientHeight)}px`;
+        handle.style.top = `${yOf(rounded, $("plot").clientHeight)}px`;
         if (keep) { save(); draw(); }
       };
       put(level);
@@ -439,12 +476,34 @@
       $("handles").append(handle);
       const name = document.createElement("button");
       name.type = "button";
+      name.disabled = !run || Boolean(run.clip);
       name.textContent = plan.trade && at === count - 1 ? "Trade fours" : count > 4 ? String(at + 1) : `Chorus ${at + 1}`;
       name.addEventListener("click", () => { both = null; jump(at); });
       $("names").append(name);
     });
     draw();
   }
+  // The example solo never changes, so its whole picture can be drawn before anything plays.
+  let drawn = { key: "", history: [] };
+  function preview() {
+    const plan = thePlan();
+    const bpm = run?.bpm ?? Number(set.bpm);
+    const key = JSON.stringify([plan, set.follow, bpm, set.key]);
+    if (drawn.key === key) return drawn.history;
+    const chart = chartIn(set.key);
+    const sax = FormClickExample.createExample({ chart, seed: SEED, bpm, plan, planAt, roleAt });
+    const conductor = FormClickBand.createConductor();
+    const history = [];
+    let you = null;
+    for (let bar = 0; bar < totalBars(plan); bar += 1) {
+      history[bar] = { band: conductor.next(plan, bar, you, Number(set.follow)).energy };
+      you = roleAt(plan, bar) === "you" ? heardFrom(sax, bar, 60 / bpm) : null;
+      if (you) history[bar].you = you.energy;
+    }
+    drawn = { key, history };
+    return history;
+  }
+  const TODAY = 0.55; // today's band measures the same in every chorus, to within a third of a decibel
   let placeNow = null; // in bars
   function draw() {
     const width = $("plot").clientWidth;
@@ -453,12 +512,14 @@
     const total = totalBars(plan);
     const x = (bar) => (bar / total) * width;
     const y = (energy) => yOf(energy, height).toFixed(1);
-    const history = run?.history || [];
+    const history = set.player === "sax" ? preview() : run?.history || [];
     const parts = [];
-    if (plan.trade) parts.push(`<rect class="drums" x="${x(total - 8)}" width="${x(4)}" y="0" height="${height}"/>`);
+    if (plan.trade) parts.push(`<rect class="drums" x="${x(total - 8)}" width="${x(4)}" y="0" height="${height}"/><text x="${x(total - 6)}" y="20" text-anchor="middle">Drums</text>`);
     for (let at = 0; at <= plan.levels.length; at += 1) parts.push(`<line class="grid" x1="${x(at * BARS)}" x2="${x(at * BARS)}" y1="0" y2="${height}"/>`);
     history.forEach((one, bar) => { if (one?.you !== undefined && bar < total) parts.push(`<rect class="you" x="${x(bar) + 1}" width="${Math.max(1, x(1) - 2)}" y="${y(one.you)}" height="${height - MARGIN - y(one.you)}" rx="2"/>`); });
     const steps = (value) => Array.from({ length: total }, (_, bar) => value(bar)).map((energy, bar) => (energy === undefined ? "" : `L${x(bar)} ${y(energy)}L${x(bar + 1)} ${y(energy)}`)).join("").replace(/^L/, "M");
+    if (run?.clip) parts.push(`<rect class="clip" x="${x(run.clip.from)}" width="${x(Math.min(total, run.clip.to) - run.clip.from)}" y="0" height="${height}"/>`);
+    parts.push(`<line class="today" x1="0" x2="${width}" y1="${y(TODAY)}" y2="${y(TODAY)}"/>`);
     parts.push(`<path class="plan" d="${steps((bar) => planAt(plan, bar))}"/>`);
     parts.push(`<path class="band" d="${steps((bar) => history[bar]?.band)}"/>`);
     if (placeNow !== null && run) parts.push(`<line class="now" x1="${x(placeNow)}" x2="${x(placeNow)}" y1="0" y2="${height}"/>`);
@@ -470,15 +531,15 @@
     const place = (heardAt - run.zero) / (BEATS * run.beat);
     const mark = run.marks.findLast(({ at }) => at <= heardAt + 0.01) || null;
     const beat = Math.floor((heardAt - run.zero) / run.beat);
-    $("beats").querySelectorAll("i").forEach((dot, at) => { dot.className = beat >= -(COUNT_IN + INTRO * BEATS) && ((beat % BEATS) + BEATS) % BEATS === at ? "on" : ""; });
+    $("beats").querySelectorAll("i").forEach((dot, at) => { dot.className = beat >= (run.clip ? run.clip.from : -INTRO) * BEATS - COUNT_IN && ((beat % BEATS) + BEATS) % BEATS === at ? "on" : ""; });
     if (run.follower) $("level").style.transform = `scaleX(${run.follower.level})`;
-    else $("level").style.transform = `scaleX(${run.history[Math.max(0, Math.floor(place))]?.you ?? 0})`;
+    else $("level").style.transform = `scaleX(${(place >= 0 && preview()[Math.floor(place)]?.you) || 0})`;
     if (mark && mark !== run.sounding) { const before = run.sounding?.version; run.sounding = mark; if (before !== mark.version) showVersion(); describe(mark); }
-    if (!mark) say("Count-in", run.mic ? "Stay quiet for four bars while it learns your room." : "Four bars of band, then the sax comes in.");
+    if (!mark) say(title(set.version), run.mic ? "Stay quiet for four bars while it learns your room." : run.clip ? run.clip.listen : "Four bars of band, then the sax comes in.");
     const total = totalBars(thePlan());
     placeNow = Math.min(total, Math.max(0, place));
     draw();
-    const chorus = Math.min(set.levels.length - 1, Math.floor(placeNow / BARS));
+    const chorus = Math.min(thePlan().levels.length - 1, Math.floor(placeNow / BARS));
     [...$("names").children].forEach((name, at) => name.classList.toggle("on", at === chorus && place >= 0));
     requestAnimationFrame(show);
   }
@@ -486,38 +547,40 @@
     ["piano", "bass", "drums"].forEach((name) => { $(`do-${name}`).textContent = doing[name]; });
     const place = ((bar % BARS) + BARS) % BARS;
     const chorus = Math.floor(bar / BARS) + 1;
-    const you = run.sax ? "The sax is" : "You're";
     $("do-you").textContent = role === "intro" ? "Waiting" : role === "drums" ? "Resting" : role === "end" ? "Finished"
       : run.sax ? run.sax.doing(bar).replace(/^./, (letter) => letter.toUpperCase()) : run.history[bar - 1]?.you === undefined ? "Listening" : run.history[bar - 1].rest ? "Leaving space" : run.history[bar - 1].you > 0.66 ? "Busy or loud" : run.history[bar - 1].you > 0.38 ? "In the middle" : "Quiet";
-    if (role === "intro") say("Intro", run.mic ? "Stay quiet while it learns how the band sounds in your room." : "The sax comes in at chorus 1.");
-    else if (role === "drums") say(version === "after" ? "Drums' four bars" : `Chorus ${chorus}, bar ${place + 1}`, version === "after" ? "The drums answer, then it's back to the solo." : "Today's band can't change to trading partway through, so it carries on.");
-    else if (role === "end") say("The end", version === "after" ? "Everyone lands together." : "Today's band has no ending.");
-    else say(`Chorus ${chorus}, bar ${place + 1}`, version === "after" ? (run.sax ? `The sax is ${run.sax.doing(bar)}.` : "The band is listening. It reacts about a bar later.") : `${you} ${run.sax ? run.sax.doing(bar) : "playing"}. This band doesn't react.`);
+    const where = `Chorus ${chorus}, bar ${place + 1}`;
+    say(title(version), run.clip ? `${run.clip.name}. ${run.clip.listen}`
+      : role === "intro" ? (run.mic ? "Intro. Stay quiet while it learns how the band sounds in your room." : "Intro. The sax comes in next.")
+      : role === "drums" && version === "after" ? `${where}. The drums take four bars.`
+      : role === "end" ? (version === "after" ? "Everyone lands together." : "Today's band has no ending.")
+      : run.sax ? `${where}. The sax is ${run.sax.doing(bar) || "resting"}.` : `${where}. ${version === "after" ? "It reacts to you about a bar later." : "It doesn't react to you."}`);
   }
 
   // ---- Ready ----
-  let ready = false;
   document.querySelectorAll("fieldset button").forEach((button) => button.addEventListener("click", () => change(button.closest("fieldset").dataset.name, button.value)));
-  document.querySelectorAll("[data-version]").forEach((button) => button.addEventListener("click", () => { both = null; set.version = button.dataset.version; save(); showVersion(); }));
-  $("again").addEventListener("click", () => {
-    if (!run || (run.follower && !run.learned)) return;
+  document.querySelectorAll("[data-version]").forEach((button) => button.addEventListener("click", () => {
     both = null;
-    set.version = other(set.version);
+    set.version = button.dataset.version;
     save();
-    const place = (audio.currentTime - run.zero) / (BEATS * run.beat * BARS);
-    jump(Math.min(set.levels.length - 1, Math.max(0, Math.floor(place))));
-    showVersion();
-  });
+    if (!run || run.clip) start(); else showVersion();
+  }));
+  $("moment-list").innerHTML = MOMENTS.map(({ name, listen }) => `<li><button type="button" disabled><span><b>${name}</b>${listen}</span><em>Hear both</em></button></li>`).join("");
+  [...$("moment-list").children].forEach((row, at) => row.firstChild.addEventListener("click", () => { both = null; set.version = "before"; start(MOMENTS[at]); }));
+  $("tune").addEventListener("toggle", () => { document.body.classList.toggle("tuning", $("tune").open); });
+  $("stop").addEventListener("click", () => { both = null; stop(); });
   $("key").innerHTML = NAMES.map((name, at) => `<option value="${at}">${name}</option>`).join("");
   $("key").addEventListener("change", (event) => change("key", event.target.value));
   $("bpm").addEventListener("input", (event) => { $("bpm-out").textContent = event.target.value; });
   $("bpm").addEventListener("change", (event) => change("bpm", event.target.value));
-  $("start").addEventListener("click", () => { both = null; if (run) stop(); else start(); });
   $("both").addEventListener("click", () => { set.version = "before"; save(); showVersion(); both = "before"; start(); });
   const resize = new ResizeObserver(buildChart);
   resize.observe($("plot"));
   document.addEventListener("visibilitychange", () => { if (document.hidden && run) { stop(); say("Stopped", "The page went into the background."); } });
   showSettings();
-  BandSound.load((share) => { $("start").textContent = `Loading ${Math.round(share * 100)}%`; }).then(() => { ready = true; $("start").disabled = false; $("both").disabled = false; $("start").textContent = "Start"; },
-    () => { say("The sounds didn't load", "Reload the page to try again."); });
+  BandSound.load((share) => document.querySelectorAll("[data-version] em").forEach((label) => { label.textContent = `Loading ${Math.round(share * 100)}%`; })).then(() => {
+    ready = true;
+    document.querySelectorAll("button:disabled").forEach((button) => { if (!button.closest("#names")) button.disabled = false; });
+    showVersion();
+  }, () => say("The sounds didn't load", "Reload the page to try again."));
 })();

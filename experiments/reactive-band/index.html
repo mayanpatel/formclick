@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>Band that reacts</title>
-  <meta name="claude:search" content="A test page that compares two jazz backing bands over a 12-bar blues. Before is the band as it is today. After follows a plan for the whole performance and bends it to how busy and loud the player is, by microphone or with an example sax. Dark page with a chart of energy across the choruses, a Before and After switch, and takes that can be played back and saved with a log of the band's decisions.">
+  <meta name="claude:search" content="A test page for comparing two jazz backing bands behind the same solo over a 12-bar blues. Today's band plays the same way all through. The new band follows the soloist and builds to a peak. Play either band, hear four short moments with both, see a chart of how hard everyone is playing, and save recordings.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111111">
   <link rel="stylesheet" href="style.css">
@@ -11,57 +11,67 @@
 <body>
   <main>
     <header>
-      <button id="start" type="button" disabled>Loading band…</button>
-      <div class="status"><h1 id="turn">Band that reacts</h1><p id="say" role="status">Hear the same solo with each band.</p></div>
-      <div class="beats" id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <h1>Which band sounds better?</h1>
+      <p>Both bands play behind the same solo. Today's band plays the same way all through. The new band listens, and builds to a peak.</p>
     </header>
 
-    <section class="compare" aria-label="Compare">
-      <div class="versus" role="group" aria-label="Which band">
-        <button type="button" data-version="before"><b>Before</b><span>Today's band</span></button>
-        <button type="button" data-version="after"><b>After</b><span>Plans ahead and listens</span></button>
+    <section class="listen" aria-label="Listen">
+      <fieldset data-name="player" class="soloist"><legend>Soloist</legend>
+        <button type="button" value="sax">Example sax</button><button type="button" value="mic">My instrument</button></fieldset>
+      <div class="bands" role="group" aria-label="Play a band">
+        <button type="button" data-version="before" disabled><b>Today's band</b><span>Plays the same way all through</span><em>Loading…</em></button>
+        <button type="button" data-version="after" disabled><b>New band</b><span>Follows the solo and builds</span><em>Loading…</em></button>
       </div>
-      <button type="button" id="again" disabled>Play this chorus again with Before</button>
-      <p id="note">Switch whenever you like. It changes at the next bar, at the same overall volume.</p>
-    </section>
-
-    <section class="takes" aria-label="Takes">
-      <div class="pair"><button type="button" id="both" disabled>Record Before, then After</button>
-        <p>Plays the whole performance twice, once with each band. Everything you play is kept as a take, so you can also just tap Start.</p></div>
-      <div id="takes" hidden>
-        <ul id="take-list"></ul>
-        <p id="saved" role="status">Save the audio and the log of each take you want to send to Claude. Takes are lost when this page closes.</p>
+      <div class="live">
+        <div class="status"><strong id="turn">Ready when you are</strong><p id="say" role="status">Tap a band to hear the whole performance. Tap the other one at any time to switch.</p></div>
+        <div class="beats" id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <button type="button" id="stop" hidden>Stop</button>
       </div>
     </section>
 
-    <section class="chart" aria-label="The plan">
-      <div class="key"><span class="k plan">Plan</span><span class="k band">After band</span><span class="k you">You</span></div>
+    <section class="moments" id="moments" aria-labelledby="moments-title">
+      <h2 id="moments-title">Or hear the four moments that differ most</h2>
+      <p>Each plays today's band first, then the new band, in about 35 seconds.</p>
+      <ol id="moment-list"></ol>
+    </section>
+
+    <section class="chart" aria-labelledby="chart-title">
+      <h2 id="chart-title">When the sax plays harder, so does the new band</h2>
+      <p>Higher means playing harder. Left to right is the whole performance.</p>
+      <div class="key"><span class="k you" id="key-you">Sax</span><span class="k band">New band</span><span class="k today">Today's band</span><span class="k plan">Your plan</span></div>
       <div class="plot" id="plot"><svg id="svg" aria-hidden="true"></svg><div id="handles"></div></div>
       <div class="names" id="names"></div>
-      <p>Drag a gold dot to change how hard that chorus should be. Tap a chorus name to jump there.</p>
+      <div class="players" id="players" aria-label="What each player is doing">
+        <div><h3 id="who">Sax</h3><p id="do-you">–</p><span class="meter" aria-hidden="true"><i id="level"></i></span></div>
+        <div><h3>Piano</h3><p id="do-piano">–</p></div>
+        <div><h3>Bass</h3><p id="do-bass">–</p></div>
+        <div><h3>Drums</h3><p id="do-drums">–</p></div>
+      </div>
     </section>
 
-    <section class="players" id="players" aria-label="What each player is doing">
-      <div><h2 id="who">Sax</h2><p id="do-you">–</p><span class="meter" aria-hidden="true"><i id="level"></i></span></div>
-      <div><h2>Piano</h2><p id="do-piano">–</p></div>
-      <div><h2>Bass</h2><p id="do-bass">–</p></div>
-      <div><h2>Drums</h2><p id="do-drums">–</p></div>
-    </section>
+    <details id="tune">
+      <summary>Change how the new band plays</summary>
+      <p>The gold line on the chart is the plan: how hard each chorus should be. Drag its dots, or pick a shape here.</p>
+      <div class="settings">
+        <fieldset data-name="shape"><legend>Shape</legend>
+          <button type="button" value="build">Slow build</button><button type="button" value="peaks">Two peaks</button><button type="button" value="hot">Start hot</button></fieldset>
+        <fieldset data-name="follow"><legend>How much it follows the solo</legend>
+          <button type="button" value="0">Not at all</button><button type="button" value="0.55">A little</button><button type="button" value="1">A lot</button></fieldset>
+        <fieldset data-name="count"><legend>Choruses</legend>
+          <button type="button" value="3">3</button><button type="button" value="4">4</button><button type="button" value="5">5</button><button type="button" value="6">6</button></fieldset>
+        <fieldset data-name="trade"><legend>Last chorus</legend>
+          <button type="button" value="on">Trade fours</button><button type="button" value="off">Solo</button></fieldset>
+        <label>Blues in <select id="key"></select></label>
+        <label class="tempo"><span>Tempo <output id="bpm-out" for="bpm"></output></span><input id="bpm" type="range" min="80" max="200" step="1"></label>
+      </div>
+    </details>
 
-    <section class="settings" aria-label="Settings">
-      <fieldset data-name="player"><legend>Who's soloing</legend>
-        <button type="button" value="sax">Example sax</button><button type="button" value="mic">Me, by microphone</button></fieldset>
-      <fieldset data-name="follow"><legend>After band follows</legend>
-        <button type="button" value="0">Only the plan</button><button type="button" value="0.55">The solo a little</button><button type="button" value="1">The solo a lot</button></fieldset>
-      <fieldset data-name="shape"><legend>Shape</legend>
-        <button type="button" value="build">Slow build</button><button type="button" value="peaks">Two peaks</button><button type="button" value="hot">Start hot</button></fieldset>
-      <fieldset data-name="count"><legend>Choruses</legend>
-        <button type="button" value="3">3</button><button type="button" value="4">4</button><button type="button" value="5">5</button><button type="button" value="6">6</button></fieldset>
-      <fieldset data-name="trade"><legend>Last chorus</legend>
-        <button type="button" value="on">Trade fours</button><button type="button" value="off">Solo</button></fieldset>
-      <label>Blues in <select id="key"></select></label>
-      <label class="tempo"><span>Tempo <output id="bpm-out" for="bpm"></output></span><input id="bpm" type="range" min="80" max="200" step="1"></label>
-    </section>
+    <details id="recordings">
+      <summary>Recordings <span id="take-count"></span></summary>
+      <p>Each whole performance is recorded. Save the audio and log of any you want Claude to compare. They're lost when this page closes.</p>
+      <button type="button" id="both" disabled>Record both bands in a row</button>
+      <div id="takes" hidden><ul id="take-list"></ul><p id="saved" role="status"></p></div>
+    </details>
     <footer>Piano: <a href="https://archive.org/details/SalamanderGrandPianoV3">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, shortened. MP3s made with <a href="https://github.com/breezystack/lamejs">lamejs</a>, based on <a href="https://lame.sourceforge.io">LAME</a> (LGPL). Takes stay on this device unless you save and send them.</footer>
   </main>
   <script src="../../walking.js"></script>
