@@ -376,5 +376,5 @@ const myKit = (() => {
     $("level").firstChild.style.transform = "";
   }
 
-  return { open, createNamer, has: () => Boolean(matcher), count: () => learned().length, listen: (listener) => listeners.add(listener) };
+  return { open, createNamer, has: () => Boolean(matcher), count: () => learned().length, drums: () => (matcher ? learned().map((id) => ({ id, name: byId[id].name })) : []), listen: (listener) => listeners.add(listener) };
 })();

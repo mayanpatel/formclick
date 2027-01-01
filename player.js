@@ -309,7 +309,7 @@
   follow(els.cueVolume, paintCueDots);
   markLongLabels();
   wrap("syncSavedMark", paintWhere);
-  wrap("renderPosition", paintWhere);
+  wrap("renderPosition", () => { paintWhere(); followChart(); });
   wrap("setSongPresetDisplay", () => { paintTitle(); paintMixer(); });
   wrap("renderActiveSummaries", paintMixer);
   paintMixer();
@@ -331,6 +331,73 @@
   window.addEventListener("resize", place);
   window.addEventListener("formclick-songs", () => { paintTitle(); place(); });
   $("start-stop").addEventListener("click", place);
+
+  // ---- The chart follows the song ----
+  // The row being played and the next one stay in view, clear of whatever covers the top and bottom of the screen.
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const LET_GO = 6000; // ms. Scroll or tap something while it plays, and the chart waits this long before it follows again
+  let handsOn = -Infinity;
+  ["wheel", "touchmove", "pointerdown"].forEach((kind) => window.addEventListener(kind, () => { if (state.isPlaying) handsOn = performance.now(); }, { passive: true }));
+
+  function clearSpace() {
+    const row = document.querySelector(".trade-row");
+    const band = document.querySelector(".status-band").getBoundingClientRect();
+    const sticks = row && getComputedStyle(row).position === "sticky" && row.offsetHeight;
+    const covers = [".pads", ".tour-card"].map((name) => document.querySelector(name)?.getBoundingClientRect()).filter((box) => box && box.height && box.width > window.innerWidth / 2);
+    return { top: Math.max(0, band.top) + band.height + (sticks || 0) + 8, bottom: Math.min(window.innerHeight, ...covers.map((box) => box.top)) - 8 };
+  }
+
+  function followChart() {
+    if (!state.isPlaying || state.isEditing || performance.now() - handsOn < LET_GO) return;
+    // The tour does its own scrolling while it points at something.
+    if (document.querySelector(".tour-layer.is-live:not(.is-waiting, .is-listening)")) return;
+    const loop = getActiveLoopRange();
+    const now = state.currentBarCell || state.barCells[loop.start]; // during the count-in, where it will start
+    if (!now) return;
+    const box = now.getBoundingClientRect();
+    const last = state.barCells[loop.start + loop.bars - 1] || now;
+    const after = state.barCells.slice(Number(now.dataset.barIndex), Number(last.dataset.barIndex) + 1).map((cell) => cell.getBoundingClientRect());
+    const next = after.find(({ top }) => top > box.top + 1) || box;
+    const { top, bottom } = clearSpace();
+    if (box.top >= top - 1 && next.bottom <= bottom + 1) return;
+    window.scrollTo({ top: window.scrollY + box.top - top, behavior: calm.matches ? "auto" : "smooth" });
+  }
+  new ResizeObserver(([{ target }]) => document.body.style.setProperty("--band", `${target.offsetHeight}px`)).observe(document.querySelector(".status-band"));
+  $("start-stop").addEventListener("click", () => { handsOn = -Infinity; });
+
+  // ---- The space bar plays and stops, and so does a page-turner pedal that sends one ----
+  // Someone moving around with Tab still presses buttons with it.
+  let tabbing = false;
+  let swallow = false;
+  document.addEventListener("pointerdown", () => { tabbing = false; }, true);
+  function spaceIsFree(target) {
+    if (target.closest?.("input:not([type=range], [type=checkbox]), textarea, [contenteditable]")) return false;
+    if (tabbing && target !== $("start-stop") && target.closest?.("button, select, input, summary, a, [tabindex='0']")) return false;
+    // Trade settings can stay open while it plays. Anything else in front of the player waits for an answer first.
+    if (document.querySelector("dialog[open]:not(.trade-sheet)")) return false;
+    const box = $("start-stop").getBoundingClientRect();
+    return !document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest(".tour-layer");
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") tabbing = true;
+    if (event.code !== "Space" && event.key !== " ") return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing || !spaceIsFree(event.target)) return;
+    event.preventDefault();
+    swallow = true;
+    if (!event.repeat) $("start-stop").click();
+  });
+  // Some browsers press the focused button as the key comes up.
+  document.addEventListener("keyup", (event) => {
+    if (!swallow || (event.code !== "Space" && event.key !== " ")) return;
+    swallow = false;
+    event.preventDefault();
+  });
+
+  const credits = $("credits");
+  $("credits-link").addEventListener("click", () => credits.showModal());
+  $("credits-close").addEventListener("click", () => credits.close());
+  credits.addEventListener("click", (event) => { if (event.target === credits) credits.close(); });
+
   paintTitle();
   place();
 })();

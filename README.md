@@ -2,9 +2,9 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v3.7
+## Current Milestone: v3.17
 
-Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords.
+Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords. A new player starts on All of Me with both of them on. The space bar plays and stops.
 
 - **Player bar:** song title, Play, position in the form, a beat strip, and Tempo, Set up, Mixer and Edit. One shelf opens at a time, and stays open next time if you leave it open.
 - **Songs:** 50 built-in standards, search by title or composer, your own saved songs, and songs imported from a chart file on your device.
@@ -90,6 +90,23 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.17: The Rhythm trainer
+
+- Rhythm, next to Trade, tests your timing through the microphone. Table of time goes from quarter notes to groups of seven around a circle. Rudiments plays a pattern, shows it as notation with sticking, then tests you on it.
+- Both end in a report of what was rushed or dragged, and by how much. From there you can practise the weakest part, or trade fours at the same tempo.
+- It first plays eight clicks and times how long they take to come back, because that delay would otherwise read as dragging.
+- If the app has learned your kit, Count hits on can leave out everything but one drum, such as the snare while your foot keeps time.
+- `trainer-timing.js` holds the patterns, the matching and the report. `trainer.js` is the screen.
+
+### v3.16: Six first-use fixes
+
+- While a song plays, the chart scrolls to keep the current and next rows in view. Scroll or tap something yourself and it waits six seconds before following again. On narrower screens, whose turn it is stays in view too.
+- On a phone held sideways, the whole Songs window scrolls, so you can reach every song.
+- The space bar plays and stops, and so does a page-turner pedal that sends a space. It still types a space in a text box, and still presses the button you reached with Tab.
+- New players start on All of Me with a walking bass and piano. Saved settings stay as they were.
+- The first time trading is switched on, it asks how you'll play, then listens for one hit or note before any music starts. Check it hears you, in the Trade panel, does that again at any time.
+- Credits is a screen in the app and works offline. The bass is under the MIT licence, not CC BY 3.0. The saxophone was recorded by Karoryfer Samples.
 
 ### v3.15: See your kit light up
 
@@ -516,11 +533,13 @@ Done when:
 
 ## Credits
 
-- Bass: [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts) acoustic bass by Frank Wen, distributed by Benjamin Gleitzman, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+These are also in the app, under Credits. Change both together.
+
+- Bass: [Fluid (R3) SoundFont](https://github.com/gleitz/midi-js-soundfonts) acoustic bass, copyright 2000-2002, 2008 Frank Wen, [MIT licence](https://raw.githubusercontent.com/musescore/MuseScore/3.x/share/sound/FluidR3Mono_License.md), turned into MP3s by Benjamin Gleitzman. The licence is in full in the app's Credits.
 - Piano: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, notes shortened and compressed for this app, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Drums: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios, played by Austin McMahon, hits shortened and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Brushes: [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums) by Karoryfer Samples, hits and sweeps shortened, mixed and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
-- Saxophone: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus Brosowsky, notes evened out, shortened and compressed for this app, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
-- Solo habits: measurements from the [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/) (Jazzomat Research Project), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Only totals are used, never the notes of a recorded solo.
+- Saxophone: recorded by [Karoryfer Samples](https://www.karoryfer.com/karoryfer-samples), edited by Nicholaus Brosowsky for [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments), notes evened out, shortened and compressed for this app, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Solo habits: contains information from the [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/) (Jazzomat Research Project), which is made available here under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Only totals are used, never the notes of a recorded solo.
 - Improved note recognition: [Basic Pitch](https://github.com/spotify/basic-pitch-ts) by Spotify, run with [TensorFlow.js](https://www.tensorflow.org/js) by Google, both [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 - Typeface: [Inter](https://github.com/rsms/inter) by The Inter Project Authors, [SIL Open Font License](https://openfontlicense.org).

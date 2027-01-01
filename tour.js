@@ -169,7 +169,8 @@
         menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "The click plays two bars, then goes silent for two."),
         start("Play a paradiddle: right left right right, left right left left. Play two even notes per click, and keep going when it goes silent.")
       ],
-      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off."]
+      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off. To see how close each hit was, test it in Rhythm."],
+      after: ["Test it in Rhythm", () => { rhythmTrainer.open({ mode: "rudiments", rudiments: "para", bpm: Math.max(40, Math.min(140, Math.round(state.bpm / 2))) }); }] // four notes to a beat there, two here
     },
     {
       title: "Improve your phrasing",
@@ -495,7 +496,7 @@
     layer.classList.remove("is-playing-step", "is-waiting");
     layer.classList.add("is-listening");
     showLayer(document.body);
-    const actions = [button("Back to tour options", openMenu, "is-main"), button("Finish", finish, "is-plain is-last")];
+    const actions = [...(path.after ? [button(...path.after)] : []), button("Back to tour options", openMenu, "is-main"), button("Finish", finish, "is-plain is-last")];
     drawCard(...path.end, actions);
     dock();
   }
