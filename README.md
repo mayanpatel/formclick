@@ -81,6 +81,8 @@ node --test tests/*.test.js
 
 `experiments/mic-trading/` is a separate page for testing trading by microphone with Piano 1. It uses the app's own listening, piano, solos and replies.
 
+`experiments/note-model/` tries faster, more accurate listening. It marks each note as soon as it is struck, then a small note-recognition model (Basic Pitch, packed in `vendor/` with its licence) checks and corrects it in a background worker. It doesn't change the app.
+
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
