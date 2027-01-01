@@ -44,7 +44,7 @@
   // Draws beats [from, from + span) of a turn, up to the moment it has reached.
   function trace(node, entry, from, span, upTo = Infinity) {
     const marks = marksOf(entry, upTo).filter(({ at }, index, all) => Math.min(at, entry.bars * per() - 0.1) >= from - 0.001 && Math.min(at, entry.bars * per() - 0.1) < from + span && at <= upTo);
-    const key = entry ? `${entry.start} ${entry.who} ${from} ${span} ${marks.length} ${entry.solo || ""} ${entry.who === "you" ? marks.map(({ y, length = 0 }) => `${y.toFixed(2)},${length.toFixed(1)}`).join(" ") : ""}` : "";
+    const key = entry ? `${entry.start} ${entry.who} ${from} ${span} ${marks.length} ${entry.solo || ""} ${entry.who === "you" ? marks.map(({ y, length = 0, midi }) => `${y.toFixed(2)},${length.toFixed(1)},${midi === undefined ? "" : Math.round(midi)}`).join(" ") : ""}` : "";
     if (node.traceKey === key && node.traceOf === entry?.notes) return;
     node.traceKey = key;
     node.traceOf = entry?.notes;
@@ -371,7 +371,12 @@
   // A voice slides and has consonants. An instrument has a clear start to each note, and strings that ring on. They're listened to differently.
   const voice = make("div", { className: "stack voice-pick" }, make("h3", {}, "It's listening for"),
     segment("It's listening for", () => [["voice", "Voice"], ["instrument", "Instrument"], ["drums", "Drums"]], option("voice").get, option("voice").put));
-  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, troubleNote());
+  const improvedSaid = make("small");
+  const improved = make("button", { type: "button", className: "improved-switch", role: "switch", ariaLabel: "Improved note recognition" },
+    make("span", { className: "row-name" }, make("b", {}, "Improved note recognition"), improvedSaid), make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
+  improved.addEventListener("click", () => { trading.set("improved", !trading.options.improved); refresh(); });
+  const CHECKING = { loading: "Getting ready…", ready: "Each note is checked just after you play it", slow: "This device can't keep up, so these are quick guesses", failed: "It couldn't load, so these are quick guesses. Switch it off and on to try again" };
+  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, improved, troubleNote());
   const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
   const replies = make("div", { className: "stack" },
     chip("What they pick up on", () => [["idea", "One motif I played"], ["shape", "My overall shape"]], option("follow").get, option("follow").put), want);
@@ -396,6 +401,9 @@
     replies.hidden = trading.options.listen === "off";
     playing.hidden = partner.get() === "band"; // nobody solos, so there's no style to set
     voice.hidden = trading.options.listen !== "mic";
+    improved.hidden = voice.hidden || trading.options.voice !== "instrument";
+    improved.setAttribute("aria-checked", String(Boolean(trading.options.improved)));
+    improvedSaid.textContent = trading.options.improved ? CHECKING[trading.checking()] || "Gets ready when you press play" : "Catches more notes. Works your device harder";
     // Carrying on the shape of a turn decides the reply by itself.
     want.hidden = trading.options.follow === "shape";
     const now = status();

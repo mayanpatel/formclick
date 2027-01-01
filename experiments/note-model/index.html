@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Faster listening test</title>
+  <meta name="claude:search" content="A test page for trading phrases with a jazz piano through the microphone. Play a turn over a 12-bar blues on guitar or another instrument, and Piano 1 answers. Or record once, and see what two listening engines heard, one above the other, with your recording to play against the picture. Dark page with note charts.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <button id="start" type="button" disabled>Loading piano…</button>
+      <div class="status">
+        <h1 id="turn">Faster listening</h1>
+        <p id="say">You play first, then Piano 1 answers.</p>
+      </div>
+      <div class="beats" id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </header>
+
+    <nav class="modes" aria-label="What to do"><button type="button" data-mode="compare">Compare the engines</button><button type="button" data-mode="trade">Trade with Piano 1</button></nav>
+
+    <section id="compare" aria-label="Compare the engines">
+      <div class="lane listen">
+        <p id="compare-say" role="status">Play anything for up to a minute. Both engines then listen to the same recording.</p>
+        <div id="result" hidden>
+          <div class="transport" role="group" aria-label="Listen to">
+            <button type="button" data-play="mine">My recording</button><button type="button" data-play="app">What the live app heard</button><button type="button" data-play="improved">What improved heard</button></div>
+          <p class="key"><i></i> Both heard the same note <i class="odd"></i> They disagree</p>
+          <div class="sheet" id="sheet" tabindex="0" aria-label="The notes each engine heard"><div class="inside">
+            <div class="strip"><h3>Live app</h3><div class="notes" id="app-notes"></div></div>
+            <div class="strip"><h3>Improved</h3><div class="notes" id="improved-notes"></div></div>
+            <canvas id="wave" height="48" aria-hidden="true"></canvas>
+            <div class="line"></div>
+          </div></div>
+          <p class="hint">Tap the picture to play from there. You can switch between the three while it plays.</p>
+          <button type="button" id="save-compare">Save my recording</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="trade">
+    <section class="settings" aria-label="Settings">
+      <fieldset data-name="voice"><legend>Listening for</legend>
+        <button type="button" value="voice">Voice</button><button type="button" value="instrument">Instrument</button></fieldset>
+      <fieldset data-name="engine"><legend>Listening engine</legend>
+        <button type="button" value="app">Live app</button><button type="button" value="improved">Improved</button></fieldset>
+      <fieldset data-name="bars"><legend>Trade</legend>
+        <button type="button" value="2">2 bars</button><button type="button" value="4">4 bars</button></fieldset>
+      <fieldset data-name="want"><legend>Piano 1</legend>
+        <button type="button" value="auto">Answers</button><button type="button" value="copy">Copies me</button></fieldset>
+      <fieldset data-name="click"><legend>On your turn</legend>
+        <button type="button" value="off">Silent</button><button type="button" value="on">Click</button></fieldset>
+      <label>Blues in <select id="key"></select></label>
+      <label class="tempo"><span>Tempo <output id="bpm-out"></output></span><input id="bpm" type="range" min="60" max="200" step="1"></label>
+    </section>
+
+    <section class="lane you" id="you">
+      <div class="head"><h2>You</h2>
+        <div class="hearing"><span id="now">–</span><span class="meter" aria-hidden="true"><i id="level"></i></span></div></div>
+      <div class="roll"></div>
+      <p class="speed" id="speed" role="status"></p>
+    </section>
+    <section class="lane piano" id="piano">
+      <div class="head"><h2>Piano 1</h2><p id="did"></p></div>
+      <div class="roll"></div>
+    </section>
+
+    <section class="check" id="check" hidden>
+      <h2>Check your last turn</h2>
+      <div><button type="button" id="play-mine">Play my recording</button><button type="button" id="play-heard">Play what it heard</button><button type="button" id="compare-turn">Compare the engines on it</button><button type="button" id="save">Save my recording</button></div>
+      <p id="check-say">If the two don't match, save the recording and send it to Claude. It stays on this device until you do.</p>
+    </section>
+    </div>
+    <footer>Piano: <a href="https://archive.org/details/SalamanderGrandPianoV3">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, shortened. Notes double-checked with <a href="https://github.com/spotify/basic-pitch-ts">Basic Pitch</a> by Spotify and <a href="https://www.tensorflow.org/js">TensorFlow.js</a>, both <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>. Your sound stays on this device.</footer>
+  </main>
+  <script src="../../walking.js"></script>
+  <script src="../../comping.js"></script>
+  <script src="../../soloing.js"></script>
+  <script src="../../replying.js"></script>
+  <script src="../../piano-samples.js"></script>
+  <script src="../../listening.js"></script>
+  <script src="../../hearing.js"></script>
+  <script src="app.js"></script>
+  <script src="compare.js"></script>
+</body>
+</html>

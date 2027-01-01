@@ -213,6 +213,13 @@
 .band-switch[aria-checked="true"] .switch-track { background: var(--gold); }
 .band-switch[aria-checked="true"] .switch-track i { background: #17130a; translate: 18px 0; }
 .band-switch b { color: var(--text); }
+/* the note model's switch */
+.page .improved-switch { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-align: start; cursor: pointer; }
+.improved-switch .row-name { display: grid; min-width: 0; flex: 1; }
+.improved-switch b { color: var(--text); font-size: 0.9375rem; font-weight: 500; }
+.improved-switch small { font-size: 0.875rem; }
+.improved-switch[aria-checked="true"] .switch-track { background: var(--gold); }
+.improved-switch[aria-checked="true"] .switch-track i { background: #17130a; translate: 18px 0; }
 /* five buttons share the top row on a phone */
 @media (max-width: 560px) {
   .player .control-layout .bar-buttons { grid-template-columns: 1.2fr 1fr 1fr 1fr 48px; }
