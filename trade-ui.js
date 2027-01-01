@@ -649,7 +649,7 @@
       const turn = trading.on() && index >= 0 && index < loop.bars ? trading.turnAt(abs) : null;
       const entry = turn && trading.log().get(turn.start);
       trace(pic, entry && entry.who === turn.who ? entry : null, turn ? (abs - turn.start) * per() : 0, per(), live === null ? Infinity : (live - turn?.start) * per());
-      const text = turn && (abs === turn.start || index === 0) ? (turn.who === "you" ? "You" : turn.who === "band" ? "Band" : WHO[turn.who]) : "";
+      const text = turn && (abs === turn.start || index === 0) ? (turn.who === "you" ? "You" : turn.who === "band" ? "Band" : turn.who === "head" && trading.playsDrums() ? "Time" : WHO[turn.who]) : "";
       if (who.textContent !== text) who.textContent = text;
       who.classList.toggle("mine", ["you", "mine"].includes(turn?.who));
     });

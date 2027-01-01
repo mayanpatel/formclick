@@ -8,16 +8,19 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
   const PARTNER = { single: "Turns", sax: "Sax", piano: "Piano", bass: "Bass", band: "Band" };
   const chorus = () => getActiveLoopRange().bars;
   const run = () => trading.run();
+  const drums = () => trading.playsDrums();
+  const nameOf = (plan, index) => runs.nameOf(plan, index, drums());
+  const wordsFor = (plan, index) => runs.wordsFor(plan, index, drums());
   const plural = (count, word, more = `${word}s`) => `${count} ${count === 1 ? word : more}`;
   const layout = () => runs.layOut(run(), chorus());
-  function lasts() {
-    const { bars, choruses } = layout();
-    const seconds = Math.round((bars * state.beatsPerBar * 60) / state.bpm);
+  function takes() {
+    const seconds = Math.round((layout().bars * state.beatsPerBar * 60) / state.bpm);
     const [minutes, rest] = [Math.floor(seconds / 60), seconds % 60];
-    return `${plural(choruses, "chorus", "choruses")}, ${minutes ? `${minutes} min ` : ""}${rest || !minutes ? `${rest} s` : ""}`.trim();
+    return `${minutes ? `${minutes} min ` : ""}${rest || !minutes ? `${rest} s` : ""}`.trim();
   }
+  const lasts = () => `${plural(layout().choruses, "chorus", "choruses")}, ${takes()}`;
   // Blue when you're in front, cream when you're backing someone, both when you trade.
-  const tone = (part) => ({ comp: "band", trade: "both" })[part.kind] || "you";
+  const tone = (part) => (part.kind === "head" && drums()) ? "band" : ({ comp: "band", trade: "both" })[part.kind] || "you";
 
   // ---- Changing it ----
   let open = null; // the chorus being changed
@@ -35,7 +38,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
   function choose(id) {
     open = null;
     naming = false;
-    store.put(trading.songKey(), store.find(id));
+    store.put(trading.songKey(), store.find(id, drums()));
     state.lastTradingVisualKey = "";
     renderPosition();
   }
@@ -51,7 +54,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
     const move = (by) => { open = index + by; focusOn = by < 0 ? "earlier" : "later"; change((parts) => parts.splice(index + by, 0, ...parts.splice(index, 1))); };
     const kinds = { head: { kind: "head" }, comp: { kind: "comp", who: "sax" }, solo: { kind: "solo" }, trade: { kind: "trade", bars: 4, who: "single" } };
     return make("div", { className: "run-edit" },
-      group("What happens", "kind", [["head", "Head"], ["comp", "Comp"], ["solo", "Solo"], ["trade", "Trade"]], part.kind, (kind) => { if (kind !== part.kind) set(kinds[kind]); }),
+      group("What happens", "kind", [["head", drums() ? "Time" : "Head"], ["comp", "Comp"], ["solo", "Solo"], ["trade", "Trade"]], part.kind, (kind) => { if (kind !== part.kind) set(kinds[kind]); }),
       part.kind === "comp" ? make("h3", {}, "Who solos") : null,
       part.kind === "comp" ? group("Who solos", "who", Object.entries(INSTRUMENT), part.who, (who) => set({ kind: "comp", who })) : null,
       part.kind === "trade" ? make("h3", {}, "Bars each, and who with") : null,
@@ -67,7 +70,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
         act("remove", "Remove", () => { open = null; focusOn = `part ${Math.max(0, index - 1)}`; change((parts) => parts.splice(index, 1)); }, { className: "is-danger", disabled: count === 1 })));
   }
   function partRow(plan, part, index, now) {
-    const name = [make("b", {}, runs.nameOf(plan, index), part.times > 1 ? make("span", { className: "times" }, ` ×${part.times}`) : null), make("small", {}, runs.wordsFor(plan, index))];
+    const name = [make("b", {}, nameOf(plan, index), part.times > 1 ? make("span", { className: "times" }, ` ×${part.times}`) : null), make("small", {}, wordsFor(plan, index))];
     const number = make("span", { className: "run-number", ariaHidden: "true" }, String(index + 1));
     const swatch = make("i", { className: "run-tone", ariaHidden: "true", data: { tone: tone(part) } });
     if (now) {
@@ -85,13 +88,21 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
   }
 
   // ---- The panel ----
-  const title = make("b"), length = make("span");
-  const heading = make("div", { className: "run-head" }, title, length);
+  const title = make("b"), length = make("small");
+  const heading = make("div", { className: "run-head" }, title, make("span", {}, "Bars left"));
   const which = chip("Run", () => {
     const now = run();
-    const all = [...runs.READY, ...store.mine()].map(({ id, name }) => [id, name]);
-    return store.changed(now) ? [["changed", `${now.name}, changed`], ...all] : all;
-  }, () => (store.changed(run()) ? "changed" : run().id), (id) => { if (id !== "changed") choose(id); });
+    const all = [...runs.ready(drums()), ...store.mine()].map(({ id, name }) => [id, name]);
+    return store.changed(now, drums()) ? [["changed", `${now.name}, changed`], ...all] : all;
+  }, () => (store.changed(run(), drums()) ? "changed" : run().id), (id) => { if (id !== "changed") choose(id); });
+  // The one thing most people change: how long it goes on.
+  const resize = (by) => { const next = runs.resize(run(), by); if (next) change((_, plan) => { plan.parts = next.parts; }); };
+  const choruses = make("b", { ariaLive: "polite" });
+  const shorter = make("button", { type: "button", ariaLabel: "One chorus less" }, "−");
+  const longer = make("button", { type: "button", ariaLabel: "One chorus more" }, "+");
+  shorter.addEventListener("click", () => resize(-1));
+  longer.addEventListener("click", () => resize(1));
+  const size = make("div", { className: "run-times run-size" }, make("span", {}, "Times through", length), shorter, choruses, longer);
   const list = make("ol", { className: "run-parts" });
   const add = act("add", [icon(PLUS), "Add a chorus"], () => {
     open = run().parts.length;
@@ -101,7 +112,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
   const ending = chip("At the end", () => [["stop", "End together"], ["round", "Go round again"]], () => run().end, (end) => change((_, next) => { next.end = end; }));
   const saving = make("div", { className: "run-save" });
   const edits = make("div", { className: "stack" }, add, ending, saving);
-  const node = make("section", { className: "run-panel", ariaLabel: "Run" }, which, heading, list, edits);
+  const node = make("section", { className: "run-panel", ariaLabel: "Run" }, which, size, heading, list, edits);
 
   function paintSaving() {
     const now = run();
@@ -117,7 +128,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
     }
     const own = store.mine().some(({ id }) => id === now.id);
     saving.replaceChildren(...[
-      store.changed(now) ? act("save", "Save this run", () => { naming = true; refresh(); }, { className: "secondary-button" }) : null,
+      store.changed(now, drums()) ? act("save", "Save this run", () => { naming = true; refresh(); }, { className: "secondary-button" }) : null,
       own ? act("drop", "Delete this run", () => { store.drop(trading.songKey(), now.id); open = null; focusOn = "add"; renderPosition(); refresh(); }, { className: "text-button is-danger" }) : null
     ].filter(Boolean));
   }
@@ -135,11 +146,16 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
     const now = playing ? (state.activeBeatIndex < 0 || at === null ? {} : nowPlaying(at / state.beatsPerBar)) || { part: { index: run().parts.length } } : null;
     which.hidden = playing;
     edits.hidden = playing;
-    title.textContent = playing ? run().name : "";
-    length.textContent = playing ? "Bars left" : lasts();
+    heading.hidden = !playing;
+    size.hidden = playing;
+    title.textContent = run().name;
+    length.textContent = `About ${takes()}`;
+    choruses.textContent = String(layout().choruses);
+    shorter.disabled = !runs.resize(run(), -1);
+    longer.disabled = !runs.resize(run(), 1);
     add.hidden = run().parts.length >= runs.MOST_PARTS;
     const song = trading.songKey();
-    const key = JSON.stringify([run(), playing, now?.part?.index, now?.left, now?.next?.index, playing || open]);
+    const key = JSON.stringify([run(), drums(), playing, now?.part?.index, now?.left, now?.next?.index, playing || open]);
     if (key !== shown) {
       shown = key;
       if (open !== null && open >= run().parts.length) open = null;
@@ -151,11 +167,13 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
       }
       focusOn = "";
     }
-    const savingKey = JSON.stringify([song, run(), naming, store.mine().length]);
+    const savingKey = JSON.stringify([song, run(), drums(), naming, store.mine().length]);
     if (savingKey !== shownSaving) { shownSaving = savingKey; paintSaving(); }
   });
 
   // ---- Above the chart ----
+  const doing = (kind) => (kind === "head" && drums() ? "Comp with the band" : DOING[kind]);
+  const until = (kind) => (kind === "head" && drums() ? "Keep time" : UNTIL[kind]);
   const DOING = { head: "Play the melody", solo: "The band backs you" };
   const UNTIL = { head: "Keep playing the melody", comp: "Keep comping", solo: "Keep soloing" };
   const inBars = (count) => `in ${plural(count, "bar")}`;
@@ -164,7 +182,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
     const first = plan.parts[0];
     if (!state.isPlaying || at === null || state.activeBeatIndex < 0) {
       const counting = state.isPlaying && state.activeBeatIndex < 0;
-      return { kind: "stopped", tone: tone(first), chip: runs.nameOf(plan, 0), main: counting ? "Get ready" : "Press play", sub: counting ? runs.wordsFor(plan, 0) : `${plan.name}: ${lasts()}` };
+      return { kind: "stopped", tone: tone(first), chip: nameOf(plan, 0), main: counting ? "Get ready" : "Press play", sub: counting ? wordsFor(plan, 0) : `${plan.name}: ${lasts()}` };
     }
     if (state.runEnded) return { kind: "them", tone: "you", chip: "The end", main: "Let it ring", sub: "" };
     const bar = Math.max(0, Math.floor(at));
@@ -172,7 +190,7 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
     const turn = trading.turnAt(bar);
     if (!now || !turn) return { kind: "them", tone: "you", chip: "The end", main: "", sub: "" };
     const { part, left, next } = now;
-    const after = next ? runs.nameOf(plan, next.index) : "The end";
+    const after = next ? nameOf(plan, next.index) : "The end";
     if (part.kind === "trade") {
       // Whose turn it is matters most here, so what's next goes beside it.
       const mine = turn.who === "you";
@@ -185,9 +203,9 @@ window.FormClickRunPanel = ({ make, icon, CHEV, chip, paints, refresh }) => {
     }
     // The last four bars say what's coming, as large as what you were doing.
     if (left <= Math.min(4, Math.floor(part.length / 2))) {
-      return { kind: "them", turn, tone: next ? tone(next) : "you", soon: true, chip: after, main: inBars(left), sub: next ? `${UNTIL[part.kind]} until then` : "Everyone stops on the next beat 1" };
+      return { kind: "them", turn, tone: next ? tone(next) : "you", soon: true, chip: after, main: inBars(left), sub: next ? `${until(part.kind)} until then` : "Everyone stops on the next beat 1" };
     }
-    return { kind: "them", turn, tone: tone(part), chip: runs.nameOf(plan, part.index), main: part.kind === "comp" ? `${INSTRUMENT[part.who]} ${part.who === "drums" ? "are" : "is"} soloing` : DOING[part.kind], sub: `${after} ${inBars(left)}` };
+    return { kind: "them", turn, tone: tone(part), chip: nameOf(plan, part.index), main: part.kind === "comp" ? `${INSTRUMENT[part.who]} ${part.who === "drums" ? "are" : "is"} soloing` : doing(part.kind), sub: `${after} ${inBars(left)}` };
   }
   return { node, status };
 };

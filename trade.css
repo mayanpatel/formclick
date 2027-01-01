@@ -383,6 +383,8 @@
 .page .run-edit button:disabled { opacity: .4; }
 .run-times { display: flex; align-items: center; gap: 10px; font-size: 0.9375rem; }
 .run-times span { flex: 1; }
+.run-size { min-height: 50px; padding: 4px 4px 4px 14px; border-radius: 12px; background: #222522; }
+.run-size small { display: block; color: var(--muted); font-size: 0.8125rem; }
 .run-times b { min-width: 1.2em; font-size: 1.125rem; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .page .run-times button { width: 44px; min-height: 44px; padding: 0; background: #2c302b; color: var(--text); font-size: 1.25rem; }
 .page .run-add { display: flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; gap: 10px; border: 1px dashed #565c55; background: none; color: var(--text); font-size: 1rem; font-weight: 500; }

@@ -81,3 +81,34 @@ test("damaged saves fall back to a full tune", () => {
     assert.equal(runs.createStore(memory({ "formclick-runs-v1": text })).current("a").id, "full");
   });
 });
+
+test("a drummer keeps time first and last, and is never asked for the melody", () => {
+  const store = runs.createStore(memory());
+  const full = store.current("a", true);
+  assert.deepEqual(full.parts.map(({ kind }) => kind), ["head", "comp", "trade", "solo", "head"]);
+  runs.ready(true).forEach((run) => run.parts.forEach((_, index) => assert.doesNotMatch(runs.nameOf(run, index, true) + runs.wordsFor(run, index, true), /head|melody/i)));
+  assert.equal(runs.nameOf(full, 0, true), "Keep time");
+});
+
+test("a ready-made run follows the instrument, a changed one stays as it is", () => {
+  const store = runs.createStore(memory());
+  store.put("a", store.find("full", true));
+  assert.equal(store.current("a", false).parts[2].kind, "solo");
+  assert.equal(store.current("a", true).parts[2].kind, "trade");
+  const longer = runs.resize(store.current("a", true), 1);
+  store.put("a", longer);
+  assert.ok(runs.sameAs(store.current("a", false), longer));
+  assert.equal(store.changed(longer, true), true);
+});
+
+test("more times round shares out the middle and leaves the ends, and back again", () => {
+  let run = runs.ready(true)[0];
+  const times = () => run.parts.map((part) => part.times);
+  const seen = [1, 1, 1, 1].map((by) => { run = runs.resize(run, by); return times().join(""); });
+  assert.deepEqual(seen, ["12111", "12211", "12221", "13221"]);
+  const back = [-1, -1, -1, -1].map((by) => { run = runs.resize(run, by); return times().join(""); });
+  assert.deepEqual(back, ["12221", "12211", "12111", "11111"]);
+  assert.equal(runs.resize(run, -1), null);
+  const head = { kind: "head", times: 1 };
+  assert.deepEqual(runs.resize({ end: "stop", parts: [head, head] }, 1).parts.map((part) => part.times), [2, 1]);
+});

@@ -19,6 +19,12 @@
     { id: "solos", name: "Two solos", end: "stop", parts: [head, { kind: "solo", times: 2 }, head] }
   ];
 
+  // A drummer can't play the melody, so their first and last choruses are for keeping time, and they trade before they solo.
+  // It's the same "head" chorus underneath, so a saved run suits whoever plays it. Only its name and words change.
+  const FOR_DRUMS = { full: [head, comp("sax"), { kind: "trade", bars: 4, who: "single", times: 1 }, { kind: "solo", times: 1 }, head] };
+  const DRUM_READY = READY.map((run) => (FOR_DRUMS[run.id] ? { ...run, parts: FOR_DRUMS[run.id] } : run));
+  const ready = (drums) => (drums ? DRUM_READY : READY);
+
   // Whatever was saved, or null when there's no run in it.
   function tidy(run) {
     const parts = (Array.isArray(run?.parts) ? run.parts : []).slice(0, MOST_PARTS).map(tidyPart).filter(Boolean);
@@ -33,6 +39,21 @@
     return null;
   }
   const sameAs = (one, other) => Boolean(one && other) && JSON.stringify([one.end, one.parts.map(tidyPart)]) === JSON.stringify([other.end, other.parts.map(tidyPart)]);
+
+  // Once more or once less round the whole song. The choruses at either end stay as they are while there's something between them.
+  // Returns null when it can't go any further.
+  function resize(run, by) {
+    const last = run.parts.length - 1;
+    const every = run.parts.map((_, index) => index);
+    const middle = every.filter((index) => !(run.parts[index].kind === "head" && (index === 0 || index === last)));
+    const all = middle.length ? middle : every;
+    const times = (index) => run.parts[index].times;
+    const open = all.filter((index) => (by > 0 ? times(index) < MOST_TIMES : times(index) > 1));
+    if (!open.length) return null;
+    // Shared out evenly: the shortest grows first, and the last one to grow is the first to shrink.
+    const pick = open.reduce((best, index) => (by > 0 ? times(index) < times(best) : times(index) >= times(best)) ? index : best);
+    return { ...run, parts: run.parts.map((part, index) => (index === pick ? { ...part, times: part.times + by } : part)) };
+  }
 
   // Where each part falls, in bars from the top.
   function layOut(run, chorus) {
@@ -107,14 +128,16 @@
 
   const LENGTHS = { 2: "twos", 4: "fours", 8: "eights" };
   const NAMES = { sax: "Sax", piano: "Piano", bass: "Bass", drums: "Drums" };
-  function nameOf(run, index) {
+  function nameOf(run, index, drums = false) {
     const part = run.parts[index];
+    if (part.kind === "head" && drums) return "Keep time";
     if (part.kind === "head") return index && index === run.parts.length - 1 ? "Head out" : "Head";
     return { comp: "Comp", solo: "Your solo", trade: `Trade ${LENGTHS[part.bars]}` }[part.kind];
   }
-  function wordsFor(run, index) {
+  function wordsFor(run, index, drums = false) {
     const part = run.parts[index];
     const ending = index === run.parts.length - 1 && run.end === "stop";
+    if (part.kind === "head" && drums) return ending && index ? "Comp again, then end together" : "Bass and piano play, you comp";
     if (part.kind === "head") return ending && index ? "Melody again, then end together" : "You play the melody";
     if (part.kind === "comp") return `${NAMES[part.who]} ${part.who === "drums" ? "solo, the band drops out" : "solos, you back it"}`;
     if (part.kind === "solo") return "The band backs you";
@@ -131,11 +154,17 @@
     const songs = Object.fromEntries(Object.entries(kept.songs || {}).map(([song, run]) => [song, tidy(run)]).filter(([, run]) => run));
     let last = tidy(kept.last) || tidy(READY[0]);
     const save = () => { try { storage?.setItem(KEY, JSON.stringify({ mine, songs, last })); } catch { /* private window */ } };
-    const find = (id) => READY.find((run) => run.id === id) || mine.find((run) => run.id === id) || null;
+    const find = (id, drums) => ready(drums).find((run) => run.id === id) || mine.find((run) => run.id === id) || null;
+    // A ready-made run nobody has changed follows the instrument, so picking drums gives the drummer's version of it.
+    const fitted = new WeakMap();
+    function fit(run, drums) {
+      if (!fitted.has(run)) fitted.set(run, [READY, DRUM_READY].some((list) => sameAs(run, list.find(({ id }) => id === run.id))));
+      return fitted.get(run) ? find(run.id, drums) : run;
+    }
     return {
       mine: () => mine,
       find,
-      current: (song) => songs[song] || last,
+      current: (song, drums = false) => fit(songs[song] || last, drums),
       put(song, run) {
         const neat = tidy(run);
         if (!neat) return;
@@ -143,7 +172,7 @@
         last = neat;
         save();
       },
-      changed: (run) => !sameAs(run, find(run.id)),
+      changed: (run, drums = false) => !sameAs(run, find(run.id, drums)),
       // The same name again replaces the run you saved under it.
       keep(song, run, name) {
         const title = name.trim().slice(0, 40) || "My run";
@@ -165,5 +194,5 @@
   let shared = null;
   const store = () => (shared ||= createStore((() => { try { return globalThis.localStorage; } catch { return null; } })()));
 
-  return { READY, MOST_PARTS, MOST_TIMES, tidy, sameAs, layOut, turnsOf, turnAt, partAt, nameOf, wordsFor, createStore, store };
+  return { READY, ready, MOST_PARTS, MOST_TIMES, tidy, sameAs, resize, layOut, turnsOf, turnAt, partAt, nameOf, wordsFor, createStore, store };
 });
