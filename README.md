@@ -2,7 +2,7 @@
 
 FormClick is a form-aware metronome prototype for jazz drummers. The app is intentionally built in small, testable iterations so each practice feature can be checked before the next layer is added.
 
-## Current Milestone: v3.17
+## Current Milestone: v3.18
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords. A new player starts on All of Me with both of them on. The space bar plays and stops.
 
@@ -17,6 +17,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
 - **Practice tools:** click gaps and section loop.
 - **Trading mode:** tap Trade and switch it on to trade 2s, 4s, 8s or choruses with the whole band, players in turn or one player. Each player has a style you can read as icons. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and your last turn stays in the page's memory until you play again, unless you save it, and nothing is sent anywhere.
+- **Runs:** in Trade, choose Play a run to plan a whole song chorus by chorus: the head, comping behind a soloist, your solo with the band behind you, trading, and the head again. Start from a ready-made run or save your own. Each song keeps its run. What to play shows large above the chart, what's next takes over for the last four bars, and the band ends together.
 - **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, rudiments in time, phrasing, the melody map or trading), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
@@ -90,6 +91,10 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.18: Runs
+
+Plan a song chorus by chorus from the Trade panel: head, comp, your solo, trade, head out. Four ready-made runs, your own saved ones, and an ending.
 
 ### v3.17: The Rhythm trainer
 

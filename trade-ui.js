@@ -12,7 +12,7 @@
   const CHEV = '<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg>';
   const pick = (select, value) => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); };
   const INSTRUMENT = { piano: "Piano", sax: "Sax", bass: "Bass", drums: "Drums" };
-  const WHO = { you: "You", ...INSTRUMENT, band: "Whole band" };
+  const WHO = { you: "You", ...INSTRUMENT, band: "Whole band", head: "Head", mine: "Your solo" };
   const shortName = (name) => name.split(":")[0];
   const style_ = (name) => name.split(": ")[1] || "";
   const per = () => state.beatsPerBar;
@@ -99,6 +99,7 @@
   function status() {
     if (!trading.on()) return { kind: "off", chip: "Trading is off", main: "Choose a length to start trading", sub: "" };
     const at = here();
+    if (trading.isRun()) return runPanel.status(at);
     const bar = at === null ? null : Math.max(0, at); // the first beat is drawn a moment before it sounds
     if (bar === null) {
       const first = trading.turnsBetween(0, trading.roundBars()).find(({ who }) => who === "you");
@@ -237,9 +238,10 @@
     paints.push(paint);
     return node;
   }
-  const lengths = () => [...els.practiceMode.options].filter(({ value }) => value !== "normal").map(({ value, textContent }) => [value, value === "tradeChoruses" ? "Chorus" : textContent.replace(/ \(.*\)$/, "").replace(/^./, (letter) => letter.toUpperCase())]);
+  const lengths = () => [...els.practiceMode.options].filter(({ value }) => !["normal", "run"].includes(value)).map(({ value, textContent }) => [value, value === "tradeChoruses" ? "Chorus" : textContent.replace(/ \(.*\)$/, "").replace(/^./, (letter) => letter.toUpperCase())]);
   const length = { get: () => els.practiceMode.value, put: (value) => pick(els.practiceMode, value) };
-  const partner = { get: () => els.tradeWith.value, put: (value) => pick(els.tradeWith, value) };
+  const partner = { get: () => (trading.isRun() ? "single" : els.tradeWith.value), // everyone in a run can be chosen, as when taking turns
+    put: (value) => pick(els.tradeWith, value) };
   const SOURCES = [["mic", "Microphone"], ["tap", "Demo: tapping"], ["drummer", "Demo: drummer"], ["melody", "Demo: melody"], ["off", "Nothing"]];
   const REPLIES = [["auto", "Surprise me"], ["copy", "Copy me"], ["answer", "Respond to my phrases"], ["contrast", "Contrast my playing"]];
   const option = (name) => ({ get: () => trading.options[name], put: (value) => trading.set(name, value) });
@@ -526,14 +528,31 @@
   // Trading is switched on here, with everything else about it, so there is one place to look.
   const switchSaid = make("span");
   const toggle = make("button", { type: "button", className: "trade-switch", role: "switch", ariaLabel: "Trading" }, switchSaid, make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
-  const about = make("p", { className: "trade-about" }, "Swap solos with the band. They play, then it's your turn.");
-  const settings = make("div", { className: "trade-settings" },
-    segment("Trade length", () => lengths(), length.get, length.put),
-    hears,
-    make("div", { className: "stack" }, make("h3", {}, "You trade with"),
+  const about = make("p", { className: "trade-about" }, "Swap solos with the band, or plan a whole song: the head, comping, solos and trading.");
+  const runPanel = window.FormClickRunPanel({ make, icon, CHEV, chip, paints, refresh: () => refresh() });
+  const lengthPick = segment("Trade length", () => lengths(), length.get, length.put);
+  const players = make("div", { className: "stack" }, make("h3", {}, "You trade with"),
       segment("Trade with", () => [["band", "Whole band"], ["single", "Take turns"], ["one", "One player"]], () => (["band", "single"].includes(partner.get()) ? partner.get() : "one"), (value) => { openRow = null; changing = null; partner.put(value === "one" ? "piano" : value); }),
-      ...Object.keys(INSTRUMENT).map(playerRow)),
-    playing);
+      ...Object.keys(INSTRUMENT).map(playerRow));
+  // In a run these matter less than the plan, so they fold away under it.
+  const more = make("details", { className: "how run-more" }, make("summary", {}, "Players and listening", icon(CHEV)));
+  const settings = make("div", { className: "trade-settings" },
+    segment("What to play", () => [["trade", "Trade all through"], ["run", "Play a run"]], () => (trading.isRun() ? "run" : "trade"), (value) => {
+      if ((value === "run") !== trading.isRun()) length.put(value === "run" ? "run" : lastLength());
+    }, "run-or-trade"),
+    runPanel.node, lengthPick, hears, players, playing, more);
+  let folded = false;
+  paints.push(() => {
+    const run = trading.isRun();
+    lengthPick.hidden = run;
+    more.hidden = !run;
+    if (run === folded) return;
+    folded = run;
+    if (run) more.append(hears, players, playing); else more.before(hears, players, playing);
+    const [heading, who] = players.children;
+    heading.textContent = run ? "Who's in the band" : "You trade with";
+    who.hidden = run;
+  });
   const panel = make("div", { className: "trade-panel" },
     make("div", { className: "panel-head" }, make("h2", {}, "Trade"), panelStatus, toggle), about, ask.node, settings);
   paints.push(() => {
@@ -553,7 +572,7 @@
     // Carrying on the shape of a turn decides the reply by itself.
     want.hidden = trading.options.follow === "shape";
     const now = status();
-    panelStatus.textContent = now.kind === "off" ? "" : now.kind === "you" ? `Your turn, ${plural(now.left, "bar")} left` : now.soon || "";
+    panelStatus.textContent = now.kind === "off" || trading.isRun() ? "" : now.kind === "you" ? `Your turn, ${plural(now.left, "bar")} left` : now.soon || "";
   });
 
   const sheetBody = make("div", { className: "sheet-body" });
@@ -571,6 +590,7 @@
     paints.push(() => {
       const now = status();
       node.dataset.kind = now.kind;
+      node.dataset.tone = now.tone || ""; // only in a run, where it's large enough to read from the kit
       [[chipNode, now.chip], [main, now.main], [sub, now.sub]].forEach(([part, text]) => { if (part.textContent !== text) part.textContent = text; });
     });
     return node;
@@ -629,9 +649,9 @@
       const turn = trading.on() && index >= 0 && index < loop.bars ? trading.turnAt(abs) : null;
       const entry = turn && trading.log().get(turn.start);
       trace(pic, entry && entry.who === turn.who ? entry : null, turn ? (abs - turn.start) * per() : 0, per(), live === null ? Infinity : (live - turn?.start) * per());
-      const text = turn && (abs === turn.start || index === 0) ? (turn.who === "you" ? "You" : turn.who === "band" ? "Band" : INSTRUMENT[turn.who]) : "";
+      const text = turn && (abs === turn.start || index === 0) ? (turn.who === "you" ? "You" : turn.who === "band" ? "Band" : WHO[turn.who]) : "";
       if (who.textContent !== text) who.textContent = text;
-      who.classList.toggle("mine", turn?.who === "you");
+      who.classList.toggle("mine", ["you", "mine"].includes(turn?.who));
     });
   }
 
@@ -651,6 +671,7 @@
 
   // ---- The Trade button opens all of it, and stays lit while trading is on ----
   const LENGTH = "formclick-trade-length-v1";
+  const MODE = "formclick-trade-mode-v1"; // "run", or trading all through
   const PANEL = "formclick-trade-panel-v1";
   const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window */ } };
@@ -672,10 +693,15 @@
     else if (!trading.options.chosen && !document.body.classList.contains("tour-on")) ask.start();
     else turnOn();
   });
+  function lastLength() {
+    const saved = stored(LENGTH);
+    return lengths().some(([value]) => value === saved) ? saved : "trade4";
+  }
   function turnOn() {
     const touring = document.body.classList.contains("tour-on");
     const saved = stored(LENGTH);
     const last = lengths().some(([value]) => value === saved) ? saved : null; // "Sections" isn't offered on every song
+    if (!touring && stored(MODE) === "run") { length.put("run"); refresh(); return; }
     length.put((!touring && last) || "trade4");
     // The first time, everyone takes turns. The tour sets its own.
     if (!touring && !last) partner.put("single");
@@ -692,11 +718,11 @@
     toggle.setAttribute("aria-checked", String(on));
     switchSaid.textContent = on ? "On" : "Off";
     button.classList.toggle("is-trading", on);
-    button.setAttribute("aria-label", on ? "Trade, on" : "Trade");
+    button.setAttribute("aria-label", on ? trading.isRun() ? "Trade, playing a run" : "Trade, on" : "Trade");
     button.setAttribute("aria-expanded", String(narrow.matches ? sheet.open : isBeside()));
     aside.hidden = !isBeside();
     document.body.classList.toggle("trade-off", !on);
-    if (on && !document.body.classList.contains("tour-on")) store(LENGTH, els.practiceMode.value);
+    if (on && !document.body.classList.contains("tour-on")) { store(MODE, trading.isRun() ? "run" : "trade"); if (!trading.isRun()) store(LENGTH, els.practiceMode.value); }
   });
 
   aside.append(panel);
@@ -711,7 +737,7 @@
     const said = trading.trouble();
     troubleNotes.forEach((node) => { node.hidden = !said; node.textContent = said; });
     document.body.classList.toggle("can-tap", trading.on() && trading.options.listen === "tap");
-    pads.classList.toggle("is-yours", status().kind === "you");
+    pads.classList.toggle("is-yours", ["you", "mine"].includes(status().turn?.who));
     document.body.classList.toggle("is-hearing", trading.options.listen === "mic");
     paintChart();
   }

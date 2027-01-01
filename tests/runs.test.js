@@ -1,0 +1,83 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const runs = require("../runs.js");
+
+const ready = (id) => runs.READY.find((run) => run.id === id);
+const memory = (start = {}) => { const kept = { ...start }; return { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } }; };
+const lineup = ["piano", "sax", "bass"];
+const whoHas = (run, chorus = 32) => runs.turnsOf(run, chorus, lineup).map(({ who }) => who);
+
+test("a full tune goes head, sax, you, fours, head", () => {
+  assert.deepEqual(whoHas(ready("full")), ["head", "sax", "mine", "piano", "you", "sax", "you", "bass", "you", "piano", "you", "head"]);
+  assert.equal(runs.layOut(ready("full"), 32).bars, 160);
+});
+
+test("turns leave no gaps, on any form and trade length", () => {
+  [8, 12, 16, 32, 64].forEach((chorus) => [2, 4, 8].forEach((bars) => [1, 2, 3].forEach((times) => {
+    const run = { end: "stop", parts: [{ kind: "head", times: 1 }, { kind: "trade", bars, who: "single", times }, { kind: "comp", who: "bass", times: 2 }] };
+    let at = 0;
+    const turns = runs.turnsOf(run, chorus, lineup);
+    turns.forEach((turn) => { assert.equal(turn.start, at); at += turn.bars; });
+    assert.equal(at, chorus * (3 + times));
+    assert.ok(turns.some(({ who }) => who === "you"), `you get a turn in ${bars}s over ${chorus} bars`);
+  })));
+});
+
+test("one soloist over two choruses stays the same musician, and comes back as another", () => {
+  const sax = { kind: "comp", who: "sax", times: 2 };
+  const turns = runs.turnsOf({ end: "stop", parts: [sax, { kind: "solo", times: 1 }, sax] }, 12, lineup).filter(({ who }) => who === "sax");
+  assert.deepEqual(turns.map(({ stretch }) => stretch), [0, 0, 1, 1]);
+  assert.deepEqual(turns.map(({ count }) => count), [0, 1, 2, 3]);
+});
+
+test("a run stops after its last chorus, or goes round", () => {
+  const run = ready("back");
+  assert.equal(runs.turnAt(run, 95, 32, lineup).who, "bass");
+  assert.equal(runs.turnAt(run, 96, 32, lineup), null);
+  const round = { ...run, end: "round" };
+  assert.deepEqual([runs.turnAt(round, 96, 32, lineup).who, runs.turnAt(round, 100, 32, lineup).start], ["sax", 96]);
+  assert.notEqual(runs.turnAt(round, 96, 32, lineup).stretch, runs.turnAt(round, 0, 32, lineup).stretch);
+});
+
+test("says what's left and what's next", () => {
+  const run = ready("full");
+  const now = runs.partAt(run, 42, 32); // the eleventh bar of the second chorus
+  assert.equal(now.left, 22);
+  assert.equal(runs.nameOf(run, now.part.index), "Comp");
+  assert.equal(runs.nameOf(run, now.next.index), "Your solo");
+  assert.equal(runs.partAt(run, 159, 32).next, null);
+  assert.equal(runs.partAt({ ...run, end: "round" }, 159, 32).next.index, 0);
+});
+
+test("each song keeps its run, and a new song starts with the last one used", () => {
+  const storage = memory();
+  const store = runs.createStore(storage);
+  assert.equal(store.current("a").id, "full");
+  store.put("a", ready("fours"));
+  store.put("b", ready("back"));
+  const again = runs.createStore(storage);
+  assert.deepEqual([again.current("a").id, again.current("b").id, again.current("c").id], ["fours", "back", "back"]);
+});
+
+test("saved runs are kept, replaced under the same name, and deleted", () => {
+  const storage = memory();
+  const store = runs.createStore(storage);
+  const run = structuredClone(ready("full"));
+  run.parts.pop();
+  assert.equal(store.changed(run), true);
+  const saved = store.keep("a", run, " Gig ");
+  assert.equal(store.changed(store.current("a")), false);
+  run.parts.pop();
+  store.keep("a", run, "gig");
+  const again = runs.createStore(storage);
+  assert.deepEqual(again.mine().map(({ name, parts }) => [name, parts.length]), [["gig", 3]]);
+  again.drop("a", saved.id);
+  assert.equal(again.mine().length, 0);
+  assert.equal(again.current("a").id, "full");
+});
+
+test("damaged saves fall back to a full tune", () => {
+  ["nonsense", "null", '{"last":{"parts":[{"kind":"?"}]},"mine":4,"songs":{"a":{}}}'].forEach((text) => {
+    assert.equal(runs.createStore(memory({ "formclick-runs-v1": text })).current("a").id, "full");
+  });
+});
