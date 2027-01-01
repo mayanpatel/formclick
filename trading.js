@@ -140,7 +140,9 @@ const trading = (() => {
     if (turn?.who !== "you") return;
     if (time !== undefined && lastNoteOf(turn, beat, hit.midi)) return;
     const heard = { ...hit, colour: hit.colour || "mid", at: beat - turn.start * per, when: time };
-    entryFor(turn).hits.push(heard);
+    const { hits } = entryFor(turn);
+    if (hit.replaces && time - hits.at(-1)?.when < 0.05) hits.pop();
+    hits.push(heard);
     if (time !== undefined && hit.id) { sounding = { ...hit, heard, start: beat, most: turn.bars * per - heard.at }; heard.open = true; }
     unheard = false;
     changed("hit");

@@ -57,12 +57,12 @@
     const hopSeconds = hop / sampleRate;
     const rise = Math.pow(10, (6 * hopSeconds) / 10); // the noise floor may rise 6 dB a second
 
-    let written, sinceHop, frame, baseTime, baseIndex, lastTime, novelty, reference, warm, silent;
+    let written, sinceHop, frame, baseTime, baseIndex, lastTime, lastPeak, novelty, reference, warm, silent;
 
     function reset() {
       ring.fill(0); recent.fill(0); floor.fill(0); smooth.fill(0);
       for (let i = 0; i < history; i++) { logs[i].fill(0); powers[i].fill(0); }
-      written = 0; sinceHop = 0; frame = 0; baseTime = 0; baseIndex = 0; lastTime = -Infinity;
+      written = 0; sinceHop = 0; frame = 0; baseTime = 0; baseIndex = 0; lastTime = -Infinity; lastPeak = 0;
       novelty = [0, 0, 0];
       reference = 0.05;
       warm = 0; silent = false;
@@ -190,8 +190,11 @@
 
       if (novelty[1] > threshold && novelty[1] >= novelty[0] && novelty[1] > novelty[2]) {
         const found = locate();
-        if (found.time - lastTime < refractory || found.peak < minimumGate) return;
-        lastTime = found.time;
+        // A pedal creaking just before a bass drum is far quieter than the hit, so it must not hide the hit.
+        const tooSoon = found.time - lastTime < refractory;
+        const swamps = tooSoon && !options.pitch && found.time - lastTime > 0.01 && found.peak > lastPeak * 4;
+        if ((tooSoon && !swamps) || found.peak < minimumGate) return;
+        lastTime = found.time; lastPeak = found.peak;
         if (options.pitch) { attack(found.time); return; }
         reference = Math.max(found.peak, reference * 0.995);
         const db = 20 * Math.log10(found.peak + 1e-9);
@@ -200,7 +203,8 @@
           time: found.time,
           level: level,
           colour: colourOf(powers[now], powers[(frame - 4 + history * 2) % history]),
-          db: db
+          db: db,
+          replaces: swamps // the quiet sound just reported was only the start of this one
         });
       }
     }

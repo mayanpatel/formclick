@@ -87,6 +87,10 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 ## Version Notes
 
+### v3.12.1: Bass drum hits no longer go missing
+
+- With the microphone on Drums, a quiet sound just before a bass drum, such as the pedal moving, made the app ignore the hit itself. A much louder sound now takes the quiet one's place (`replaces` in `listening.js`).
+
 ### v3.12: Improved note recognition
 
 - In the Trade panel, with the microphone and Instrument chosen, there's an "Improved note recognition" switch. It's off by default, and nothing extra is loaded until it's on (about 2.3 MB, then kept for offline use).
