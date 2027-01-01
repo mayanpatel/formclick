@@ -1,0 +1,86 @@
+@font-face { font-family: Inter; src: url("../../inter.woff2") format("woff2"); font-weight: 100 900; }
+:root { color-scheme: dark; --bg: #111; --surface: #1b1d1c; --strong: #282b28; --line: #363b36; --text: #f3f0e8; --muted: #aaa79c; --gold: #d6b25e; --blue: #8eb8ed; font-family: Inter, system-ui, sans-serif; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.4; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; }
+button:disabled { cursor: default; opacity: .45; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+main { max-width: 1100px; margin: auto; padding: 20px 20px 32px; display: grid; gap: 20px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 28px; line-height: 1.15; }
+h2 { font-size: 14px; font-weight: 500; color: var(--muted); }
+header { display: flex; align-items: center; gap: 18px; }
+#start { flex: none; min-height: 60px; min-width: 132px; padding: 0 28px; border-radius: 30px; background: var(--gold); color: #111; font-weight: 700; font-size: 18px; }
+.status { flex: 1; min-height: 60px; }
+.status p, .chart p, .compare p, footer { color: var(--muted); }
+.beats { display: flex; gap: 8px; }
+.beats i { width: 16px; height: 16px; border-radius: 50%; background: var(--strong); }
+.beats i.on { background: var(--text); }
+.compare { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+.versus { display: flex; flex: 1 1 420px; }
+.versus button { flex: 1; min-height: 72px; padding: 8px 16px; background: var(--surface); text-align: left; }
+.versus button:first-child { border-radius: 10px 0 0 10px; }
+.versus button:last-child { border-radius: 0 10px 10px 0; }
+.versus b { display: block; font-size: 20px; }
+.versus span { color: var(--muted); font-size: 14px; }
+.versus [aria-pressed=true] { background: var(--gold); color: #111; }
+.versus [aria-pressed=true] span { color: #3a2f12; }
+.versus .next { box-shadow: inset 0 0 0 2px var(--gold); }
+#again { min-height: 48px; padding: 0 18px; border-radius: 8px; background: var(--strong); }
+.compare p { flex-basis: 100%; font-size: 14px; }
+.chart { background: var(--surface); border-radius: 10px; padding: 14px 16px; }
+.chart p { font-size: 14px; margin-top: 10px; }
+.key { display: flex; gap: 18px; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.k::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--text); vertical-align: middle; margin-right: 7px; }
+.k.plan::before { border-top: 3px dashed var(--gold); }
+.k.you::before { border: 0; height: 12px; width: 8px; background: var(--blue); opacity: .55; }
+.plot { position: relative; height: clamp(150px, 25vh, 250px); }
+#svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#svg .grid { stroke: var(--line); }
+#svg .you { fill: var(--blue); opacity: .45; }
+#svg .plan { fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-dasharray: 6 5; }
+#svg .band { fill: none; stroke: var(--text); stroke-width: 3; stroke-linejoin: round; }
+#svg .now { stroke: var(--text); stroke-width: 2; }
+#svg .drums { fill: var(--strong); }
+#handles button { position: absolute; width: 44px; height: 44px; margin: -22px; padding: 0; background: none; touch-action: none; cursor: ns-resize; border-radius: 50%; }
+#handles button::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: var(--gold); border: 3px solid var(--surface); }
+.names { display: flex; margin-top: 6px; }
+.names button { flex: 1; min-height: 44px; background: none; color: var(--muted); font-size: 14px; border-radius: 8px; padding: 0 4px; }
+.names button.on { color: var(--text); background: var(--strong); }
+.players { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border-radius: 10px; overflow: hidden; }
+.players > div { background: var(--surface); padding: 12px 14px; min-height: 84px; }
+.players p { font-weight: 600; line-height: 1.25; margin-top: 3px; }
+.meter { display: block; height: 6px; margin-top: 8px; border-radius: 3px; background: var(--strong); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--blue); transform-origin: left; transform: scaleX(0); }
+.settings { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: end; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; }
+legend, label { font-size: 14px; color: var(--muted); padding: 0; }
+legend { margin-bottom: 5px; }
+fieldset button { min-height: 44px; padding: 0 14px; background: var(--surface); color: var(--muted); white-space: nowrap; }
+fieldset button:first-of-type { border-radius: 8px 0 0 8px; }
+fieldset button:last-of-type { border-radius: 0 8px 8px 0; }
+fieldset button[aria-pressed=true] { background: var(--strong); color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+label { display: grid; gap: 5px; }
+select { min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--surface); color: var(--text); }
+.tempo { flex: 1 1 180px; }
+.tempo input { width: 100%; height: 44px; margin: 0; accent-color: var(--gold); }
+output { color: var(--text); font-weight: 600; }
+footer { font-size: 14px; }
+footer a { color: inherit; }
+@media (max-width: 600px) {
+  main { padding: 14px 14px 28px; gap: 16px; }
+  header { flex-wrap: wrap; gap: 12px 14px; }
+  #start { min-height: 52px; min-width: 110px; padding: 0 20px; font-size: 16px; }
+  h1 { font-size: 22px; }
+  .status { flex-basis: 170px; }
+  .beats { width: 100%; }
+  .beats i { flex: 1; height: 8px; border-radius: 4px; }
+  #again { width: 100%; }
+  .versus { flex-basis: 100%; }
+  .versus button { padding: 8px 12px; }
+  .players { grid-template-columns: 1fr 1fr; }
+  .settings { gap: 14px; }
+  fieldset { width: 100%; }
+  fieldset button { flex: 1; padding: 0 6px; }
+}
