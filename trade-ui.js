@@ -367,6 +367,130 @@
   }
 
   // The whole set of settings. It sits beside the chart, or opens over it on narrower screens.
+  // The first time, it asks how they'll play before trading starts, then listens for one hit or note to check it hears them.
+  const WAYS = {
+    drums: { name: "Drums", about: "A real kit, or a practice pad", icon: "drums", ask: "Hit something now", again: "Hit a drum or cymbal a little harder, or move closer." },
+    instrument: { name: "Instrument", about: "Guitar, sax or anything else, one note at a time", icon: "sax", ask: "Play a note now", again: "Play one clear note, or move closer." },
+    voice: { name: "Voice", about: "Sing your solos", icon: "talk", ask: "Sing a note now", again: "Hold one note, a little louder or closer." }
+  };
+  const DEAF = {
+    MicrophoneDenied: ["The microphone is blocked", "Allow it for this site in your browser settings, then try again."],
+    MicrophoneNotFound: ["No microphone was found", "Plug one in, then try again."],
+    MicrophoneBusy: ["Something else is using it", "Close the other app that's using the microphone, then try again."],
+    MicrophoneUnsupported: ["This browser can't listen here", "Open the app in Safari or Chrome, or tap on the screen instead."]
+  };
+  const QUIET = 7000; // ms with nothing heard before it suggests something
+  function asking(done) {
+    const title = make("h3", { className: "ask-title", tabIndex: -1 });
+    const said = make("p", { className: "note", role: "status" });
+    const bar = make("i");
+    const levelBar = make("div", { className: "ask-level", ariaHidden: "true" }, bar);
+    const body = make("div", { className: "ask-body" });
+    const node = make("section", { className: "ask", ariaLabel: "How will you play?", hidden: true }, title, said, levelBar, body);
+    let step = ""; // "" when closed, then "how" or "check"
+    let way = "";
+    let first = true; // trading is waiting to start, rather than just being checked
+    let turn = 0;
+    let hush = null;
+    let quiet = 0;
+    const act = (name, press, className) => {
+      const button = make("button", { type: "button", className }, name);
+      button.addEventListener("click", press);
+      return button;
+    };
+    function silence() {
+      turn += 1;
+      window.clearTimeout(quiet);
+      hush?.();
+      hush = null;
+      bar.style.transform = "";
+    }
+    function show(next, heading, words, ...parts) {
+      const moved = title.textContent !== heading;
+      step = next;
+      title.textContent = heading;
+      said.textContent = words;
+      said.hidden = !words;
+      levelBar.hidden = !hush;
+      body.replaceChildren(...parts);
+      refresh();
+      if (moved) title.focus({ preventScroll: true });
+    }
+    function how() {
+      silence();
+      const option = (name, words, picture_, press) => {
+        const button = act("", press, "ask-way");
+        button.append(picture(picture_, 26), make("span", { className: "row-name" }, make("b", {}, name), make("small", {}, words)));
+        return button;
+      };
+      show("how", "How will you play?", "",
+        ...Object.entries(WAYS).map(([id, { name, about: words, icon: drawn }]) => option(name, words, drawn, () => check(id))),
+        option("Tap on the screen", "To try it without an instrument", "two", () => finish("tap")),
+        act("Not now", close, "text-button"));
+    }
+    async function check(chosen) {
+      silence();
+      way = chosen;
+      const mine = turn;
+      const { ask, again } = WAYS[way];
+      const others = () => [act(first ? "Skip the check" : "Close", () => (first ? finish("mic") : close()), "text-button"), ...(first ? [act("Back", how, "text-button")] : [])];
+      if (state.isPlaying) stopMetronome();
+      window.FormClickLastTurn.stop();
+      show("check", "Choose Allow", "If your browser asks, let it use the microphone. The sound stays on your device.", ...others());
+      let heard = false;
+      try {
+        const stop = await trading.tryMic(way, {
+          onLevel: (value) => { if (mine === turn) bar.style.transform = `scaleX(${Math.min(1, Math.sqrt(value * 2)).toFixed(3)})`; },
+          onHit: ({ midi }) => {
+            if (mine !== turn || !hush) return;
+            const what = way !== "drums" && midi !== undefined ? `That was ${noteName(midi)}. ` : "";
+            if (heard) { said.textContent = `${what}Play more if you like.`; return; }
+            heard = true;
+            window.clearTimeout(quiet);
+            show("check", "It hears you", `${what}Play more if you like.`, act(first ? "Turn trading on" : "Done", () => finish("mic"), "secondary-button is-main"), ...(first ? [act("Back", how, "text-button")] : []));
+          },
+          onEnded: () => { if (mine === turn) failed(); }
+        });
+        if (mine !== turn) { stop(); return; }
+        hush = stop;
+        show("check", ask, "", ...others());
+        quiet = window.setTimeout(() => { if (mine === turn && !heard) show("check", ask, `Nothing yet. ${again}`, ...others()); }, QUIET);
+      } catch (error) {
+        if (mine === turn) failed(error.name);
+      }
+    }
+    function failed(name) {
+      silence();
+      const [heading, words] = DEAF[name] || ["The microphone didn't start", "Try again, or open the app in Safari or Chrome."];
+      show("check", heading, words, act("Try again", () => check(way), "secondary-button is-main"),
+        ...(first ? [act("Tap on the screen instead", () => finish("tap"), "text-button"), act("Back", how, "text-button")] : [act("Close", close, "text-button")]));
+    }
+    function finish(listen) {
+      const starting = first;
+      close();
+      if (starting) done(); // trading is on by the time the choice is kept, so note recognition loads if it's needed
+      if (listen === "mic" && trading.options.voice !== way) trading.set("voice", way);
+      if (trading.options.listen !== listen || !trading.options.chosen) trading.set("listen", listen);
+      refresh();
+      toggle.focus({ preventScroll: true });
+    }
+    function close() {
+      if (!step) return;
+      silence();
+      step = "";
+      refresh();
+    }
+    document.addEventListener("visibilitychange", () => { if (document.hidden) close(); });
+    paints.push(() => {
+      // Playing opens the microphone for the music instead.
+      if (step && state.isPlaying) { silence(); step = ""; }
+      node.hidden = !step;
+      sheetClose.hidden = Boolean(step); // its own buttons say what happens next
+    });
+    return { node, close, isOpen: () => Boolean(step), start: () => { first = true; how(); }, recheck: () => { first = false; check(trading.options.voice); } };
+  }
+  const ask = asking(() => turnOn());
+
   const troubleNotes = [];
   const troubleNote = () => { const node = make("p", { className: "trouble", role: "status", hidden: true }); troubleNotes.push(node); return node; };
   const slowNotes = [];
@@ -391,8 +515,10 @@
   const kit = make("button", { type: "button", className: "kit-row", ariaHasPopup: "dialog" }, make("span", { className: "row-name" }, kitName, kitSaid), icon(CHEV));
   kit.addEventListener("click", () => myKit.open());
   myKit.listen(() => refresh());
+  const checkMic = make("button", { type: "button", className: "text-button check-mic" }, "Check it hears you");
+  checkMic.addEventListener("click", () => ask.recheck());
   const CHECKING = { loading: "Getting ready. The base engine is listening until then", ready: "Each note is checked just after you play it", slow: "This device can't keep up, so the base engine is listening", failed: "It couldn't load, so the base engine is listening. It tries again when you press play" };
-  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, improved, kit, slowNote(), troubleNote());
+  const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, improved, kit, checkMic, slowNote(), troubleNote());
   const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
   const replies = make("div", { className: "stack" },
     chip("What they pick up on", () => [["idea", "One motif I played"], ["shape", "My overall shape"]], option("follow").get, option("follow").put), want);
@@ -409,10 +535,11 @@
       ...Object.keys(INSTRUMENT).map(playerRow)),
     playing);
   const panel = make("div", { className: "trade-panel" },
-    make("div", { className: "panel-head" }, make("h2", {}, "Trade"), panelStatus, toggle), about, settings);
+    make("div", { className: "panel-head" }, make("h2", {}, "Trade"), panelStatus, toggle), about, ask.node, settings);
   paints.push(() => {
-    settings.hidden = !trading.on();
-    about.hidden = trading.on();
+    settings.hidden = !trading.on() || ask.isOpen();
+    about.hidden = trading.on() || ask.isOpen();
+    checkMic.hidden = trading.options.listen !== "mic";
     // Replies only mean something when someone is listening, and the whole band doesn't answer back.
     replies.hidden = trading.options.listen === "off";
     playing.hidden = partner.get() === "band"; // nobody solos, so there's no style to set
@@ -532,6 +659,7 @@
   const isBeside = () => (beside === null ? trading.on() : beside === "open");
   button.addEventListener("click", () => {
     if (narrow.matches) { openSheet(); return; }
+    ask.close();
     beside = isBeside() ? "closed" : "open";
     store(PANEL, beside);
     refresh();
@@ -539,15 +667,20 @@
   // The chart has the screen to itself while it's being edited.
   els.editToggle.addEventListener("click", () => queueMicrotask(() => { button.disabled = Boolean(state.isEditing); }));
   toggle.addEventListener("click", () => {
-    const turningOn = !trading.on();
+    if (trading.on()) { ask.close(); length.put("normal"); refresh(); }
+    else if (ask.isOpen()) ask.close();
+    else if (!trading.options.chosen && !document.body.classList.contains("tour-on")) ask.start();
+    else turnOn();
+  });
+  function turnOn() {
     const touring = document.body.classList.contains("tour-on");
     const saved = stored(LENGTH);
     const last = lengths().some(([value]) => value === saved) ? saved : null; // "Sections" isn't offered on every song
-    length.put(turningOn ? (!touring && last) || "trade4" : "normal");
+    length.put((!touring && last) || "trade4");
     // The first time, everyone takes turns. The tour sets its own.
-    if (turningOn && !touring && !last) partner.put("single");
+    if (!touring && !last) partner.put("single");
     refresh();
-  });
+  }
   paints.push(() => {
     const on = trading.on();
     toggle.setAttribute("aria-checked", String(on));
@@ -562,7 +695,7 @@
 
   aside.append(panel);
   document.body.append(sheet, pads);
-  sheet.addEventListener("close", () => { aside.append(panel); refresh(); });
+  sheet.addEventListener("close", () => { ask.close(); aside.append(panel); refresh(); });
   narrow.addEventListener("change", () => { if (!narrow.matches && sheet.open) sheet.close(); refresh(); });
 
   function refresh() {

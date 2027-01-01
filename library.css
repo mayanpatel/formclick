@@ -261,3 +261,21 @@ body:not(.is-playing) .form-grid.is-editing .bar-cell.has-cue.is-current:not(.is
 .format-body code { color: var(--text); font-family: ui-monospace, Menlo, monospace; font-size: 0.875rem; }
 .format-body pre { overflow-x: auto; margin: 0; padding: 12px; border-radius: var(--radius); background: #111311; color: var(--text); font: 0.8125rem/1.5 ui-monospace, Menlo, monospace; }
 .import-actions .text-button { flex: 0 0 auto; padding: 0 8px; }
+
+/* A phone held sideways is too short for a list between the search and the import button, so the whole window scrolls */
+@media (max-height: 560px) {
+  #library { width: min(680px, calc(100vw - 24px)); height: calc(100dvh - 16px); padding-top: 0; overflow-y: auto; overscroll-behavior: contain; }
+  #library[open] { grid-template-rows: none; align-content: start; }
+  #library .library-head { position: sticky; z-index: 1; top: 0; margin-inline: -18px; padding: 10px 18px; background: var(--surface); }
+  #library .library-list { overflow: visible; }
+}
+
+/* Credits */
+.credits-dialog .format-body { outline: none; }
+.credits-dialog dl { margin: 0 0 20px; }
+.credits-dialog dl > div { padding-block: 10px; border-bottom: 1px solid var(--line); }
+.credits-dialog dt { color: var(--text); font-weight: 600; }
+.credits-dialog dd { margin: 2px 0 0; }
+.credits-dialog a { color: var(--gold); text-underline-offset: 3px; }
+.credits-dialog h3 { margin: 0 0 8px; color: var(--text); font-size: 1rem; }
+.credits-dialog h3 ~ p { color: var(--muted); font-size: 0.8125rem; }

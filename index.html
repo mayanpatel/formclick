@@ -11,16 +11,16 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <title>FormClick</title>
     <link rel="stylesheet" href="styles.css?v=3.13">
-    <link rel="stylesheet" href="library.css?v=3.13">
+    <link rel="stylesheet" href="library.css?v=3.16">
     <link rel="stylesheet" href="player.css?v=3.13">
-    <link rel="stylesheet" href="trade.css?v=3.15">
+    <link rel="stylesheet" href="trade.css?v=3.16">
     <link rel="stylesheet" href="tour.css?v=3.13">
   </head>
   <body class="page player loading">
     <main class="app-shell">
       <h1 class="sr-only">FormClick</h1>
       <section class="status-band" aria-label="Player">
-        <button id="start-stop" class="transport-button" type="button" aria-label="Start metronome"><span class="play-icon" aria-hidden="true"><svg class="go" viewBox="0 0 20 20" fill="currentColor"><path d="M5 2.500v15L18 10z"/></svg><svg class="halt" viewBox="0 0 20 20" fill="currentColor"><path d="M4 4h12v12H4z"/></svg></span><span id="transport-label" class="sr-only">Start</span></button>
+        <button id="start-stop" class="transport-button" type="button" aria-label="Start metronome" aria-keyshortcuts="Space"><span class="play-icon" aria-hidden="true"><svg class="go" viewBox="0 0 20 20" fill="currentColor"><path d="M5 2.500v15L18 10z"/></svg><svg class="halt" viewBox="0 0 20 20" fill="currentColor"><path d="M4 4h12v12H4z"/></svg></span><span id="transport-label" class="sr-only">Start</span></button>
         <div class="tune"><h2 class="tune-title"><button id="song-button" class="song-title" type="button" data-open-library aria-haspopup="dialog" aria-describedby="song-label"><span id="song-button-title">Custom</span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></h2><span id="song-label" hidden>Change song</span><select id="song-preset" hidden></select><p class="where"><b id="where-now"></b> <span id="where-next"></span></p></div>
         <div class="bar-buttons"><button class="fold" type="button" data-fold="tempo" aria-expanded="false" aria-controls="tempo-panel"><span class="chip-said"><strong data-bpm>140</strong><span class="unit">BPM</span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button class="fold" type="button" data-fold="setup" aria-expanded="false" aria-controls="setup-panel">Set up<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button class="fold" type="button" data-fold="mixer" aria-expanded="false" aria-controls="mixer-panel">Mixer<svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button id="trade-button" class="fold trade-button" type="button" aria-expanded="false">Trade</button></div>
         <div id="beat-strip" class="beat-strip" aria-hidden="true"></div>
@@ -185,7 +185,7 @@
           <button id="clear-cues" class="text-button is-danger" type="button" hidden>Clear all cues</button>
         </div>
       </section>
-      <p class="credits"><button id="tour-link" class="tour-link" type="button">Tour</button><a href="https://github.com/mayanpatel/formclick#credits" target="_blank" rel="noopener">Credits</a></p>
+      <p class="credits"><button id="tour-link" class="tour-link" type="button">Tour</button><button id="credits-link" class="tour-link" type="button" aria-haspopup="dialog">Credits</button></p>
       <div id="runtime-status" class="sr-only" aria-live="polite">Ready</div>
     </main>
 
@@ -219,6 +219,30 @@
         <pre id="format-example" tabindex="0" aria-label="Example file"></pre>
       </div>
       <button id="format-copy" class="secondary-button" type="button">Copy example</button>
+    </dialog>
+
+    <dialog id="credits" class="library format-dialog credits-dialog" aria-labelledby="credits-title">
+      <div class="library-head">
+        <h2 id="credits-title">Credits</h2>
+        <button id="credits-close" class="secondary-button compact-button" type="button">Close</button>
+      </div>
+      <div class="format-body" tabindex="-1">
+        <dl>
+          <div><dt>Bass</dt><dd><a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noopener">Fluid (R3) SoundFont</a> by Frank Wen, MIT licence, below. Turned into web sounds by Benjamin Gleitzman.</dd></div>
+          <div><dt>Piano</dt><dd><a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano V3</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Notes shortened and compressed.</dd></div>
+          <div><dt>Saxophone</dt><dd>Recorded by <a href="https://www.karoryfer.com/karoryfer-samples" target="_blank" rel="noopener">Karoryfer Samples</a>. Edited by Nicholaus Brosowsky for <a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noopener">tonejs-instruments</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Notes evened out, shortened and compressed.</dd></div>
+          <div><dt>Drums</dt><dd><a href="https://github.com/sfzinstruments/virtuosity_drums" target="_blank" rel="noopener">Virtuosity Drums</a> by Versilian Studios, played by Austin McMahon, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>. Hits shortened and compressed.</dd></div>
+          <div><dt>Brushes</dt><dd><a href="https://github.com/sfzinstruments/karoryfer.swirly-drums" target="_blank" rel="noopener">Swirly Drums</a> by Karoryfer Samples, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>. Hits and sweeps shortened, mixed and compressed.</dd></div>
+          <div><dt>How the players solo</dt><dd>Contains information from the <a href="https://jazzomat.hfm-weimar.de/" target="_blank" rel="noopener">Weimar Jazz Database</a>, which is made available here under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Only totals are used, never the notes of a recorded solo.</dd></div>
+          <div><dt>Improved note recognition</dt><dd><a href="https://github.com/spotify/basic-pitch-ts" target="_blank" rel="noopener">Basic Pitch</a>, copyright 2022 Spotify AB, run with <a href="https://www.tensorflow.org/js" target="_blank" rel="noopener">TensorFlow.js</a> by Google. Both <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache 2.0</a>.</dd></div>
+          <div><dt>Typeface</dt><dd><a href="https://github.com/rsms/inter" target="_blank" rel="noopener">Inter</a>, copyright 2016 The Inter Project Authors, <a href="https://openfontlicense.org" target="_blank" rel="noopener">SIL Open Font License 1.1</a>.</dd></div>
+        </dl>
+        <h3>MIT licence for the bass</h3>
+        <p>Copyright (c) 2000-2002, 2008 Frank Wen &lt;getfrank@gmail.com&gt;</p>
+        <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the &quot;Software&quot;), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+        <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+        <p>THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+      </div>
     </dialog>
 
     <dialog id="save-dialog" class="save-dialog" aria-labelledby="save-dialog-title">
@@ -262,20 +286,20 @@
     <script src="last-turn.js?v=3.14"></script>
     <script src="hearing.js?v=3.13"></script>
     <script src="note-check.js?v=3.13"></script>
-    <script src="trading.js?v=3.14"></script>
+    <script src="trading.js?v=3.16"></script>
     <script src="kit.js?v=3.14"></script>
     <script src="kit-view.js?v=3.15"></script>
     <script src="my-kit.js?v=3.15"></script>
-    <script src="app.js?v=3.13"></script>
-    <script src="library-ui.js?v=3.13"></script>
-    <script src="player.js?v=3.13"></script>
-    <script src="trade-ui.js?v=3.14"></script>
+    <script src="app.js?v=3.16"></script>
+    <script src="library-ui.js?v=3.16"></script>
+    <script src="player.js?v=3.16"></script>
+    <script src="trade-ui.js?v=3.16"></script>
     <script src="tour.js?v=3.13"></script>
     <script>document.body.classList.remove("loading");</script>
-    <script async fetchpriority="low" src="bass-samples.js?v=3.13"></script>
+    <script async fetchpriority="low" src="bass-samples.js?v=3.16"></script>
     <script async fetchpriority="low" src="piano-samples.js?v=3.13"></script>
     <script async fetchpriority="low" src="drum-samples.js?v=3.13"></script>
-    <script async fetchpriority="low" src="sax-samples.js?v=3.13"></script>
+    <script async fetchpriority="low" src="sax-samples.js?v=3.16"></script>
     <script async fetchpriority="low" src="brush-samples.js?v=3.13"></script>
   </body>
 </html>

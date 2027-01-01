@@ -62,9 +62,19 @@ Array.from(html.matchAll(/(?:src|href)="([^"#]+)"/g), (match) => match[1])
 
 const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
 const credits = readme.slice(readme.indexOf("## Credits"));
-assert.match(html, /formclick#credits/, "The app links to the credits");
-["Frank Wen", "Alexander Holm", "creativecommons.org/licenses/by/3.0", "Inter Project Authors", "openfontlicense.org"].forEach((name) => {
+// The credits have to be readable offline, so they're in the page as well as the README.
+const creditsScreen = html.slice(html.indexOf('<dialog id="credits"'), html.indexOf("</dialog>", html.indexOf('<dialog id="credits"')));
+["Frank Wen", "Alexander Holm", "Karoryfer Samples", "Nicholaus Brosowsky", "Weimar Jazz Database", "Open Database License (ODbL)", "Spotify", "creativecommons.org/licenses/by/3.0", "Inter Project Authors", "openfontlicense.org"].forEach((name) => {
   assert.ok(credits.includes(name), `README credits should name ${name}`);
+  assert.ok(creditsScreen.includes(name), `The Credits screen should name ${name}`);
 });
+// The bass's licence asks for its notice and wording to come with every copy.
+["Copyright (c) 2000-2002, 2008 Frank Wen", "Permission is hereby granted, free of charge", "shall be included in all copies", "WITHOUT WARRANTY OF ANY KIND"].forEach((words) => assert.ok(creditsScreen.includes(words), `The Credits screen should include: ${words}`));
+
+// A new player's first Play needs a song that exists.
+const firstSong = app.match(/function startWithBand\(\) \{\s+applySongPreset\("([^"]+)"\)/)?.[1];
+globalThis.window = globalThis;
+require("../library.js");
+assert.ok(globalThis.FormClickLibrary.presets[firstSong], "New players should start on a built-in song");
 
 console.log("static tests passed");

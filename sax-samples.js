@@ -1,4 +1,4 @@
-// Alto saxophone from tonejs-instruments, collected and edited by Nicholaus Brosowsky, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+// Alto saxophone recorded by Karoryfer Samples, from tonejs-instruments, edited by Nicholaus Brosowsky, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
 // Source: https://github.com/nbrosowsky/tonejs-instruments, by way of the tonejs-instrument-saxophone-wav npm package.
 // Changed here: every third note, evened out in level, shortened to 3.4 seconds with a fade, and compressed.
 globalThis.FormClickSaxSamples = Object.freeze({

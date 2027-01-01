@@ -1,5 +1,5 @@
-// FluidR3 GM acoustic_bass samples by Frank Wen, distributed by Benjamin Gleitzman.
-// Source: https://github.com/gleitz/midi-js-soundfonts (CC BY 3.0). The MP3 data is unmodified.
+// Acoustic bass from Fluid (R3) SoundFont. Copyright (c) 2000-2002, 2008 Frank Wen. MIT licence, in full in the app's Credits.
+// Source: https://github.com/gleitz/midi-js-soundfonts, MP3s made by Benjamin Gleitzman. The MP3 data is unmodified.
 // Keys are MIDI notes. Every root the app plays is within three semitones of one of these.
 // Embedded as base64 so the app also works from file:// and offline.
 globalThis.FormClickBassSamples = Object.freeze({
