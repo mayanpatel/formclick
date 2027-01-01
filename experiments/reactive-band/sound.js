@@ -25,14 +25,6 @@ const BandSound = (() => {
 
   // band: where the band goes. Its last stage is also what the microphone listener compares against.
   function open(audio) {
-    const master = audio.createGain();
-    const limiter = audio.createDynamicsCompressor();
-    const room = audio.createConvolver();
-    const wet = audio.createGain();
-    Object.entries({ threshold: -8, knee: 4, ratio: 12, attack: 0.003, release: 0.16 }).forEach(([name, value]) => { limiter[name].value = value; });
-    master.gain.value = 1.5;
-    master.connect(limiter);
-    limiter.connect(audio.destination);
     const size = Math.floor(audio.sampleRate * 0.9);
     const impulse = audio.createBuffer(2, size, audio.sampleRate);
     for (let side = 0; side < 2; side += 1) {
@@ -40,9 +32,24 @@ const BandSound = (() => {
       let smooth = 0;
       for (let index = 0; index < size; index += 1) { smooth += (Math.random() * 2 - 1 - smooth) * 0.22; data[index] = smooth * Math.exp((-6 * index) / size); }
     }
-    room.buffer = impulse;
-    wet.gain.value = 0.28;
-    room.connect(wet).connect(master);
+    // The band and the soloist have a path each, so they can be recorded separately.
+    const bus = () => {
+      const master = audio.createGain();
+      const limiter = audio.createDynamicsCompressor();
+      const room = audio.createConvolver();
+      const wet = audio.createGain();
+      Object.entries({ threshold: -8, knee: 4, ratio: 12, attack: 0.003, release: 0.16 }).forEach(([name, value]) => { limiter[name].value = value; });
+      master.gain.value = 1.5;
+      master.connect(limiter);
+      limiter.connect(audio.destination);
+      room.buffer = impulse;
+      wet.gain.value = 0.28;
+      room.connect(wet).connect(master);
+      return { master, limiter, room };
+    };
+    const band = bus();
+    const solo = bus();
+    const { master } = band;
 
     const nearest = (note, set) => Object.keys(set).map(Number).reduce((best, key) => (Math.abs(key - note) < Math.abs(best - note) ? key : best));
     function tone(set, note, when, length, level, { release, attack = 0.004, dark = 0, bend = 0 }) {
@@ -62,8 +69,9 @@ const BandSound = (() => {
         end.frequency.value = dark;
         source.connect(end);
       }
-      end.connect(gain).connect(master);
-      if (set !== kit.bass) gain.connect(room);
+      const to = set === kit.sax ? solo : band;
+      end.connect(gain).connect(to.master);
+      if (set !== kit.bass) gain.connect(to.room);
       source.start(when, set[key].start);
       source.stop(when + length + 0.7);
     }
@@ -96,10 +104,13 @@ const BandSound = (() => {
       }
     };
     return {
-      tap: limiter,
+      tap: band.limiter,
+      soloTap: solo.limiter,
       // beat: seconds per beat. level: 1 unless the two bands are being matched.
       play: (event, when, beat, level = 1) => players[event.kind](event, when, (event.length || 0) * beat, level),
-      close() { master.gain.setTargetAtTime(0, audio.currentTime, 0.02); setTimeout(() => master.disconnect(), 250); }
+      close() {
+        [band, solo].forEach(({ master: each, limiter }) => { each.gain.setTargetAtTime(0, audio.currentTime, 0.02); setTimeout(() => { each.disconnect(); limiter.disconnect(); }, 250); });
+      }
     };
   }
   return { load, open };

@@ -76,3 +76,18 @@ test("the listener hears the player and not the band coming back through the mic
   assert.equal(follower.bar(6.1, 8, 0.5).rest, true);
   assert.equal(follower.bar(10.6, 12, 0.5).rest, true);
 });
+
+test("a take keeps the band and the soloist separable, lined up, and logged", () => {
+  const Takes = require("../experiments/reactive-band/takes.js");
+  const rate = 1000;
+  const take = Takes.create({ rate, about: { title: "Take", made: "", soloist: "You", key: "G", tempo: 120, plan, followingName: "the plan" } });
+  const block = (at, mic, out) => take.add({ time: 5 + at / rate, mic: new Float32Array(100).fill(mic), out: new Float32Array(100).fill(out) });
+  block(0, 0, 0.5); block(100, 0.25, 0); block(300, 0, 0.5); // one block went missing
+  take.bars.push({ at: 5.1, bar: 0, name: "Chorus 1, bar 1", role: "you", version: "after", chord: "G7", heard: null, planned: 0.2, bend: 0, energy: 0.2, why: "", doing: {}, played: [] });
+  const { left, right, log } = take.finish({ late: 0.1, live: true });
+  const apart = (i) => [(0.75 * left[i] - 0.45 * right[i]) / 0.36, (0.75 * right[i] - 0.45 * left[i]) / 0.36 / log.audio.soloGain].map((value) => Math.round((value / 32767) * 100) / 100 || 0);
+  assert.equal(left.length, 400);
+  assert.deepEqual([50, 250, 350].map(apart), [[0.5, 0.25], [0, 0], [0.5, 0]]); // the microphone's delay has been taken out
+  assert.equal(log.bars[0].seconds, 0.1);
+  assert.equal(JSON.parse(Takes.write(log).split("===== DATA =====")[1]).version, "after");
+});
