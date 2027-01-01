@@ -136,10 +136,11 @@
   // Keeps the newest sound and what the model made of it. Times are the microphone's clock, in seconds.
   function createReader({ model, rate, quietest = 0.0012, picking }) {
     const ring = new Float32Array(model.samples * 2);
+    const LONG = 1400; // frames, about 16 seconds
     const edge = 12; // frames at the old end of each window, where the model hasn't heard enough
-    let thin = createThinner(rate), heard = 0, zero = null, pushed = 0, kept = new Map(), first = 0;
+    let thin = createThinner(rate), heard = 0, zero = null, pushed = 0, kept = new Map(), first = 0, settled = [];
     function push(block, time) {
-      if (zero !== null && Math.abs(zero + pushed / rate - time) > 0.03) { thin = createThinner(rate); heard = 0; pushed = 0; kept = new Map(); first = 0; ring.fill(0); zero = null; }
+      if (zero !== null && Math.abs(zero + pushed / rate - time) > 0.03) { thin = createThinner(rate); heard = 0; pushed = 0; kept = new Map(); first = 0; settled = []; ring.fill(0); zero = null; }
       if (zero === null) zero = time;
       pushed += block.length;
       thin(block).forEach((value) => { ring[heard % ring.length] = value; heard += 1; });
@@ -174,18 +175,29 @@
     }
     function list() {
       const places = [...kept.keys()].sort((a, b) => a - b);
-      if (!places.length) return [];
+      if (!places.length) return settled;
       // A pause in reading leaves a gap, which counts as silence.
       const blank = { held: new Float32Array(KEYS), struck: new Float32Array(KEYS), loud: 0 };
       const frames = Array.from({ length: places.at(-1) - places[0] + 1 }, (_, at) => kept.get(places[0] + at) || blank);
       const seconds = (frame) => zero + ((places[0] + frame) * HOP) / RATE;
-      return pickNotes(frames, picking).filter(({ loud }) => loud > quietest)
+      const notes = pickNotes(frames, picking).filter(({ loud }) => loud > quietest)
         .map(({ start, end, midi, strength, loud }) => ({ time: seconds(start), end: seconds(end), midi, strength, db: 20 * Math.log10(loud), sounding: end >= frames.length - 12 }));
+      const all = [...settled, ...notes];
+      // A turn can last a whole chorus. Notes from a while ago won't change now, so they're put aside and their sound is forgotten.
+      if (frames.length > LONG) {
+        const cut = notes.find(({ time }) => time > seconds(frames.length - LONG / 2))?.time ?? seconds(frames.length - LONG / 2);
+        settled = [...settled, ...notes.filter(({ time }) => time < cut - 0.001)];
+        drop(Math.round(((cut - zero) * RATE) / HOP) - 2);
+      }
+      return all;
     }
     // Forgets everything before this time, at the start of a turn.
     function forget(time) {
-      if (zero === null) return;
-      first = Math.floor(((time - zero) * RATE) / HOP);
+      settled = [];
+      if (zero !== null) drop(Math.floor(((time - zero) * RATE) / HOP));
+    }
+    function drop(before) {
+      first = before;
       [...kept.keys()].forEach((at) => { if (at < first) kept.delete(at); });
     }
     return { push, read, list, forget };

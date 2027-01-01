@@ -3,7 +3,7 @@
 const trading = (() => {
   const key = "formclick-trade-v1";
   const saved = (() => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } })();
-  const options = { listen: "tap", voice: "drums", follow: "idea", want: "auto", styles: {}, feel: {}, dropped: ["drums"], ...saved };
+  const options = { listen: "tap", voice: "drums", improved: false, follow: "idea", want: "auto", styles: {}, feel: {}, dropped: ["drums"], ...saved };
   if (options.voice === "notes") options.voice = "instrument"; // before voice and instrument were told apart
   const save = () => { try { localStorage.setItem(key, JSON.stringify(options)); } catch { /* private window */ } };
   const LINEUP = ["piano", "sax", "bass", "drums"];
@@ -171,6 +171,7 @@ const trading = (() => {
     if (options.listen === "off" || !castOf(turn)) return null;
     const mine = turnAt(turn.start - 1);
     if (mine?.who !== "you") return null;
+    if (stale && following?.turn.start === mine.start) heardAgain();
     const entry = log.get(mine.start);
     if (!entry) return null;
     if (entry.answer) return entry.answer;
@@ -275,6 +276,61 @@ const trading = (() => {
     });
   }
 
+  // ---- Improved note recognition ----
+  // For instruments, when switched on. Notes are marked sooner, then a note model checks them, so what was heard on a turn can still change.
+  let ears = null;
+  let following = null; // the turn being listened to: { turn, entry, over }
+  const noteCheck = globalThis.FormClickNoteCheck?.createNoteCheck({ onNotes: (notes, until) => ears?.correct(notes, until), onChange: () => changed("listen") });
+  const isImproved = () => Boolean(options.improved && options.voice === "instrument" && options.listen === "mic" && noteCheck);
+  // Listens from half a beat before your turn to half a second after it, which is time to check the last notes.
+  function followTurn(block, time) {
+    if (!ears) return;
+    const per = state.beatsPerBar;
+    const beat = beatAt(time - (mic?.delay || 0));
+    const turn = beat === null ? null : turnAt(Math.floor((beat + 0.5) / per));
+    if (turn?.who === "you" && following?.turn.start !== turn.start) {
+      ears.clear();
+      noteCheck.turn(time);
+      following = { turn, entry: entryFor(turn), over: false };
+    } else if (following && !following.over && beat !== null && (beat - (following.turn.start + following.turn.bars) * per) * getBeatDuration() > 0.5) {
+      heardAgain();
+      endHere();
+      following.over = true;
+      noteCheck.rest();
+    }
+    noteCheck.sound(block, time);
+    if (stale && performance.now() - caughtUp > 50) heardAgain();
+  }
+  // Redrawing is most of the work on a slow phone, so it's done a few times a second at most, and only when a note has changed.
+  let stale = false;
+  let caughtUp = 0;
+  let drawn = "";
+  function heardAgain() {
+    stale = false;
+    caughtUp = performance.now();
+    if (!following || following.over) return;
+    const { turn, entry } = following;
+    const size = turn.bars * state.beatsPerBar;
+    const early = 0.2 - (late || 0) / getBeatDuration(); // coming in a touch early still counts
+    const notes = ears.list();
+    const loudest = Math.max(...notes.map(({ db }) => db ?? -Infinity));
+    entry.hits = notes.map(({ key, time, end, midi, db }) => {
+      const when = time - (mic?.delay || 0);
+      const beat = beatAt(when);
+      const at = beat - turn.start * state.beatsPerBar;
+      const hit = { id: key, midi, db, colour: "mid", level: db === undefined ? 0.6 : Math.max(0, 1 + (db - loudest) / 40), at, when, open: end === undefined, beat };
+      if (end !== undefined) { hit.until = end - (mic?.delay || 0); hit.length = Math.max(0.1, Math.min(size - at, beatAt(hit.until) - beat)); }
+      return hit;
+    }).filter(({ at, beat, midi }) => at >= -early && at < size - early && !lastNoteOf(turn, beat, midi));
+    const held = entry.hits.findLast(({ open }) => open);
+    sounding = held ? { ...held, heard: held, start: held.beat, most: size - held.at } : null;
+    if (entry.hits.length) unheard = false;
+    const look = `${turn.start} ${entry.hits.map(({ at, midi, length = 0, open }) => [at.toFixed(1), midi === undefined ? "" : Math.round(midi), open ? "" : length.toFixed(1)]).join(" ")}`;
+    if (look === drawn) return;
+    drawn = look;
+    changed("hit");
+  }
+
   // ---- Microphone ----
   const TROUBLE = {
     MicrophoneDenied: "The microphone wasn't allowed. Allow the microphone for this site in your browser settings, then choose it again. Or try a demo instead.",
@@ -288,12 +344,15 @@ const trading = (() => {
     const audio = state.audioContext;
     if (!audio || mic || options.listen !== "mic") return;
     const mine = ++opening;
+    ears = isImproved() ? window.FormClickHearing.createHearing({ rate: audio.sampleRate, onChange: () => { stale = true; } }) : null;
+    following = null;
+    if (ears) noteCheck.begin(audio.sampleRate);
     let delay = 0; // how long a sound takes to come round through the speaker and the microphone, as far as the browser knows
     try {
       const opened = await window.FormClickListening.openMicrophone(audio, {
         onOnset: (hit) => heardHit({ ...hit, time: hit.time - delay }), onEnd: ({ id, time }) => noteEnded({ id, time: time - delay }),
         pitch: options.voice !== "drums", voice: options.voice === "voice",
-        onSound: window.FormClickLastTurn.record, onLevel: (value) => { level = Math.max(level * 0.8, Math.min(1, Math.sqrt(value * 2))); },
+        detector: ears, onSound: (block, time) => { window.FormClickLastTurn.record(block, time); followTurn(block, time); }, onLevel: (value) => { level = Math.max(level * 0.8, Math.min(1, Math.sqrt(value * 2))); },
         onEnded: () => { mic = null; trouble = "The microphone stopped. Choose it again to carry on."; changed("listen"); }
       });
       if (mine !== opening || !state.isPlaying) { opened.stop(); return; }
@@ -305,6 +364,8 @@ const trading = (() => {
       late ??= 0.01;
     } catch (error) {
       if (mine !== opening) return;
+      if (ears) noteCheck.end();
+      ears = null;
       trouble = TROUBLE[error.name] || "The microphone didn't start. Choose it again, or try a demo instead.";
     }
     changed("listen");
@@ -317,12 +378,16 @@ const trading = (() => {
     mic?.stop();
     mic = null;
     level = 0;
+    if (ears) noteCheck.end();
+    ears = null;
+    following = null;
   }
   function set(name, value) {
     options[name] = value;
     save();
-    if (name === "listen" || name === "voice") {
+    if (name === "listen" || name === "voice" || name === "improved") {
       closeMic();
+      if (isImproved()) noteCheck.load(); else if (name === "improved") noteCheck?.off();
       example = [];
       trouble = "";
       late = null;
@@ -356,7 +421,7 @@ const trading = (() => {
     if (yours) window.FormClickLastTurn.keep({ ...yours, end: end ?? Infinity, delay: mic?.delay || 0, rate: state.audioContext?.sampleRate, hits: entry?.hits || [], bpm: state.bpm, voice: options.voice });
   }
   function stopped() {
-    if (mic) { endHere(); keepLast(); }
+    if (mic) { if (stale) heardAgain(); endHere(); keepLast(); }
     closeMic();
     example = [];
     changed("play");
@@ -366,5 +431,6 @@ const trading = (() => {
   const hearing = () => (sounding ? sounding.heard : null);
   return { options, set, hearing, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn,
     markBeat, now, tap, started, stopped, clear, log: () => log, level: () => (mic ? level : 0), trouble: () => trouble || (unheard ? "Nothing was heard on your turn. Try playing closer to the microphone." : ""), isExample,
+    checking: () => noteCheck?.state() || "off", checkTook: () => noteCheck?.took() || 0,
     listening: () => Boolean(mic), listen: (listener) => listeners.add(listener) };
 })();

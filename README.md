@@ -81,11 +81,18 @@ node --test tests/*.test.js
 
 `experiments/mic-trading/` is a separate page for testing trading by microphone with Piano 1. It uses the app's own listening, piano, solos and replies.
 
-`experiments/note-model/` tries faster, more accurate listening. It marks each note as soon as it is struck, then a small note-recognition model (Basic Pitch, packed in `vendor/` with its licence) checks and corrects it in a background worker. It doesn't change the app.
+`experiments/note-model/` records you once and shows what two listening engines heard, one above the other: the app's usual listening, and improved note recognition. You can also trade with Piano 1 using either. It uses the app's own files.
 
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.12: Improved note recognition
+
+- In the Trade panel, with the microphone and Instrument chosen, there's an "Improved note recognition" switch. It's off by default, and nothing extra is loaded until it's on (about 2.3 MB, then kept for offline use).
+- Each note is marked sooner, then a small note model (Basic Pitch) checks it in a background worker and corrects it, usually before the band answers. It's for single notes, not chords.
+- If a device takes more than a second for each check, the app stops checking and carries on with quick guesses, and the panel says so. It tries again the next time you press play.
+- `listening.js` has a `quick` option for this. `hearing.js` joins the two kinds of listening, `note-check.js` runs the worker, and `note-model/` holds the model and its licence.
 
 ### v3.11: Microphone check in the tour
 
@@ -484,4 +491,5 @@ Done when:
 - Brushes: [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums) by Karoryfer Samples, hits and sweeps shortened, mixed and compressed for this app, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Saxophone: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus Brosowsky, notes evened out, shortened and compressed for this app, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Solo habits: measurements from the [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/) (Jazzomat Research Project), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Only totals are used, never the notes of a recorded solo.
+- Improved note recognition: [Basic Pitch](https://github.com/spotify/basic-pitch-ts) by Spotify, run with [TensorFlow.js](https://www.tensorflow.org/js) by Google, both [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 - Typeface: [Inter](https://github.com/rsms/inter) by The Inter Project Authors, [SIL Open Font License](https://openfontlicense.org).

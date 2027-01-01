@@ -1,9 +1,8 @@
-// The listening test page in experiments/note-model. The model itself is run, so this also checks it's packed properly.
+// Improved note recognition. The model itself is run, so this also checks it's packed properly.
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const folder = "../experiments/note-model/";
-["vendor/tensors", "vendor/model", "notes", "quick-listening", "hearing"].forEach((file) => require(`${folder}${file}.js`));
-const { FormClickNotes: Notes, FormClickHearing: Hearing } = globalThis;
+["note-model/vendor/tensors", "note-model/vendor/model", "note-model/notes", "listening", "hearing", "note-check"].forEach((file) => require(`../${file}.js`));
+const { FormClickNotes: Notes, FormClickHearing: Hearing, FormClickNoteCheck: NoteCheck } = globalThis;
 
 const rate = 48000;
 function pluck(notes, seconds) {
@@ -42,4 +41,53 @@ test("a line of plucked notes, with one repeated, is marked at once and checked 
 
 test("a quiet room gives no notes", async () => {
   assert.deepEqual((await hear(pluck([], 3))).notes, []);
+});
+
+function fakeCheck() {
+  const sent = [], given = [];
+  const worker = { postMessage: (message) => sent.push(message.type), terminate: () => sent.push("terminate") };
+  const check = NoteCheck.createNoteCheck({ makeWorker: () => worker, onNotes: (notes) => given.push(notes) });
+  return { check, worker, sent, given, say: (data) => worker.onmessage({ data }) };
+}
+const reading = (took) => ({ type: "notes", notes: [], horizon: 9, took });
+
+test("nothing is loaded until it's switched on, and a turn that began while loading is still checked", () => {
+  const { check, sent, given, say } = fakeCheck();
+  assert.equal(check.state(), "off");
+  check.sound(new Float32Array(4), 0);
+  assert.deepEqual(sent, []);
+  check.begin(rate);
+  check.turn(1);
+  assert.equal(check.state(), "loading");
+  say({ type: "ready", took: 100 });
+  assert.deepEqual(sent, ["start", "turn"]);
+  say(reading(100));
+  assert.equal(given.length, 1);
+  check.off();
+  assert.equal(check.state(), "off");
+  assert.equal(sent.at(-1), "terminate");
+});
+
+test("a device that can't keep up stops checking, and gets another go the next time", () => {
+  const { check, sent, given, say } = fakeCheck();
+  check.begin(rate);
+  say({ type: "ready", took: 100 });
+  check.turn(1);
+  say(reading(3000)); // one slow check is only a hiccup
+  [100, 100, 100].forEach((took) => say(reading(took)));
+  assert.equal(check.state(), "ready");
+  [1500, 1500, 1500, 1500].forEach((took) => say(reading(took)));
+  assert.equal(check.state(), "slow");
+  assert.equal(sent.at(-1), "stop");
+  const before = given.length;
+  say(reading(100));
+  assert.equal(given.length, before);
+  check.begin(rate);
+  assert.equal(check.state(), "ready");
+});
+
+test("a turn a whole chorus long keeps every note", async () => {
+  const notes = Array.from({ length: 50 }, (_, at) => [1 + at * 0.5, 57 + [0, 3, 7, 5][at % 4]]);
+  const { notes: heard } = await hear(pluck(notes, 27));
+  assert.deepEqual(heard.map(({ midi }) => midi), notes.map(([, midi]) => midi));
 });

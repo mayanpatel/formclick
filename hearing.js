@@ -6,11 +6,11 @@
   const DOUBT = 0.25; // seconds a strike can wait for anything to back it up
   const PATIENCE = 0.3; // seconds: the model can be slow to settle on a new note, so a guess isn't dropped at once
 
-  function createHearing({ rate, voice, onChange = () => {} }) {
+  function createHearing({ rate, voice, quick = true, onChange = () => {} }) {
     let marks = [], read = [], horizon = -Infinity, now = 0, next = 0;
     const closest = (list, time, within) => list.reduce((best, each) => (Math.abs(each.time - time) < within && (!best || Math.abs(each.time - time) < Math.abs(best.time - time)) ? each : best), null);
-    const detector = root.FormClickQuickListening.createDetector({
-      sampleRate: rate, pitch: true, voice,
+    const detector = root.FormClickListening.createDetector({
+      sampleRate: rate, pitch: true, voice, quick,
       onAttack: (time) => { marks.push({ key: ++next, time, seen: now }); onChange(); },
       onOnset: ({ id, time, midi, db }) => {
         const mark = closest(marks.filter((each) => each.id === undefined), time, NEAR) || marks[marks.push({ key: ++next, time, seen: now }) - 1];

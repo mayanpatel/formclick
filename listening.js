@@ -7,8 +7,11 @@
   function createDetector(options) {
     const sampleRate = options.sampleRate;
     const onOnset = options.onOnset || function () {};
+    const onAttack = options.quick && options.onAttack || function () {}; // something was struck, before its pitch is known
     const onEnd = options.onEnd || function () {}; // following pitch only: the note with this id has stopped
     const sensitivity = options.sensitivity || 1; // above 1 hears quieter notes, below 1 fewer false ones
+    // "quick" names a pitch after 60 ms instead of 130, for when something else will check it.
+    const settleTime = options.quick ? 0.06 : 0.13, pitchesNeeded = options.quick && !options.voice ? 5 : 10;
     const refractory = options.refractorySeconds || 0.045;
 
     // Window of about 21 ms, moved on in steps of about 5 ms.
@@ -250,7 +253,7 @@
     // ---- Which string was just plucked ----
     // Strings that are still ringing blur the pitch, so this compares the sound before the pluck with the sound after it.
     // What's new belongs to the new note.
-    const wide = 4096, slice = 1536;
+    const wide = 4096, slice = options.quick ? 720 : 1536;
     const older = new Float32Array(wide); // the last third of a second, at the thinned rate
     const wideRe = new Float32Array(wide), wideIm = new Float32Array(wide);
     const wideCos = new Float32Array(wide / 2), wideSin = new Float32Array(wide / 2), wideSwap = new Uint16Array(wide), wideShape = new Float32Array(slice);
@@ -366,7 +369,7 @@
       const gate = Math.max(0.0007, roomLevel(now.rms) * 2);
       const voiced = now.midi !== null && now.rms > gate;
       if (struck) struck.rms = Math.max(struck.rms, now.rms);
-      if (struck && time - struck.time > 0.13) settle(now.rms, gate);
+      if (struck && time - struck.time > settleTime) settle(now.rms, gate);
       if (note && note.held) {
         if (now.rms > Math.max(gate, note.peak * 0.12)) { quietFrames = 0; return; }
         if (!quietFrames) quietFrom = time;
@@ -390,11 +393,12 @@
         if (!note.id && pending[0].time - note.time < 0.1) { note.pitches = pitches; note.clear = clear; pending = []; } else begin(pending[0].time, pitches, now.rms, clear);
       } else if (again) begin(time, [now.midi], now.rms, [now.clear]);
       else if (!pending.length) { note.pitches.push(now.midi); note.clear.push(now.clear); note.peak = Math.max(note.peak, now.rms); if (now.rms >= note.peak * 0.8) note.low = note.peak; }
-      if (note.pitches.length >= 10) tell();
+      if (note.pitches.length >= pitchesNeeded) tell();
     }
     // An attack while following pitch waits a moment to see what it turns into.
     function attack(time) {
       if (options.voice) return; // a consonant is an attack too, but only a held pitch is a sung note
+      onAttack(time);
       if (struck) settle(struck.rms, 0);
       struck = { time: time, sample: thinned - Math.round((baseTime + (written - baseIndex) / sampleRate - time) * thinRate), rms: 0, before: lastRms };
     }
@@ -511,7 +515,7 @@
       };
       const reportEnd = function (end) { if (!stopped) onEnd({ id: end.id, time: end.time - latency }); };
       let path = "worklet";
-      const detector = createDetector({
+      const detector = options.detector || createDetector({
         sampleRate: audioContext.sampleRate, sensitivity: options.sensitivity, refractorySeconds: options.refractorySeconds,
         pitch: Boolean(options.pitch), voice: Boolean(options.voice), onOnset: report, onEnd: reportEnd
       });

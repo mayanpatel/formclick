@@ -68,3 +68,27 @@ footer a { color: inherit; }
   fieldset button { flex: 1; padding: 0 6px; font-size: 15px; }
   .roll { height: 140px; }
 }
+#trade, #compare { display: grid; gap: 18px; }
+.modes { display: flex; gap: 4px; }
+.modes button { flex: 1; min-height: 48px; border-radius: 8px; background: var(--surface); color: var(--muted); font-weight: 600; }
+.modes button[aria-pressed=true], .transport button[aria-pressed=true] { background: var(--strong); color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.lane.listen { opacity: 1; }
+#result { display: grid; gap: 12px; margin-top: 14px; }
+.transport { display: flex; flex-wrap: wrap; gap: 8px; }
+.transport button, #save-compare { min-height: 44px; padding: 0 16px; border-radius: 8px; background: var(--strong); }
+#save-compare { justify-self: start; }
+.key, .hint { color: var(--muted); font-size: 14px; }
+.key i { display: inline-block; width: 18px; height: 8px; margin-right: 4px; border-radius: 4px; background: var(--blue); }
+.key i.odd { margin-left: 12px; background: var(--gold); }
+.sheet { overflow-x: auto; cursor: pointer; border-radius: 8px; background: var(--bg); }
+.sheet .inside { position: relative; }
+.strip { border-bottom: 1px solid var(--line); }
+.strip h3 { position: sticky; left: 0; width: max-content; margin: 0; padding: 8px 10px 0; font-size: 14px; }
+.strip .notes { position: relative; height: clamp(120px, 20vh, 190px); }
+.strip .note { position: absolute; height: 8px; margin-top: -4px; border-radius: 4px; background: var(--blue); }
+.strip .note.odd { background: var(--gold); }
+.strip .note.hit { width: 10px !important; height: 10px; border: 2px solid var(--gold); background: none; }
+.strip .note span { position: absolute; left: 0; bottom: 10px; font-size: 13px; line-height: 1; }
+#wave { display: block; height: 48px; }
+.sheet .line { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--text); }
+@media (max-width: 600px) { .modes button { font-size: 15px; padding: 0 6px; } .transport button { flex: 1 1 100%; } }

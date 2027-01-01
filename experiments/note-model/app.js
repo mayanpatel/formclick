@@ -11,7 +11,7 @@
 
   // ---- Settings ----
   const store = "formclick-note-model-v1";
-  const set = { voice: "instrument", model: "on", bars: "4", want: "auto", click: "off", key: "7", bpm: "100" };
+  const set = { voice: "instrument", engine: "improved", bars: "4", want: "auto", click: "off", key: "7", bpm: "100" };
   try { Object.assign(set, JSON.parse(localStorage.getItem(store))); } catch { /* private window */ }
   function change(name, value) {
     if (set[name] === value) return;
@@ -139,25 +139,26 @@
   // ---- The note model ----
   // state: loading, ready or failed. took: how long its last check took, in milliseconds.
   const checker = { state: "loading", took: 0, worker: null };
-  const checks = () => set.model === "on" && set.voice === "instrument";
+  const checks = () => set.engine === "improved" && set.voice === "instrument";
   function showSpeed() {
     const seconds = (checker.took / 1000).toFixed(2);
-    $("speed").textContent = set.voice === "voice" ? "Double-checking is only for instruments for now."
-      : set.model === "off" ? "Double-checking is off, so these are quick guesses."
+    $("speed").textContent = set.engine === "app" ? "This is how the live app listens now."
+      : set.voice === "voice" ? "Improved listening is only for instruments for now, so this is how the live app listens."
       : checker.state === "loading" ? "Getting the note checker ready…"
       : checker.state === "failed" ? "The note checker can't run in this browser, so these are quick guesses."
       : `Faint notes are quick guesses. Solid ones have been checked. Each check takes ${seconds} seconds on this device.`;
   }
   function openChecker() {
-    const fail = (reason) => { checker.state = "failed"; checker.reason = reason; if (run) run.checked = false; showSpeed(); };
+    const fail = (reason) => { checker.state = "failed"; checker.reason = reason; checker.onWhole?.({ type: "failed" }); if (run) run.checked = false; showSpeed(); };
     try {
-      const worker = new Worker("note-worker.js");
+      const worker = new Worker("../../note-model/note-worker.js");
       checker.worker = worker;
       worker.onerror = (event) => fail(event.message);
       worker.onmessage = ({ data }) => {
         if (data.type === "failed") { fail(data.reason); return; }
+        if (data.type === "progress" || data.type === "whole") { checker.onWhole?.(data); return; }
         checker.took = checker.took ? checker.took * 0.8 + data.took * 0.2 : data.took;
-        if (data.type === "ready") checker.state = "ready";
+        if (data.type === "ready") { checker.state = "ready"; checker.onReady?.(); }
         // A check that began in an earlier turn has nothing to say about this one.
         if (data.type === "notes" && run?.checked && run.listening && data.horizon > run.listening.start) run.hearing.correct(data.notes, data.horizon);
         showSpeed();
@@ -196,7 +197,7 @@
       zero: audio.currentTime + 0.3 + COUNT_IN * beat, planned: -COUNT_IN, queue: [], turns: [], open: null, sounding: null,
       late: 0.01, settled: false, before: null, tape: [], peak: 0, seen: null
     };
-    run.hearing = FormClickHearing.createHearing({ rate: audio.sampleRate, voice: set.voice === "voice", onChange: heard });
+    run.hearing = FormClickHearing.createHearing({ rate: audio.sampleRate, voice: set.voice === "voice", quick: set.engine === "improved" && set.voice === "instrument", onChange: heard });
     startChecks();
     $("start").textContent = "Stop";
     $("check").hidden = true;
@@ -472,10 +473,10 @@
     sound.forEach((value, at) => view.setInt16(44 + at * 2, Math.max(-1, Math.min(1, value)) * 32767, true));
     return new Blob([view], { type: "audio/wav" });
   }
-  async function save() {
-    // The name carries what's needed to line the recording up with the notes again.
-    const filename = `note-test-${set.voice}-${last.bpm}bpm-${last.bars}bars-lead${Math.round(last.sound.lead * 1000)}ms.wav`;
-    const data = wav(last.sound);
+  // The name carries what's needed to line the recording up with the notes again.
+  const save = () => saveAs(last.sound, `note-test-${set.voice}-${last.bpm}bpm-${last.bars}bars-lead${Math.round(last.sound.lead * 1000)}ms.wav`, $("check-say"));
+  async function saveAs(recording, filename, note) {
+    const data = wav(recording);
     try {
       const downloads = window.claude?.use ? await window.claude.use("downloads") : null;
       if (downloads) await downloads.save({ filename, data });
@@ -486,7 +487,7 @@
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       }
-    } catch { $("check-say").textContent = "It wasn't saved. Tap Save my recording to try again."; }
+    } catch { note.textContent = "It wasn't saved. Tap Save my recording to try again."; }
   }
 
   // ---- Starting up ----
@@ -495,7 +496,7 @@
   $("key").addEventListener("change", () => change("key", $("key").value));
   $("bpm").addEventListener("input", () => { $("bpm-out").textContent = $("bpm").value; });
   $("bpm").addEventListener("change", () => change("bpm", $("bpm").value));
-  $("start").addEventListener("click", () => (run ? stop() : start()));
+  $("start").addEventListener("click", () => { if (document.body.dataset.mode === "compare") noteTest.record(); else if (run) stop(); else start(); });
   $("play-mine").addEventListener("click", () => check("mine"));
   $("play-heard").addEventListener("click", () => check("heard"));
   $("save").addEventListener("click", save);
@@ -503,5 +504,10 @@
   showSettings();
   openChecker();
   loadPiano().then(() => { $("start").disabled = false; $("start").textContent = "Start"; }, () => say("The piano didn't load", "Reload the page to try again."));
-  window.noteTest = { state: () => run, last: () => last, checker }; // for tests
+  window.noteTest = {
+    state: () => run, last: () => last, checker, stop, stopCheck, openMic, trouble, say, saveAs, nameOf, piano, tick,
+    audio() { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); return audio; },
+    // Everything that plays goes through one way out, so it can be cut off together.
+    output(next) { out = next || openOut(); return out; }
+  }; // for tests
 })();
