@@ -122,8 +122,10 @@
     if (time < deaf) { calm = calm.slice(0, -1); return; }
     const item = job.list[job.at], voice = kept.kind === "voice";
     if (!take) {
-      const wanted = voice ? loud > Math.max(room * 4, 0.003) && ++job.rising >= 3 : onsets.some((onset) => onset.time > job.after && onset.db > job.loudest - 40);
-      if (voice && loud <= Math.max(room * 4, 0.003)) job.rising = 0;
+      // An instrument is marked by its attack. Some microphones send nothing at all between sounds, which hides the attack, so a jump from quiet counts too.
+      const sounding = loud > Math.max(room * 4, 0.003);
+      if (!sounding) { job.rising = 0; job.calm = true; } else if (voice || (job.calm && time > job.after)) job.rising += 1;
+      const wanted = job.rising >= 3 || (!voice && onsets.some((onset) => onset.time > job.after && onset.db > job.loudest - 40));
       if (wanted) { take = { from: time, last: time, peak: loud }; $("say").textContent = "Listening…"; }
       return;
     }
@@ -261,7 +263,7 @@
   function ask() {
     const { stage, list, at } = job, item = list[at];
     if (!item) { done(stage); return; }
-    job.busy = false; job.rising = 0; take = null;
+    job.busy = false; job.rising = 0; job.calm = false; take = null;
     job.after = Math.max(job.after, now() + 0.35);
     job.loudest = onsets.reduce((most, { db }) => Math.max(most, db), job.loudest);
     if (stage === "learn" && item.tune) job.base = baseNote();
