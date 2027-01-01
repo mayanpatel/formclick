@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Learn my instrument</title>
+  <meta name="claude:search" content="A test page that learns a voice, guitar or piano through the microphone. It asks for a few notes and chords in turn, then asks for some different ones and shows how many notes it gets right before and after. Dark page with gold highlights, chord diagrams and a keyboard.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-step="choose">
+  <main>
+    <div class="stage">
+      <section class="words">
+        <p id="progress" class="muted"></p>
+        <h1 id="title" aria-live="polite">Learn my instrument</h1>
+        <p id="say" aria-live="polite"></p>
+
+        <div class="only choose">
+          <div class="picks" id="kinds" role="group" aria-label="What you'll play"></div>
+          <div class="row"><button id="start" type="button" class="main">Start</button><button id="resume" type="button" hidden>Use the setup I saved</button></div>
+        </div>
+        <div class="only learn check">
+          <div class="row"><button id="hear" type="button" hidden>Hear it again</button><button id="redo" type="button">Redo last one</button><button id="skip" type="button">Skip this one</button><button id="quit" type="button">Stop</button></div>
+        </div>
+        <div class="only result">
+          <div class="scores" id="scores"></div>
+          <div class="row"><button class="free main" type="button">Play anything</button><button class="bass" type="button">Check with bass playing</button><button class="again" type="button">Check again</button><button class="restart" type="button">Start over</button></div>
+          <p class="muted">Your setup should matter most when the band plays through your speakers, so try that check too.</p>
+        </div>
+        <div class="only play"><p id="clock"></p><div class="row"><button id="done" type="button" class="main">Stop</button></div></div>
+        <div class="only heard"><div class="row"><button class="free" type="button">Play something else</button><button class="again" type="button">Check again</button><button class="restart" type="button">Start over</button></div></div>
+        <div class="meter" aria-hidden="true"><i id="level"></i></div>
+      </section>
+      <div id="picture" class="only learn check"></div>
+    </div>
+
+    <section class="only result" aria-label="Each one">
+      <div class="wide"><table><thead><tr><th>You played</th><th>App today</th><th>New, no setup</th><th>New, your setup</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <p class="muted" id="learned"></p>
+    </section>
+    <section class="only heard" aria-label="What it heard">
+      <div class="row"><button type="button" data-listen="mine">Play my recording</button><button type="button" data-listen="plain">Play “no setup”</button><button type="button" data-listen="mine-set">Play “your setup”</button></div>
+      <canvas id="roll"></canvas>
+      <p class="muted">Gold notes are in only one of the last two rows.</p>
+    </section>
+    <section class="only result heard">
+      <div class="row"><button id="save" type="button">Save my recording</button><p id="saved" class="muted">It has everything since you pressed Start, and stays on this device until you send it.</p></div>
+    </section>
+    <footer class="muted">Notes recognised with <a href="https://github.com/spotify/basic-pitch-ts">Basic Pitch</a> by Spotify and <a href="https://www.tensorflow.org/js">TensorFlow.js</a>, both <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>. Piano: <a href="https://archive.org/details/SalamanderGrandPianoV3">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, shortened. Bass: <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3</a> by Frank Wen, CC BY 3.0.</footer>
+  </main>
+  <script src="../../listening.js"></script>
+  <script src="../../note-model/notes.js"></script>
+  <script src="../../piano-samples.js"></script>
+  <script src="../../bass-samples.js"></script>
+  <script src="instrument.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
