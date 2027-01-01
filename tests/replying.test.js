@@ -31,6 +31,22 @@ for (const style of soloing.styles) for (const bars of [2, 4, 8]) for (const wan
   if (want !== "contrast" && !reply.wait) assert.deepEqual(solo.slice(0, 3).map(({ beat, part }) => `${beat}${part}`), ["0", "0&", "1&"], name);
 }
 
+// When their drums are known, the drummer plays the same ones back, and the hi-hat foot isn't taken for part of the idea.
+{
+  const fall = ["htom", "snare", "ltom", "kick"];
+  const colour = { htom: "mid", snare: "mid", ltom: "mid", kick: "low", pedal: "high" };
+  const played = [0, 1].flatMap((bar) => [...fall.map((drum, beat) => ({ at: bar * 4 + beat, drum })), ...[1.5, 3.5].map((beat) => ({ at: bar * 4 + beat, drum: "pedal" }))])
+    .map((hit) => ({ ...hit, level: 0.6, colour: colour[hit.drum], also: hit.drum === "kick" ? "crash" : undefined }));
+  const heard = hear(played, { bars: 2, bpm: 120 });
+  const reply = choose(heard, { want: "copy", random: () => 0.9 });
+  assert.deepEqual(reply.hits.map(({ drum }) => drum), fall);
+  assert.deepEqual(reply.bar.map(({ move }) => move), ["*", "-", "-", "-"], "a line for the others comes down the kit too");
+  const style = soloing.styles.find(({ instrument }) => instrument === "drums").id;
+  const solo = soloing.buildSolo({ style, bars: 4, bpm: 120, seed: 2, reply });
+  fall.forEach((drum, beat) => assert.ok(solo.some((note) => note.beat === beat && note.drum === drum), `${drum} on ${beat}`));
+  assert.ok(solo.some((note) => note.beat === 3 && note.drum === "crash"));
+}
+
 // Sung notes are followed: the reply's line goes up and down roughly as theirs did.
 {
   const tune = [50, 52, 55, 57];

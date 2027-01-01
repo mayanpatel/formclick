@@ -147,6 +147,7 @@ const trading = (() => {
     if (time !== undefined && hit.id) { sounding = { ...hit, heard, start: beat, most: turn.bars * per - heard.at }; heard.open = true; }
     unheard = false;
     changed("hit");
+    return heard;
   }
   // The player before you can still be ringing as you come in. Their last note, back through the microphone, isn't yours.
   function lastNoteOf(turn, beat, midi) {
@@ -341,6 +342,15 @@ const trading = (() => {
     changed("hit");
   }
 
+  // ---- Their own kit ----
+  // A hit counts as soon as it's heard. Which drum it was is known a moment later, if they've taught the app their kit.
+  let namer = null;
+  let struck = null; // the last drum named
+  function nameHit(hit, heard) {
+    if (heard) namer?.hit(hit, ({ name, drum, also, colour }) => { Object.assign(heard, { drum, also, colour }); struck = { name, time: hit.time }; changed("hit"); });
+  }
+  const drumNow = () => (struck && state.audioContext && state.audioContext.currentTime - struck.time < 0.7 ? struck.name : "");
+
   // ---- Microphone ----
   const TROUBLE = {
     MicrophoneDenied: "The microphone wasn't allowed. Allow the microphone for this site in your browser settings, then choose it again. Or try a demo instead.",
@@ -355,14 +365,16 @@ const trading = (() => {
     if (!audio || mic || options.listen !== "mic") return;
     const mine = ++opening;
     ears = isImproved() ? window.FormClickHearing.createHearing({ rate: audio.sampleRate, quick: false, onChange: () => { stale = true; } }) : null;
+    namer = options.voice === "drums" && globalThis.FormClickKit ? myKit.createNamer(audio.sampleRate) : null;
+    struck = null;
     following = null;
     begun = false;
     let delay = 0; // how long a sound takes to come round through the speaker and the microphone, as far as the browser knows
     try {
       const opened = await window.FormClickListening.openMicrophone(audio, {
-        onOnset: (hit) => heardHit({ ...hit, time: hit.time - delay }), onEnd: ({ id, time }) => noteEnded({ id, time: time - delay }),
+        onOnset: (hit) => nameHit(hit, heardHit({ ...hit, time: hit.time - delay })), onEnd: ({ id, time }) => noteEnded({ id, time: time - delay }),
         pitch: options.voice !== "drums", voice: options.voice === "voice",
-        detector: ears, onSound: (block, time) => { window.FormClickLastTurn.record(block, time); followTurn(block, time); }, onLevel: (value) => { level = Math.max(level * 0.8, Math.min(1, Math.sqrt(value * 2))); },
+        detector: ears, onSound: (block, time) => { window.FormClickLastTurn.record(block, time); namer?.sound(block, time); followTurn(block, time); }, onLevel: (value) => { level = Math.max(level * 0.8, Math.min(1, Math.sqrt(value * 2))); },
         onEnded: () => { mic = null; trouble = "The microphone stopped. Choose it again to carry on."; changed("listen"); }
       });
       if (mine !== opening || !state.isPlaying) { opened.stop(); return; }
@@ -390,6 +402,7 @@ const trading = (() => {
     level = 0;
     if (ears) noteCheck.end();
     ears = null;
+    namer = null;
     following = null;
   }
   function set(name, value) {
@@ -440,7 +453,7 @@ const trading = (() => {
   function clear() { log = new Map(); ready = new Map(); changed("song"); }
 
   const hearing = () => (sounding ? sounding.heard : null);
-  return { options, set, hearing, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn,
+  return { options, set, hearing, drumNow, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn,
     markBeat, now, tap, started, stopped, clear, log: () => log, level: () => (mic ? level : 0), trouble: () => trouble || (unheard ? "Nothing was heard on your turn. Try playing closer to the microphone." : ""), isExample,
     // The device can't keep up with improved recognition, so the base engine is worth suggesting.
     struggling: () => isImproved() && !keepTrying && noteCheck.state() === "slow", carryOn: () => { keepTrying = true; changed("options"); },

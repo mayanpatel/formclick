@@ -83,11 +83,20 @@ node --test tests/*.test.js
 
 `experiments/note-model/` records you once and shows what two listening engines heard, one above the other: the base engine, and improved note recognition. You can also trade with Piano 1 using either. It uses the app's own files.
 
-`experiments/learn-my-kit/` asks for each drum and cymbal, learns how they sound, and compares its naming with the app's. It can also record a minute of swing. `kit.js` does the naming. It uses the app's own listening.
+`experiments/learn-my-kit/` asks for each drum and cymbal, learns how they sound, and compares its naming with the app's. It can also record a minute of swing. It uses the app's own listening and `kit.js`, and saves the kit in the same place as the app.
 
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.14: Learn my kit
+
+- In the Trade panel, with the microphone and Drums chosen, "Learn my kit" asks for each drum and cymbal twice. From then on the app knows which one you hit, and not only whether it was low, middle or high.
+- It works for any kit. You choose which drums you have, with a middle tom and a second crash as extras, and can skip any. What it learns is numbers, not sound, and stays on the device. You can teach one drum again, or forget the kit.
+- The drummer answers on the same drums. Piano, sax and bass follow your line round the kit, from bass drum and low tom up to cymbals. The hi-hat foot counts as time, not as part of your idea. The chart draws each drum at its own height.
+- In steady time a ride can pass for a crash. So a crash only counts while trading if it's at least 4 dB louder than the cymbals around it.
+- Without a saved kit, nothing changes.
+- `kit.js` compares hits with what was learned, and `my-kit.js` holds the setup. Its one sensitivity setting was chosen on 12 electronic kits from the [E-GMD dataset](https://magenta.tensorflow.org/datasets/e-gmd) (Google Magenta, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Two swing performances on those kits gave the right kind of drum 89% of the time, against 75% without a learned kit. None of the dataset is in the app.
 
 ### v3.13.1: Bass drum hits no longer go missing
 
