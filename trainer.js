@@ -4,7 +4,7 @@ const rhythmTrainer = (() => {
   "use strict";
   const page = document.getElementById("rhythm");
   const root = page.firstElementChild.attachShadow({ mode: "open" });
-  root.innerHTML = `<link rel="stylesheet" href="trainer.css?v=3.17.1">
+  root.innerHTML = `<link rel="stylesheet" href="trainer.css?v=3.17">
   <div id="app" data-mode="table" data-step="ready">
   <header><button id="leave" type="button"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M8 2 4 6 8 10"/></svg><span id="leave-to"></span></button>
     <div class="modes" role="group" aria-label="Mode"><button id="table" type="button">Table of time</button><button id="rudiments" type="button">Rudiments</button></div></header>
