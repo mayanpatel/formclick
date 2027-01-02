@@ -6,7 +6,7 @@ FormClick is a form-aware metronome prototype for jazz drummers. The app is inte
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords. A new player starts on All of Me with both of them on. The space bar plays and stops.
 
-- **Player bar:** song title with its key, which opens a menu, or your place in the song while it plays. Form, Time and Loop are under the title. Then Tempo (with the click settings), Jam, Drills, Edit and Mixer, and a beat strip. One shelf opens at a time, and stays open next time if you leave it open.
+- **Player bar:** song title with its key, which opens a menu, or your place in the song while it plays. Form, Time and Loop are under the title. Then Tempo (with the click settings), Jam, Drills and Mixer, and a beat strip. Only one of Tempo, Mixer and the Jam panel is open at a time, and it's still open next time if you leave it open.
 - **Songs:** 50 built-in standards, search by title or composer, your own saved songs, and songs imported from a chart file on your device.
 - **Bass:** Roots (whole or quarter notes) or a Walking line built from the chords, played with recorded bass notes.
 - **Piano:** Auto comping or Held chords, played with recorded piano notes.
@@ -15,7 +15,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Key:** tap the key to move a song to any of the 12 keys, and back. The chart, bass, piano and solos move together, and each song remembers its key. Show chords for Bb or Eb instruments writes the chart in the player's own key while the band stays where it is.
 - **Your own song:** choose Custom, pick its key, and chord editing opens on bar 1.
 - **Edit chords:** in the key menu, or hold a bar. Up to four chords in a bar, picked by root, type and extension.
-- **Phrases:** a melody map, from the Bell setting, the Edit button, or by holding a bar. Mark where each phrase starts and ends to colour the bars and hear a sound at each point.
+- **Phrases:** a melody map, from the Bell setting, or by holding a bar. Mark where each phrase starts and ends to colour the bars and hear a sound at each point.
 - **Click and bell:** quarters, 2 & 4, beat 1 or off; count-in; a bell every 1, 2, 3, 4, 8 or 16 bars, at the top of each chorus, or at the start and end of every marked phrase. A small bell marks the bars where it sounds.
 - **Practice tools:** click gaps and section loop.
 - **Jam:** tap Jam and switch it on to play with the band to a plan. The panel has three sections, one open at a time: Listening (microphone or taps), Plan and Band (who plays, their styles and how they reply). The switch is also above the chart when the panel is closed. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and your last turn stays in the page's memory.
@@ -96,11 +96,13 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 ### v3.22: Change a song's key
 
-- The key beside the song's name opens a menu: 12 keys, back to the original, and Edit chords, which is no longer under the Edit button. A gold dot there means the song isn't saved.
+- The key beside the song's name opens a menu: 12 keys, back to the original, and Edit chords. A gold dot there means the song isn't saved.
 - Show chords for Concert, Bb or Eb instruments is remembered for every song. Chords are always edited in the band's key.
 - Phrase start & end is always in the Bell list. With no phrases marked, choosing it opens phrase marking. After that, Edit phrases is below it.
 - Hold a bar, or right-click it, to change its chord or start a phrase there. This works while a song plays too.
 - A new Custom song asks for its key, then opens chord editing.
+- The Edit button is gone. Done and Save song stay above the chart while you edit, Save song is also at the top of Songs, and your own songs there have a bin to delete them.
+- Opening Tempo or Mixer closes the Jam panel, and the other way round. Jam itself stays on.
 - `keys.js` moves chords and roots between keys. `chart-menus.js` has the two menus.
 
 ### v3.21: One Jam panel

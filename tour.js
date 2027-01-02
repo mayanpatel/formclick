@@ -146,7 +146,7 @@
           whole: true,
           enter() { this.looked = false; },
           at() {
-            if (state.isEditing && state.editTab !== "chords") return [els.editToggle, "Tap Done"];
+            if (state.isEditing && state.editTab !== "chords") return [els.editDone, "Tap Done"];
             if (!state.isEditing && !$("key-menu").hidden) return [document.querySelector(".key-edit"), "Tap Edit chords"];
             if (!state.isEditing) return [$("key-button"), "Tap the key, beside the song name"];
             if (state.selectedBarIndex === null) return [state.barCells[0], "Tap bar 1 to see its chord"];
@@ -201,8 +201,10 @@
           why: "A phrase is one sentence of the melody. Each gets a colour, and a sound at its start and end.",
           edits: true,
           at: () => {
-            if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
-            if (state.editTab !== "cues") return [els.editToggle, "Tap Done"];
+            if (!state.isEditing && !isOpen("tempo")) return [fold("tempo"), "Tap the tempo to find Bell"];
+            if (!state.isEditing && !els.editPhrases.hidden) return [els.editPhrases, "Tap Edit phrases"];
+            if (!state.isEditing) return [els.cueInterval.closest(".chip"), "Tap Bell and choose Phrase start & end"];
+            if (state.editTab !== "cues") return [els.editDone, "Tap Done"];
             const phrases = getCuePhrases();
             // The first phrase is four whole bars. The second is taken to its third bar, then cut to one beat there.
             if (state.cueFrom !== null) {
@@ -236,7 +238,8 @@
           edits: true,
           at: () => {
             if ($("save-dialog").open) return [$("save-dialog"), "Tap Save song"];
-            if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
+            if ($("library").open) return [$("library-now"), "Tap Save song"];
+            if (!state.isEditing) return [$("song-button"), "Tap the song name"];
             return [$("open-save"), "Tap Save song"];
           },
           done: () => isLocalSongKey(state.songPresetKey) && !hasUnsavedChanges() && !$("save-dialog").open
@@ -244,7 +247,7 @@
         start("Sing along. Play the melody's rhythm on your snare, and stop when each phrase stops."),
         live(mixer("Bell", false, "Mute the Bell", "When you start and stop with the colours, mute the sounds. Keep singing, so the melody leads you."))
       ],
-      end: ["Can the band follow you?", "Yes, if someone could name the tune from your drumming alone. Tap Edit to mark the rest of it."]
+      end: ["Can the band follow you?", "Yes, if someone could name the tune from your drumming alone. Hold a bar to mark the rest of it."]
     },
     {
       title: "Trade with a band",

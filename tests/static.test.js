@@ -16,7 +16,7 @@ idSelectors.forEach((id) => {
   assert.ok(ids.includes(id), `Missing HTML element for #${id}`);
 });
 
-["song-editor-title", "song-editor-key", "song-editor-form", "song-editor-sections", "use-song-draft", "save-song", "delete-song"].forEach((id) => {
+["song-editor-title", "song-editor-key", "song-editor-form", "song-editor-sections", "use-song-draft", "save-song", "library-now", "edit-done"].forEach((id) => {
   assert.ok(ids.includes(id), `Missing Song editor control #${id}`);
 });
 

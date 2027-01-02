@@ -153,8 +153,8 @@
     bringEditorUp();
   }
   function bringEditorUp() {
-    const top = els.editBar.getBoundingClientRect().top - document.querySelector(".status-band").getBoundingClientRect().bottom;
-    if (top < 0 || els.editBar.getBoundingClientRect().bottom > window.innerHeight) els.editBar.scrollIntoView({ block: "center" });
+    const top = els.editHead.getBoundingClientRect().top - document.querySelector(".status-band").getBoundingClientRect().bottom;
+    if (top < 0 || els.editBar.getBoundingClientRect().bottom > window.innerHeight) els.editHead.scrollIntoView({ block: "center" });
   }
   button.addEventListener("click", () => {
     if (!button.dataset.key) { editChords(); return; } // a saved song without a key has only its chords to change

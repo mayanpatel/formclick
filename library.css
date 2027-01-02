@@ -18,7 +18,7 @@ body.is-playing .bar-cell.is-current .is-sounding { border-radius: 4px; backgrou
 
 /* Song library */
 .library { width: min(680px, calc(100vw - 48px)); height: min(820px, calc(100dvh - 64px)); max-width: none; max-height: none; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6); }
-.library[open] { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 12px; }
+.library[open] { display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; gap: 12px; }
 .library::backdrop { background: rgba(0, 0, 0, 0.66); }
 .library-head { display: flex; align-items: center; justify-content: space-between; }
 .library-head h2 { font-size: 1.5rem; }
@@ -38,6 +38,15 @@ body.is-playing .bar-cell.is-current .is-sounding { border-radius: 4px; backgrou
 .library-words span { color: var(--muted); font-size: 0.86rem; }
 .library-tag { flex: none; padding: 4px 8px; border: 1px solid rgba(81, 184, 151, 0.48); border-radius: 6px; color: var(--green); font-size: 0.78rem; font-weight: 800; }
 .library-tag.is-form { border-color: var(--line); color: var(--muted); }
+.library-own { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.library-own .library-row { min-width: 0; flex: 1; border-bottom: 0; }
+.library-bin { width: 48px; flex: none; border: 0; background: transparent; color: var(--muted); }
+.library-own.is-asking { min-height: 62px; align-items: center; gap: 8px; padding: 0 10px; }
+.library-own.is-asking button { min-height: 44px; }
+.library-ask { min-width: 0; flex: 1; }
+.library-now { display: flex; align-items: center; gap: 12px; }
+.library-now .library-words { flex: 1; }
+.library-now button { flex: none; min-height: 44px; }
 .library-more { width: 100%; margin: 10px 0; }
 .library-empty { padding: 28px 10px; margin: 0; color: var(--muted); }
 .library-import { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
@@ -110,10 +119,13 @@ body.is-playing .bar-cell.is-current .is-sounding { border-radius: 4px; backgrou
 
 /* Practice tools sit under Click, Count-in and Cue */
 
-/* Edit button, and the line that says what to do next */
+/* While editing: its name, Save and Done stay in view, over the line that says what to do next */
 html { overflow-anchor: none; }
-.edit-toggle { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: var(--radius); font-size: 0.88rem; font-weight: 800; }
-.edit-toggle[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: #0d1512; }
+.edit-head { position: sticky; z-index: 6; top: 0; display: flex; align-items: center; gap: 10px; margin-inline: -4px; padding: 8px 4px; background: #111111; }
+.is-playing .edit-head { top: var(--band, 0); }
+.edit-head .edit-name { flex: 1; }
+.edit-head button { flex: none; min-height: 44px; padding: 0 14px; }
+.edit-done { border-color: var(--green); background: var(--green); color: #0d1512; font-weight: 600; }
 .edit-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; }
 .edit-bar p { margin: 0; color: var(--muted); font-size: 0.95rem; }
 .edit-bar.is-waiting p { color: var(--gold); font-weight: 800; }
@@ -163,7 +175,6 @@ body.is-playing .form-grid .bar-cell.is-selected-edit:not(.is-current) .bar-root
 .save-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .save-actions .is-main { border-color: var(--gold); color: var(--gold); }
 
-@media (max-width: 880px) { .edit-toggle { min-height: 44px; } }
 @media (min-width: 561px) and (max-width: 880px) {
   .form-header { position: relative; }
   .form-header > div:first-child { padding-right: 120px; }
@@ -182,7 +193,6 @@ body.is-playing .form-grid .bar-cell.is-selected-edit:not(.is-current) .bar-root
 
   .form-header { position: relative; }
   .form-header > div:first-child { padding-right: 104px; }
-  .edit-toggle { position: absolute; top: 0; right: 0; }
   .form-meta { gap: 6px; }
   .form-meta > .phrase-chip, .form-meta > .state-chip, .form-meta > .compact-button { order: 1; }
   .bass-choice { flex: 1 1 auto; }
@@ -206,13 +216,12 @@ body.is-playing .form-grid .bar-cell.is-selected-edit:not(.is-current) .bar-root
 }
 
 /* Melody cues, inside Edit */
-[hidden].play-cues, [hidden].edit-more-row { display: none; }
+[hidden].play-cues { display: none; }
 .edit-name { min-height: 44px; margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 44px; }
 .edit-line { display: flex; flex: 1 0 100%; align-items: center; gap: 12px; min-height: 44px; }
 .edit-line p { flex: 1 1 auto; min-width: 0; }
 .play-cues { display: flex; flex: none; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; }
 .play-cues input { width: 20px; height: 20px; accent-color: var(--gold); }
-.edit-more-row { display: flex; flex: 1; justify-content: space-between; }
 .cue-editor .secondary-button { min-height: 44px; }
 .pick-row button:disabled { opacity: 0.35; }
 
@@ -243,7 +252,6 @@ body:not(.is-playing) .form-grid.is-editing .bar-cell.has-cue.is-current:not(.is
 .edit-bar.is-waiting .cue-note { color: var(--text); font-weight: 400; }
 .edit-bar .cue-note[hidden] { display: none; }
 
-.save-group { display: flex; align-items: center; gap: 10px; }
 .unsaved-mark, .state-chip.unsaved-mark { color: var(--gold); font-size: 0.82rem; font-weight: 800; white-space: nowrap; }
 .unsaved-mark[hidden] { display: none; }
 

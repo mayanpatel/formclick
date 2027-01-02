@@ -217,7 +217,8 @@ const els = {
   formName: document.querySelector("#form-name"),
   phraseStatus: document.querySelector("#phrase-status"),
   formGrid: document.querySelector("#form-grid"),
-  editToggle: document.querySelector("#edit-toggle"),
+  editHead: document.querySelector("#edit-head"),
+  editDone: document.querySelector("#edit-done"),
   editBar: document.querySelector("#edit-bar"),
   editHint: document.querySelector("#edit-hint"),
   editMore: document.querySelector("#edit-more"),
@@ -235,8 +236,7 @@ const els = {
   songEditorHint: document.querySelector("#song-editor-hint"),
   songEditorStatus: document.querySelector("#song-editor-status"),
   useSongDraft: document.querySelector("#use-song-draft"),
-  saveSong: document.querySelector("#save-song"),
-  deleteSong: document.querySelector("#delete-song")
+  saveSong: document.querySelector("#save-song")
 };
 
 const state = {
@@ -2009,11 +2009,10 @@ function showEditHint(message = "") {
   els.cueBack.textContent = state.cueUndo ? "Undo" : "Cancel";
 }
 
-// Chords are edited from the key menu, phrases from the Bell setting and the Edit button, and both by holding a bar.
+// Chords are edited from the key menu, phrases from the Bell setting, and both by holding a bar.
 function setEditing(on, tab = "cues") {
   state.isEditing = on;
-  els.editToggle.setAttribute("aria-pressed", String(on));
-  document.querySelector("#edit-toggle-label").textContent = on ? "Done" : "Edit";
+  els.editHead.hidden = !on;
   els.editBar.hidden = !on;
   els.editMore.hidden = !on;
   els.formGrid.classList.toggle("is-editing", on);
@@ -2054,7 +2053,7 @@ function placeBarEditor() {
 function keepInView(cell, topBefore, editor) {
   window.scrollBy(0, cell.getBoundingClientRect().top - topBefore);
   const below = editor.getBoundingClientRect().bottom + 12 - window.innerHeight;
-  const above = cell.getBoundingClientRect().top - document.querySelector(".status-band").getBoundingClientRect().height - 12;
+  const above = cell.getBoundingClientRect().top - document.querySelector(".status-band").getBoundingClientRect().height - els.editHead.offsetHeight - 12;
   if (above < 0 || below > 0) {
     window.scrollBy(0, above < 0 ? above : Math.min(below, above));
   }
@@ -2202,7 +2201,7 @@ function openSaveDialog() {
 }
 
 function bindBarEditor() {
-  els.editToggle.addEventListener("click", () => setEditing(!state.isEditing));
+  els.editDone.addEventListener("click", () => setEditing(false));
   els.formGrid.addEventListener("click", (event) => {
     const cell = event.target.closest(".bar-cell");
     if (!state.isEditing || !cell) {
@@ -3251,7 +3250,6 @@ function renderSongEditorFormOptions() {
 
 function syncSongEditorState(status) {
   const isSavedSong = isLocalSongKey(state.songPresetKey);
-  els.deleteSong.hidden = !isSavedSong;
   els.saveSong.textContent = isSavedSong ? "Update song" : "Save song";
   els.openSave.textContent = els.saveSong.textContent;
   els.songEditorStatus.textContent = status || (isSavedSong ? "Saved" : state.songPresetKey ? "Built-in" : "New");
@@ -3411,8 +3409,8 @@ function saveLocalSong() {
   setRuntimeStatus(`Saved song ${title}`);
 }
 
-function deleteLocalSong() {
-  const songKey = state.songPresetKey;
+// Deleting the song on screen leaves its chords there, as a song that isn't saved.
+function deleteLocalSong(songKey = state.songPresetKey) {
   if (!isLocalSongKey(songKey)) {
     return;
   }
@@ -3423,6 +3421,12 @@ function deleteLocalSong() {
   delete localSongs[songKey];
   writeStorage(storageKeys.localSongs, localSongs);
   refreshSongPresetMap();
+  if (songKey !== state.songPresetKey) {
+    delete state.phraseMaps[songKey];
+    renderSongPresetOptions();
+    persistAppState();
+    return;
+  }
   const phrases = getCuePhrases();
   delete state.phraseMaps[songKey];
   state.customKey = window.FormClickKeys.readKey(els.songEditorKey.value)?.name || "";
@@ -3658,7 +3662,6 @@ function bindEvents() {
   els.openSave.addEventListener("click", openSaveDialog);
   document.querySelector("#save-cancel").addEventListener("click", () => els.saveDialog.close());
   bindBarEditor();
-  els.deleteSong.addEventListener("click", deleteLocalSong);
   els.clearCurrentSong.addEventListener("click", () => {
     clearCurrentSong();
     window.dispatchEvent(new Event("formclick-new-song"));

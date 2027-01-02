@@ -90,6 +90,7 @@
   const shelfKey = "formclick-shelf-v1";
   folds.forEach((fold) => fold.addEventListener("click", () => {
     const opening = fold.getAttribute("aria-expanded") !== "true";
+    if (opening) window.dispatchEvent(new CustomEvent("formclick-opening", { detail: "shelf" }));
     writeStorage(shelfKey, opening ? fold.dataset.fold : "");
     folds.forEach((other) => {
       const open = opening && other === fold;
@@ -97,6 +98,11 @@
       $(other.getAttribute("aria-controls")).dataset.open = open ? "true" : opening ? "gone" : "false";
     });
   }));
+
+  // The Jam panel, in trade-ui.js, counts as one of them.
+  window.addEventListener("formclick-opening", ({ detail }) => {
+    if (detail === "jam") folds.find((fold) => fold.getAttribute("aria-expanded") === "true")?.click();
+  });
 
   // A shelf left open is still open next time.
   const kept = readStorage(shelfKey, "");
@@ -346,7 +352,6 @@
     const buttons = document.querySelector(".bar-buttons");
     if (narrow.matches) document.querySelector(".control-layout").prepend(buttons);
     else $("beat-strip").before(buttons);
-    buttons.querySelector(".mixer-fold").before(els.editToggle);
   }
   // On a phone an open shelf would push the chart being edited off the screen.
   window.addEventListener("formclick-editing", () => {
