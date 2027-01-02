@@ -163,7 +163,7 @@
       sub: "Stop speeding up or slowing down without the click.",
       mini: ["", "", "out", "out", "", "", "out", "out"],
       band: false,
-      quiet: true, // no cues and no song to choose, just the click in 4/4
+      quiet: true, // no bell and no song to choose, just the click in 4/4
       steps: [
         tempo(80, "Start slow enough to play evenly. Speed comes later."),
         menu("click-mode", "Click", "Quarters", ["quarter"], "You'll hear every beat, so you know exactly where the click comes back."),
@@ -180,11 +180,11 @@
       band: false,
       steps: [
         song("The Days of Wine and Roses", "One chorus, once through the whole tune, is 32 bars. You'll build up to playing all of it."),
-        menu("cue-interval", "Cues", "1 bar", ["1"], "You'll hear a sound at the start of every bar. One bar is your first phrase length."),
-        start("Solo one bar at a time. Start a new idea on each sound."),
-        live(menu("cue-interval", "Cues", "2 bars", ["2"], "When one bar feels natural, try two. Start on one sound and finish as the next arrives."))
+        menu("cue-interval", "Bell", "Every bar", ["1"], "You'll hear a bell at the start of every bar. One bar is your first phrase length."),
+        start("Solo one bar at a time. Start a new idea on each bell."),
+        live(menu("cue-interval", "Bell", "Every 2 bars", ["2"], "When one bar feels natural, try two. Start on one bell and finish as the next arrives."))
       ],
-      end: ["Keep making it longer", "Next try 4 bars, then 8, then Chorus, which sounds only at the start of all 32. Move up when you stop counting."]
+      end: ["Keep making it longer", "Next try 4 bars, then 8, then Top of chorus, which rings only at the start of all 32. Move up when you stop counting."]
     },
     {
       title: "Map the melody",
@@ -199,7 +199,7 @@
           edits: true,
           at: () => {
             if (!state.isEditing) return [els.editToggle, "Tap Edit, the pencil"];
-            if (state.editTab !== "cues") return [document.querySelector('[data-edit-tab="cues"]'), "Tap Cues"];
+            if (state.editTab !== "cues") return [document.querySelector('[data-edit-tab="cues"]'), "Tap Phrases"];
             const phrases = getCuePhrases();
             // The first phrase is four whole bars. The second is taken to its third bar, then cut to one beat there.
             if (state.cueFrom !== null) {
@@ -239,9 +239,9 @@
           done: () => isLocalSongKey(state.songPresetKey) && !hasUnsavedChanges() && !$("save-dialog").open
         },
         start("Sing along. Play the melody's rhythm on your snare, and stop when each phrase stops."),
-        live(mixer("Cues", false, "Mute the Cues", "When you start and stop with the colours, mute the sounds. Keep singing, so the melody leads you."))
+        live(mixer("Bell", false, "Mute the Bell", "When you start and stop with the colours, mute the sounds. Keep singing, so the melody leads you."))
       ],
-      end: ["Can the band follow you?", "Yes, if someone could name the tune from your drumming alone. Use Edit, Cues to mark the rest of it."]
+      end: ["Can the band follow you?", "Yes, if someone could name the tune from your drumming alone. Use Edit, Phrases to mark the rest of it."]
     },
     {
       title: "Trade with a band",
@@ -393,7 +393,7 @@
     choose(els.cueInterval, item.quiet ? "off" : item.map && hasMap ? "map" : "8");
     if (item.quiet) choose(els.timeSignature, "4");
     setSound("Click", true);
-    setSound("Cues", true);
+    setSound("Bell", true);
     window.scrollTo(0, 0);
     path = item;
     path.bandReady = false;

@@ -80,7 +80,6 @@
 .player .bar-cell .who { position: absolute; top: 5px; right: 7px; z-index: 1; color: var(--muted); font-size: 0.75rem; font-weight: 500; line-height: 1.3; }
 .player .bar-cell .who.mine { color: #a9c8ee; }
 .player .bar-cell.is-current :is(.who, .who.mine) { color: #17130a; }
-.player .bar-cell.has-dot::after { display: none; }
 .player .bar-cell .trace { position: absolute; right: 8px; bottom: 13px; left: 7px; height: 34%; }
 .player .bar-cell.is-current .trace i { background: #17130a; }
 .player .bar-cell .bar-number { position: absolute; top: 5px; left: 8px; font-size: 0.75rem !important; line-height: 1.3; }
@@ -121,7 +120,7 @@
   .turn-chip { min-width: 76px; padding: 6px 8px; font-size: 0.9375rem; }
   .trade-row .trouble, .trade-row .slow-note { order: 1; }
   .player .form-grid .bar-cell { min-height: 58px; }
-  .player .form-grid .bar-root-label { margin-top: 14px; }
+  .player .form-grid .bar-root-label { margin-top: 17px; }
   .player .bar-cell .trace { right: 6px; bottom: 9px; left: 5px; height: 11px; }
   .player .bar-cell .trace i { height: 3px; }
   .player .bar-cell .trace i:is(.mine, .hit), .player .bar-cell .trace i:is(.mine, .hit).loud { width: 4px; height: 4px; }
@@ -131,7 +130,7 @@
   .last-turn { padding: 10px 12px; }
   .last-turn div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .page .last-turn button { min-height: 52px; padding: 4px 6px; font-size: 0.875rem; line-height: 1.25; }
-  .player .bar-cell .bar-number { left: 6px; }
+  .player .bar-cell .bar-number { top: 3px; left: 6px; }
   .player .section-label { right: calc(75% + 6px); left: auto; }
 }
 
