@@ -1,4 +1,4 @@
-const cacheName = "formclick-v52";
+const cacheName = "formclick-v54";
 // Addresses must match index.html exactly, including ?v=, or the first offline load fails.
 // tests/static.test.js checks this.
 const appFiles = [
@@ -7,7 +7,7 @@ const appFiles = [
   "./styles.css?v=3.13",
   "./library.css?v=3.16",
   "./player.css?v=3.19",
-  "./trade.css?v=3.19",
+  "./trade.css?v=3.21",
   "./tour.css?v=3.13",
   "./bass-samples.js?v=3.16",
   "./piano-samples.js?v=3.13",
@@ -26,20 +26,20 @@ const appFiles = [
   "./last-turn.js?v=3.14",
   "./hearing.js?v=3.13",
   "./note-check.js?v=3.13",
-  "./runs.js?v=3.18",
-  "./trading.js?v=3.18",
+  "./runs.js?v=3.21",
+  "./trading.js?v=3.21",
   "./kit.js?v=3.14",
   "./kit-view.js?v=3.15",
   "./my-kit.js?v=3.17",
   "./app.js?v=3.19",
   "./library-ui.js?v=3.16",
   "./player.js?v=3.19",
-  "./run-ui.js?v=3.18",
-  "./trade-ui.js?v=3.19",
+  "./run-ui.js?v=3.21",
+  "./trade-ui.js?v=3.21",
   "./trainer.css?v=3.17",
   "./trainer-timing.js?v=3.17",
   "./trainer.js?v=3.17.1",
-  "./tour.js?v=3.19",
+  "./tour.js?v=3.21",
   "./inter.woff2",
   "./manifest.webmanifest",
   "./icon.svg",

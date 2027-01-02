@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="styles.css?v=3.13">
     <link rel="stylesheet" href="library.css?v=3.16">
     <link rel="stylesheet" href="player.css?v=3.19">
-    <link rel="stylesheet" href="trade.css?v=3.19">
+    <link rel="stylesheet" href="trade.css?v=3.21">
     <link rel="stylesheet" href="tour.css?v=3.13">
   </head>
   <body class="page player loading">
@@ -39,7 +39,7 @@
             </select></label><label class="chip song-bit loop-bit"><span class="sr-only">Loop</span><span class="sr-only" data-said="section-loop" aria-hidden="true"><span></span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.500 17 5.500 14 8.500M3 9.500V8a2.500 2.500 0 0 1 2.500-2.500H17M6 17.500 3 14.500 6 11.500M17 10.500V12a2.500 2.500 0 0 1-2.500 2.500H3"/></svg><span id="loop-badge" class="loop-badge" aria-hidden="true" hidden></span><select id="section-loop">
                 <option value="off" selected>Off</option>
               </select></label></div></div>
-        <div class="bar-buttons"><button class="fold tempo-fold" type="button" data-fold="tempo" aria-expanded="false" aria-controls="tempo-panel"><span class="tempo-said"><span><strong data-bpm>140</strong> <span class="unit">BPM</span></span><span id="click-said" class="click-said"></span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button id="trade-button" class="fold trade-button" type="button" aria-expanded="false">Jam</button><button id="rhythm-button" class="fold trade-button" type="button" aria-haspopup="dialog">Rhythm</button><button class="fold mixer-fold" type="button" data-fold="mixer" aria-expanded="false" aria-controls="mixer-panel"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 3v6M4.500 13v4M10 3v2M10 9v8M15.500 3v8M15.500 15v2M2.500 11h4M8 7h4M13.500 13h4"/></svg><span class="fold-name">Mixer</span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></div>
+        <div class="bar-buttons"><button class="fold tempo-fold" type="button" data-fold="tempo" aria-expanded="false" aria-controls="tempo-panel"><span class="tempo-said"><span><strong data-bpm>140</strong> <span class="unit">BPM</span></span><span id="click-said" class="click-said"></span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button id="trade-button" class="fold trade-button" type="button" aria-expanded="false">Jam</button><button id="rhythm-button" class="fold trade-button" type="button" aria-haspopup="dialog">Drills</button><button class="fold mixer-fold" type="button" data-fold="mixer" aria-expanded="false" aria-controls="mixer-panel"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 3v6M4.500 13v4M10 3v2M10 9v8M15.500 3v8M15.500 15v2M2.500 11h4M8 7h4M13.500 13h4"/></svg><span class="fold-name">Mixer</span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></div>
         <div id="beat-strip" class="beat-strip" aria-hidden="true"></div>
       </section>
       <section class="control-layout" aria-label="Metronome controls">
@@ -198,7 +198,7 @@
       <input id="library-file" type="file" hidden>
     </dialog>
 
-    <dialog id="rhythm" class="rhythm" aria-label="Rhythm trainer"><div></div></dialog>
+    <dialog id="rhythm" class="rhythm" aria-label="Drills"><div></div></dialog>
 
     <dialog id="format-dialog" class="library format-dialog" aria-labelledby="format-title">
       <div class="library-head">
@@ -285,19 +285,19 @@
     <script src="last-turn.js?v=3.14"></script>
     <script src="hearing.js?v=3.13"></script>
     <script src="note-check.js?v=3.13"></script>
-    <script src="runs.js?v=3.18"></script>
-    <script src="trading.js?v=3.18"></script>
+    <script src="runs.js?v=3.21"></script>
+    <script src="trading.js?v=3.21"></script>
     <script src="kit.js?v=3.14"></script>
     <script src="kit-view.js?v=3.15"></script>
     <script src="my-kit.js?v=3.17"></script>
     <script src="app.js?v=3.19"></script>
     <script src="library-ui.js?v=3.16"></script>
     <script src="player.js?v=3.19"></script>
-    <script src="run-ui.js?v=3.18"></script>
-    <script src="trade-ui.js?v=3.19"></script>
+    <script src="run-ui.js?v=3.21"></script>
+    <script src="trade-ui.js?v=3.21"></script>
     <script src="trainer-timing.js?v=3.17"></script>
     <script src="trainer.js?v=3.17.1"></script>
-    <script src="tour.js?v=3.19"></script>
+    <script src="tour.js?v=3.21"></script>
     <script>document.body.classList.remove("loading");</script>
     <script async fetchpriority="low" src="bass-samples.js?v=3.16"></script>
     <script async fetchpriority="low" src="piano-samples.js?v=3.13"></script>

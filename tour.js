@@ -68,7 +68,9 @@
   // Something in the trade panel, which opens over the chart on narrower screens.
   const inPanel = (selector, title) => {
     const node = document.querySelector(selector);
-    return node.offsetParent ? [node, title] : [$("trade-button"), "Tap Jam"];
+    if (node.offsetParent) return [node, title];
+    const shelf = node.closest(".shelf")?.querySelector(".shelf-top"); // its section can be closed
+    return shelf?.offsetParent ? [shelf, `Open ${shelf.querySelector("b").textContent}`] : [$("trade-button"), "Tap Jam"];
   };
 
   // The tempo has to rest on the number, so a slider dragged past it doesn't count.
@@ -170,8 +172,8 @@
         menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "The click plays two bars, then goes silent for two."),
         start("Play a paradiddle: right left right right, left right left left. Play two even notes per click, and keep going when it goes silent.")
       ],
-      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off. To see how close each hit was, test it in Rhythm."],
-      after: ["Test it in Rhythm", () => { rhythmTrainer.open({ mode: "rudiments", rudiments: "para", bpm: Math.max(40, Math.min(140, Math.round(state.bpm / 2))) }); }] // four notes to a beat there, two here
+      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off. To see how close each hit was, test it in Drills."],
+      after: ["Test it in Drills", () => { rhythmTrainer.open({ mode: "rudiments", rudiments: "para", bpm: Math.max(40, Math.min(140, Math.round(state.bpm / 2))) }); }] // four notes to a beat there, two here
     },
     {
       title: "Improve your phrasing",
@@ -253,8 +255,8 @@
         song("Blue Monk", "This is a blues. It's only 12 bars long, so it's a good first tune for trading solos."),
         {
           why: "Piano 1 solos for four bars, then the band stops for your four, even the click.",
-          at: () => inPanel(".trade-switch", "Turn Jam on"),
-          done: () => els.practiceMode.value === "trade4"
+          at: () => inPanel(".trade-panel .trade-switch", "Turn Jam on"),
+          done: () => trading.on()
         },
         {
           why: "This is how the piano hears you. The demos in this list are only for trying it without an instrument.",
@@ -289,7 +291,7 @@
           done: () => window.FormClickLastTurn.playing() === "heard"
         })
       ],
-      end: ["Did the piano pick up your idea?", "Set How they reply to Copy me, under How they play in Jam, to hear it most clearly. When four bars feel easy, try Chorus."]
+      end: ["Did the piano pick up your idea?", "In Jam, open Band and set Reply by to Copying me, to hear it most clearly. When four bars feel easy, try Chorus."]
     }
   ];
 
@@ -423,7 +425,7 @@
       setSound("Piano", path.band);
       setSound("Drums", path.band && Boolean(before.controls?.drumsEnabled)); // only if the player had them on
       const [partner, style] = path.partner || ["band"];
-      els.tradeWith.value = partner;
+      if (path.partner) window.FormClickRuns.store().lend({ id: "trade", name: "Trade", end: "round", parts: [{ kind: "trade", bars: 4, who: partner, times: 1 }] });
       if (style) trading.set("styles", { ...trading.options.styles, [partner]: style });
     }
     if (state.isEditing && !step.edits) setEditing(false);
@@ -524,6 +526,7 @@
       button("Keep these", stopTour, "is-main"),
       button("Put mine back", () => {
         if (state.isPlaying) stopMetronome();
+        window.FormClickRuns.store().lend(null);
         applyPracticeSnapshot(before);
         Object.entries(beforeTrade).forEach(([name, value]) => trading.set(name, value));
         renderActiveSummaries();
@@ -537,6 +540,7 @@
   function stopTour() {
     cancelAnimationFrame(frame);
     if (!path) return;
+    window.FormClickRuns.store().keepLent(trading.songKey());
     if (state.isEditing && mode !== "listening") setEditing(false);
     path = null;
     mode = "";

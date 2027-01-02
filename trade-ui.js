@@ -1,4 +1,4 @@
-// Jam, which is trading with the band or playing a run: its button, the panel, and what was played drawn on the chart. trading.js decides the turns.
+// Jam, which is playing with the band to a plan: its button and switch, the panel, and what was played drawn on the chart. trading.js decides the turns.
 (() => {
   const make = (tag, props = {}, ...kids) => {
     const { data, style, ...rest } = props;
@@ -66,19 +66,7 @@
   // ---- Where things are ----
   const here = () => { const beat = trading.now(); return beat === null ? null : beat / per(); };
   const viewBar = () => { const bar = here(); return bar === null ? (state.resumeBeatIndex ?? 0) / per() : Math.max(0, bar); };
-  const nameOf = (turn, short) => {
-    if (!turn) return "";
-    if (turn.who === "you") return "You";
-    if (turn.who === "band") return "The band";
-    const cast = trading.castOf(turn);
-    if (!cast) return `${WHO[turn.who]} (muted)`;
-    const full = trading.playerName(cast.style);
-    return short ? shortName(full) : full;
-  };
-  const nextTurn = (turn) => trading.turnAt(turn.start + turn.bars);
   const formBar = (bar) => getPositionFromBeat(bar * per()).barIndex + 1;
-  const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-  const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
   function why(entry) {
     const { reply } = entry?.answer || {};
     if (!reply) return "";
@@ -97,23 +85,8 @@
   }
   // What's happening, in words, for every version.
   function status() {
-    if (!trading.on()) return { kind: "off", chip: "Jam is off", main: "Choose a length to start trading", sub: "" };
-    const at = here();
-    if (trading.isRun()) return runPanel.status(at);
-    const bar = at === null ? null : Math.max(0, at); // the first beat is drawn a moment before it sounds
-    if (bar === null) {
-      const first = trading.turnsBetween(0, trading.roundBars()).find(({ who }) => who === "you");
-      return { kind: "stopped", chip: "Ready", main: "Press play", sub: first ? (first.start ? `The band starts. You come in at bar ${formBar(first.start)}.` : "You start, straight after the count-in.") : "Give yourself a turn to join in." };
-    }
-    if (state.activeBeatIndex < 0) return { kind: "stopped", chip: "Count-in", main: "Get ready", sub: `${nameOf(trading.turnAt(0), true)} first` };
-    const turn = trading.turnAt(Math.floor(bar));
-    if (!turn) return { kind: "off", chip: "", main: "", sub: "" };
-    const left = Math.max(1, turn.start + turn.bars - Math.floor(bar));
-    const next = nextTurn(turn);
-    const bars = `${words[left] || left} bar${left === 1 ? "" : "s"} left`;
-    if (turn.who === "you") return { kind: "you", turn, next, left, chip: "Your turn", main: bars, sub: next.who === "you" ? "Then you again" : `${nameOf(next, true)} ${next.who === "band" ? "comes in" : trading.options.listen === "off" ? "plays" : "replies"} at bar ${formBar(next.start)}` };
-    const entry = trading.log().get(turn.start);
-    return { kind: "them", turn, next, left, entry, chip: turn.who === "band" ? "Band" : WHO[turn.who], main: nameOf(turn), sub: why(entry) || (next.who === "you" ? `Your turn in ${plural(left, "bar")}` : `${nameOf(next, true)} in ${plural(left, "bar")}`), soon: next.who === "you" ? `Your turn in ${plural(left, "bar")}` : "" };
+    if (!trading.isRun()) return { kind: "off", chip: "", main: "", sub: "" };
+    return runPanel.status(here());
   }
 
   // ---- The panel's controls ----
@@ -238,12 +211,8 @@
     paints.push(paint);
     return node;
   }
-  const lengths = () => [...els.practiceMode.options].filter(({ value }) => !["normal", "run"].includes(value)).map(({ value, textContent }) => [value, value === "tradeChoruses" ? "Chorus" : textContent.replace(/ \(.*\)$/, "").replace(/^./, (letter) => letter.toUpperCase())]);
-  const length = { get: () => els.practiceMode.value, put: (value) => pick(els.practiceMode, value) };
-  const partner = { get: () => (trading.isRun() ? "single" : els.tradeWith.value), // everyone in a run can be chosen, as when taking turns
-    put: (value) => pick(els.tradeWith, value) };
-  const SOURCES = [["mic", "Microphone"], ["tap", "Demo: tapping"], ["drummer", "Demo: drummer"], ["melody", "Demo: melody"], ["off", "Nothing"]];
-  const REPLIES = [["auto", "Surprise me"], ["copy", "Copy me"], ["answer", "Respond to my phrases"], ["contrast", "Contrast my playing"]];
+  const SOURCES = [["mic", "Microphone"], ["tap", "Tapping"], ["drummer", "Demo: drummer"], ["melody", "Demo: melody"], ["off", "Nothing"]];
+  const REPLIES = [["auto", "Surprise me"], ["copy", "Copying me"], ["answer", "Responding"], ["contrast", "Contrasting"]];
   const option = (name) => ({ get: () => trading.options[name], put: (value) => trading.set(name, value) });
   const listenChip = (name) => chip(name, () => SOURCES, option("listen").get, option("listen").put, "They listen to");
   const meters = [];
@@ -252,9 +221,8 @@
     meters.push(node);
     return node;
   }
-  // One row for each player. Change opens the four of them in the panel, and the open row shows how that one plays.
-  const mode = () => (partner.get() === "band" ? "band" : partner.get() === "single" ? "turns" : "one");
-  let openRow = null; // a row that was tapped. Until then the open one is whoever is first up.
+  // One row for each player. Change opens the four of them in the panel, and tapping a name shows how that one plays.
+  let openRow = null;
   let changing = null;
   function choosePlayer(instrument, value) {
     const others = trading.options.dropped.filter((each) => each !== instrument);
@@ -263,27 +231,9 @@
     if (value === "out") { openRow = null; trading.set("dropped", [...others, instrument]); }
     else {
       trading.set("styles", { ...trading.options.styles, [instrument]: value });
-      if (mode() === "turns") trading.set("dropped", others);
-      if (mode() === "one") partner.put(instrument);
+      trading.set("dropped", others);
     }
     refresh();
-  }
-  // With the whole band there's nobody to choose, only who plays behind you. The switches are the mixer's own mutes,
-  // and what's chosen here comes back the next time you trade with the whole band.
-  const MUTE = { piano: "#piano-volume-mute", bass: "#mixer-bass-volume-mute", drums: "#drums-volume-mute" };
-  const setPlaying = (instrument, on) => { if (Boolean(trading.isOn(instrument)) !== on) document.querySelector(MUTE[instrument]).click(); };
-  const bandMix = () => trading.on() && partner.get() === "band" && !document.body.classList.contains("tour-on");
-  function restoreBand() { if (bandMix()) Object.entries(trading.options.band || {}).forEach(([instrument, on]) => setPlaying(instrument, on)); }
-  Object.entries(MUTE).forEach(([instrument, id]) => document.querySelector(id).addEventListener("click", () => queueMicrotask(() => {
-    if (bandMix()) trading.set("band", { ...trading.options.band, [instrument]: Boolean(trading.isOn(instrument)) });
-  })));
-  function bandSwitch(instrument) {
-    const on = Boolean(trading.isOn(instrument));
-    const button = make("button", { type: "button", className: "row-top band-switch", role: "switch", ariaChecked: String(on) },
-      picture(instrument, 26), make("span", { className: "row-name" }, make("b", {}, INSTRUMENT[instrument]), make("small", {}, on ? "playing" : "muted")),
-      make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
-    button.addEventListener("click", () => { setPlaying(instrument, !on); refresh(); });
-    return button;
   }
   function playerRow(instrument) {
     const mine = window.FormClickSoloing.styles.filter((style) => style.instrument === instrument);
@@ -291,33 +241,24 @@
     const keep = {};
     let shown = "";
     paints.push(() => {
-      const how = mode();
-      const dropped = how === "turns" && trading.options.dropped.includes(instrument);
+      const dropped = trading.options.dropped.includes(instrument);
       const muted = !trading.isOn(instrument);
       const from = Math.floor(viewBar());
       const turn = trading.on() ? trading.turnsBetween(from, from + trading.roundBars()).find(({ who }) => who === instrument) : null;
       const chosen = trading.options.styles[instrument] || "mix";
       const style = chosen !== "mix" ? chosen : turn && trading.castOf(turn)?.style;
-      const first = soloist();
-      const firstUp = first && mine.some(({ id }) => id === first.id);
-      const open = how !== "band" && !dropped && !muted && (how === "one" ? partner.get() === instrument : openRow ? openRow === instrument : firstUp);
+      const open = !dropped && !muted && openRow === instrument;
       // You're the drummer, so a drummer who isn't playing is one line, not a player.
       const away = instrument === "drums" && dropped && changing !== "drums";
-      const key = JSON.stringify([how, dropped, muted, style, chosen, open, changing === instrument, away, trading.isOn(instrument)]);
+      const key = JSON.stringify([dropped, muted, style, chosen, open, changing === instrument, away, trading.playsDrums()]);
       if (key === shown) return;
       shown = key;
-      // The sax only ever solos, so it has no place behind you.
-      node.hidden = how === "band" && instrument === "sax";
       node.classList.toggle("open", open);
       node.classList.toggle("away", away);
-      if (how === "band") {
-        if (!node.hidden) node.replaceChildren(bandSwitch(instrument));
-        return;
-      }
       if (away) {
         const add = make("button", { type: "button", className: "change" }, "Add a drummer");
         add.addEventListener("click", () => choosePlayer("drums", chosen));
-        node.replaceChildren(make("div", { className: "row-top" }, picture("drums", 22), make("span", { className: "row-name" }, make("small", {}, "You are on drums")), add));
+        node.replaceChildren(make("div", { className: "row-top" }, picture("drums", 22), make("span", { className: "row-name" }, make("small", {}, trading.playsDrums() ? "You are on drums" : "No drummer")), add));
         return;
       }
       let [title, sub] = style ? [shortName(trading.playerName(style)), style_(trading.playerName(style))] : [INSTRUMENT[instrument], "Auto"];
@@ -325,8 +266,7 @@
       else if (muted) [title, sub] = [INSTRUMENT[instrument], "muted in the mixer"];
       const face = make("button", { type: "button", className: "row-name", ariaExpanded: String(open), disabled: dropped || muted }, make("b", {}, title), make("small", {}, sub));
       face.addEventListener("click", () => {
-        if (how === "one") partner.put(instrument);
-        else openRow = open ? "" : instrument;
+        openRow = open ? null : instrument;
         changing = null;
         refresh();
       });
@@ -337,7 +277,7 @@
       if (changing === instrument && !change.hidden) {
         const playing = Object.keys(INSTRUMENT).filter((each) => trading.isOn(each) && !trading.options.dropped.includes(each));
         const choices = [...mine.map(({ id, player }) => [id, shortName(player), style_(player)]), ["mix", "Auto", "suits the song"]];
-        if (how === "turns" && !dropped && playing.length > 1) choices.push(["out", "Sit out", "no turns"]);
+        if (!dropped && playing.length > 1) choices.push(["out", "Sit out", "no turns"]);
         parts.push(make("div", { className: "choices" }, ...choices.map(([value, name, words]) => {
           const button = make("button", { type: "button", ariaPressed: String(!dropped && value === chosen) }, make("b", {}, name), make("small", {}, words));
           button.addEventListener("click", () => choosePlayer(instrument, value));
@@ -369,11 +309,11 @@
   }
 
   // The whole set of settings. It sits beside the chart, or opens over it on narrower screens.
-  // The first time, it asks how they'll play before trading starts, then listens for one hit or note to check it hears them.
+  // Checking the microphone listens for one hit or note, and says if it hears them.
   const WAYS = {
-    drums: { name: "Drums", about: "A real kit, or a practice pad", icon: "drums", ask: "Hit something now", again: "Hit a drum or cymbal a little harder, or move closer." },
-    instrument: { name: "Instrument", about: "Guitar, sax or anything else, one note at a time", icon: "sax", ask: "Play a note now", again: "Play one clear note, or move closer." },
-    voice: { name: "Voice", about: "Sing your solos", icon: "talk", ask: "Sing a note now", again: "Hold one note, a little louder or closer." }
+    drums: { ask: "Hit something now", again: "Hit a drum or cymbal a little harder, or move closer." },
+    instrument: { ask: "Play a note now", again: "Play one clear note, or move closer." },
+    voice: { ask: "Sing a note now", again: "Hold one note, a little louder or closer." }
   };
   const DEAF = {
     MicrophoneDenied: ["The microphone is blocked", "Allow it for this site in your browser settings, then try again."],
@@ -382,16 +322,14 @@
     MicrophoneUnsupported: ["This browser can't listen here", "Open the app in Safari or Chrome, or tap on the screen instead."]
   };
   const QUIET = 7000; // ms with nothing heard before it suggests something
-  function asking(done) {
+  function checking() {
     const title = make("h3", { className: "ask-title", tabIndex: -1 });
     const said = make("p", { className: "note", role: "status" });
     const bar = make("i");
     const levelBar = make("div", { className: "ask-level", ariaHidden: "true" }, bar);
     const body = make("div", { className: "ask-body" });
-    const node = make("section", { className: "ask", ariaLabel: "How will you play?", hidden: true }, title, said, levelBar, body);
-    let step = ""; // "" when closed, then "how" or "check"
-    let way = "";
-    let first = true; // trading is waiting to start, rather than just being checked
+    const node = make("section", { className: "ask", ariaLabel: "Check it hears you", hidden: true }, title, said, levelBar, body);
+    let open = false;
     let turn = 0;
     let hush = null;
     let quiet = 0;
@@ -400,6 +338,7 @@
       button.addEventListener("click", press);
       return button;
     };
+    const leave = () => { close(); checkMic.focus({ preventScroll: true }); };
     function silence() {
       turn += 1;
       window.clearTimeout(quiet);
@@ -407,9 +346,9 @@
       hush = null;
       bar.style.transform = "";
     }
-    function show(next, heading, words, ...parts) {
-      const moved = title.textContent !== heading;
-      step = next;
+    function show(heading, words, ...parts) {
+      const moved = title.textContent !== heading || !open;
+      open = true;
       title.textContent = heading;
       said.textContent = words;
       said.hidden = !words;
@@ -418,27 +357,15 @@
       refresh();
       if (moved) title.focus({ preventScroll: true });
     }
-    function how() {
+    async function start() {
       silence();
-      const option = (name, words, picture_, press) => {
-        const button = act("", press, "ask-way");
-        button.append(picture(picture_, 26), make("span", { className: "row-name" }, make("b", {}, name), make("small", {}, words)));
-        return button;
-      };
-      show("how", "How will you play?", "",
-        ...Object.entries(WAYS).map(([id, { name, about: words, icon: drawn }]) => option(name, words, drawn, () => check(id))),
-        option("Tap on the screen", "To try it without an instrument", "two", () => finish("tap")),
-        act("Not now", close, "text-button"));
-    }
-    async function check(chosen) {
-      silence();
-      way = chosen;
       const mine = turn;
+      const way = trading.options.voice;
       const { ask, again } = WAYS[way];
-      const others = () => [act(first ? "Skip the check" : "Close", () => (first ? finish("mic") : close()), "text-button"), ...(first ? [act("Back", how, "text-button")] : [])];
+      const stop_ = () => act("Close", leave, "text-button");
       if (state.isPlaying) stopMetronome();
       window.FormClickLastTurn.stop();
-      show("check", "Choose Allow", "If your browser asks, let it use the microphone. The sound stays on your device.", ...others());
+      show("Choose Allow", "If your browser asks, let it use the microphone. The sound stays on your device.", stop_());
       let heard = false;
       try {
         const stop = await trading.tryMic(way, {
@@ -449,14 +376,14 @@
             if (heard) { said.textContent = `${what}Play more if you like.`; return; }
             heard = true;
             window.clearTimeout(quiet);
-            show("check", "It hears you", `${what}Play more if you like.`, act(first ? "Turn Jam on" : "Done", () => finish("mic"), "secondary-button is-main"), ...(first ? [act("Back", how, "text-button")] : []));
+            show("It hears you", `${what}Play more if you like.`, act("Done", leave, "secondary-button is-main"));
           },
           onEnded: () => { if (mine === turn) failed(); }
         });
         if (mine !== turn) { stop(); return; }
         hush = stop;
-        show("check", ask, "", ...others());
-        quiet = window.setTimeout(() => { if (mine === turn && !heard) show("check", ask, `Nothing yet. ${again}`, ...others()); }, QUIET);
+        show(ask, "", stop_());
+        quiet = window.setTimeout(() => { if (mine === turn && !heard) show(ask, `Nothing yet. ${again}`, stop_()); }, QUIET);
       } catch (error) {
         if (mine === turn) failed(error.name);
       }
@@ -464,34 +391,39 @@
     function failed(name) {
       silence();
       const [heading, words] = DEAF[name] || ["The microphone didn't start", "Try again, or open the app in Safari or Chrome."];
-      show("check", heading, words, act("Try again", () => check(way), "secondary-button is-main"),
-        ...(first ? [act("Tap on the screen instead", () => finish("tap"), "text-button"), act("Back", how, "text-button")] : [act("Close", close, "text-button")]));
-    }
-    function finish(listen) {
-      const starting = first;
-      close();
-      if (starting) done(); // trading is on by the time the choice is kept, so note recognition loads if it's needed
-      if (listen === "mic" && trading.options.voice !== way) trading.set("voice", way);
-      if (trading.options.listen !== listen || !trading.options.chosen) trading.set("listen", listen);
-      refresh();
-      toggle.focus({ preventScroll: true });
+      show(heading, words, act("Try again", start, "secondary-button is-main"), act("Close", leave, "text-button"));
     }
     function close() {
-      if (!step) return;
+      if (!open) return;
       silence();
-      step = "";
+      open = false;
       refresh();
     }
     document.addEventListener("visibilitychange", () => { if (document.hidden) close(); });
     paints.push(() => {
-      // Playing opens the microphone for the music instead.
-      if (step && state.isPlaying) { silence(); step = ""; }
-      node.hidden = !step;
-      sheetClose.hidden = Boolean(step); // its own buttons say what happens next
+      // Playing opens the microphone for the music instead, and a check nobody can see shouldn't listen.
+      if (open && (state.isPlaying || !trading.on() || shelf !== "listen")) { silence(); open = false; }
+      node.hidden = !open;
     });
-    return { node, close, isOpen: () => Boolean(step), start: () => { first = true; how(); }, recheck: () => { first = false; check(trading.options.voice); } };
+    return { node, close, isOpen: () => open, start };
   }
-  const ask = asking(() => turnOn());
+  // The panel's sections. One is open at a time, and a closed one says what it's set to.
+  let shelf = "plan";
+  function section(id, name, summary, ...body) {
+    const said = make("span", { className: "shelf-said" });
+    const top = make("button", { type: "button", className: "shelf-top" }, make("b", {}, name), said, icon(CHEV));
+    const inside = make("div", { className: "shelf-body" }, ...body);
+    const node = make("section", { className: "shelf", data: { shelf: id } }, top, inside);
+    top.addEventListener("click", () => { shelf = shelf === id ? "" : id; refresh(); });
+    paints.push(() => {
+      const open = shelf === id;
+      top.setAttribute("aria-expanded", String(open));
+      inside.hidden = !open;
+      said.textContent = open ? "" : summary();
+    });
+    return node;
+  }
+  const ask = checking();
 
   const troubleNotes = [];
   const troubleNote = () => { const node = make("p", { className: "trouble", role: "status", hidden: true }); troubleNotes.push(node); return node; };
@@ -505,9 +437,8 @@
     slowNotes.push(node);
     return node;
   }
-  const panelStatus = make("span", { className: "panel-status" });
   // A voice slides and has consonants. An instrument has a clear start to each note, and strings that ring on. They're listened to differently.
-  const voice = make("div", { className: "stack voice-pick" }, make("h3", {}, "It's listening for"),
+  const voice = make("div", { className: "stack voice-pick" }, make("h3", {}, "Listening for"),
     segment("It's listening for", () => [["voice", "Voice"], ["instrument", "Instrument"], ["drums", "Drums"]], option("voice").get, option("voice").put));
   const improvedSaid = make("small");
   const improved = make("button", { type: "button", className: "improved-switch", role: "switch", ariaLabel: "Improved note recognition" },
@@ -518,50 +449,44 @@
   kit.addEventListener("click", () => myKit.open());
   myKit.listen(() => refresh());
   const checkMic = make("button", { type: "button", className: "text-button check-mic" }, "Check it hears you");
-  checkMic.addEventListener("click", () => ask.recheck());
+  checkMic.addEventListener("click", () => ask.start());
   const CHECKING = { loading: "Getting ready. The base engine is listening until then", ready: "Each note is checked just after you play it", slow: "This device can't keep up, so the base engine is listening", failed: "It couldn't load, so the base engine is listening. It tries again when you press play" };
   const hears = make("div", { className: "stack" }, make("div", { className: "with-meter" }, listenChip("Hears you by"), meter()), voice, improved, kit, checkMic, slowNote(), troubleNote());
-  const want = chip("How they reply", () => REPLIES, option("want").get, option("want").put);
+  const want = chip("Reply by", () => REPLIES, option("want").get, option("want").put, "How they reply");
   const replies = make("div", { className: "stack" },
-    chip("What they pick up on", () => [["idea", "One motif I played"], ["shape", "My overall shape"]], option("follow").get, option("follow").put), want);
-  const playing = make("details", { className: "how" }, make("summary", {}, "How they play", icon(CHEV)), replies, fineTune());
-  // Trading is switched on here, with everything else about it, so there is one place to look.
-  const switchSaid = make("span");
-  const toggle = make("button", { type: "button", className: "trade-switch", role: "switch", ariaLabel: "Jam" }, switchSaid, make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
-  const about = make("p", { className: "trade-about" }, "Swap solos with the band, or plan a whole song: the head, comping, solos and trading.");
-  const runPanel = window.FormClickRunPanel({ make, icon, CHEV, chip, paints, refresh: () => refresh() });
-  const lengthPick = segment("Trade length", () => lengths(), length.get, length.put);
-  const players = make("div", { className: "stack" }, make("h3", {}, "You trade with"),
-      segment("Trade with", () => [["band", "Whole band"], ["single", "Take turns"], ["one", "One player"]], () => (["band", "single"].includes(partner.get()) ? partner.get() : "one"), (value) => { openRow = null; changing = null; partner.put(value === "one" ? "piano" : value); }),
-      ...Object.keys(INSTRUMENT).map(playerRow));
-  // In a run these matter less than the plan, so they fold away under it.
-  const more = make("details", { className: "how run-more" }, make("summary", {}, "Players and listening", icon(CHEV)));
+    chip("Pick up on", () => [["idea", "One motif I played"], ["shape", "My overall shape"]], option("follow").get, option("follow").put, "What they pick up on"), want);
+  const tuning = make("details", { className: "how" }, make("summary", {}, "Fine tune", icon(CHEV)), fineTune());
+  // The same switch is in the panel and above the chart, so Jam can be left from either.
+  function jamSwitch() {
+    const said = make("span");
+    const node = make("button", { type: "button", className: "trade-switch", role: "switch", ariaLabel: "Jam" }, said, make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
+    node.addEventListener("click", () => { if (trading.on()) turnOff(); else turnOn(); });
+    paints.push(() => { node.setAttribute("aria-checked", String(trading.on())); said.textContent = trading.on() ? "On" : "Off"; });
+    return node;
+  }
+  const runPanel = window.FormClickRunPanel({ make, icon, CHEV, paints, why, refresh: () => refresh() });
+  const about = make("p", { className: "trade-about" }, "Turn it on to play with the band: trade solos, comp behind them, take your own, or plan a whole song.");
+  const heardBy = () => (trading.options.listen === "mic" ? `Microphone, ${trading.options.voice}` : SOURCES.find(([id]) => id === trading.options.listen)?.[1] || "");
+  const inBand = () => {
+    const names = ["piano", "sax", "bass", "drums"].filter((each) => trading.isOn(each) && !trading.options.dropped.includes(each)).map((each) => {
+      const chosen = trading.options.styles[each];
+      return chosen && chosen !== "mix" ? shortName(trading.playerName(chosen)) : INSTRUMENT[each];
+    });
+    return names.join(", ") || "Nobody";
+  };
   const settings = make("div", { className: "trade-settings" },
-    segment("What to play", () => [["trade", "Trade all through"], ["run", "Play a run"]], () => (trading.isRun() ? "run" : "trade"), (value) => {
-      if ((value === "run") !== trading.isRun()) length.put(value === "run" ? "run" : lastLength());
-    }, "run-or-trade"),
-    runPanel.node, lengthPick, hears, players, playing, more);
-  let folded = false;
-  paints.push(() => {
-    const run = trading.isRun();
-    lengthPick.hidden = run;
-    more.hidden = !run;
-    if (run === folded) return;
-    folded = run;
-    if (run) more.append(hears, players, playing); else more.before(hears, players, playing);
-    const [heading, who] = players.children;
-    heading.textContent = run ? "Who's in the band" : "You trade with";
-    who.hidden = run;
-  });
+    section("listen", "Listening", heardBy, ask.node, hears),
+    section("plan", "Plan", () => runPanel.summary(), runPanel.node),
+    section("band", "Band", inBand, make("div", { className: "stack" }, ...Object.keys(INSTRUMENT).map(playerRow)), replies, tuning));
   const panel = make("div", { className: "trade-panel" },
-    make("div", { className: "panel-head" }, make("h2", {}, "Jam"), panelStatus, toggle), about, ask.node, settings);
+    make("div", { className: "panel-head" }, make("h2", {}, "Jam"), jamSwitch()), about, settings);
   paints.push(() => {
-    settings.hidden = !trading.on() || ask.isOpen();
-    about.hidden = trading.on() || ask.isOpen();
+    settings.hidden = !trading.on();
+    about.hidden = trading.on();
+    hears.hidden = ask.isOpen();
     checkMic.hidden = trading.options.listen !== "mic";
-    // Replies only mean something when someone is listening, and the whole band doesn't answer back.
+    // Replies only mean something when someone is listening.
     replies.hidden = trading.options.listen === "off";
-    playing.hidden = partner.get() === "band"; // nobody solos, so there's no style to set
     voice.hidden = trading.options.listen !== "mic";
     improved.hidden = voice.hidden || trading.options.voice !== "instrument";
     kit.hidden = voice.hidden || trading.options.voice !== "drums";
@@ -571,14 +496,16 @@
     improvedSaid.textContent = trading.options.engine === "base" ? "Off, so the base engine is listening. It hears fewer notes, but it's easier on your device" : CHECKING[trading.checking()] || "Gets ready when you press play";
     // Carrying on the shape of a turn decides the reply by itself.
     want.hidden = trading.options.follow === "shape";
-    const now = status();
-    panelStatus.textContent = now.kind === "off" || trading.isRun() ? "" : now.kind === "you" ? `Your turn, ${plural(now.left, "bar")} left` : now.soon || "";
   });
 
   const sheetBody = make("div", { className: "sheet-body" });
-  const sheetClose = make("button", { type: "button", className: "secondary-button" }, "Done");
-  const sheet = make("dialog", { className: "trade-sheet", ariaLabel: "Jam settings" }, sheetBody, sheetClose);
+  // Closing it leaves Jam on, so Play is beside Close, and the switch is at the top.
+  const sheetClose = make("button", { type: "button", className: "secondary-button" }, "Close");
+  const sheetPlay = make("button", { type: "button", className: "secondary-button is-main" }, "Play");
+  const sheet = make("dialog", { className: "trade-sheet", ariaLabel: "Jam settings" }, sheetBody, make("div", { className: "sheet-buttons" }, sheetClose, sheetPlay));
   sheetClose.addEventListener("click", () => sheet.close());
+  sheetPlay.addEventListener("click", () => { sheet.close(); els.startStop.click(); });
+  paints.push(() => { sheetPlay.hidden = !trading.on() || state.isPlaying; });
   sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.close(); });
   function openSheet() { sheetBody.append(panel); sheet.showModal(); refresh(); }
 
@@ -626,7 +553,8 @@
     });
     return node;
   }
-  const row = make("div", { className: "trade-row" }, turnChip(), hearing, slowNote(), troubleNote(), lastTurnCheck());
+  const jamHere = make("div", { className: "jam-here" }, make("span", { ariaHidden: "true" }, "Jam"), jamSwitch());
+  const row = make("div", { className: "trade-row" }, turnChip(), hearing, jamHere, slowNote(), troubleNote(), lastTurnCheck());
   const stage = document.querySelector(".form-stage");
   const wrap = make("div", { className: "stage-wrap" });
   const aside = make("aside", { className: "trade-aside", ariaLabel: "Jam settings" });
@@ -670,8 +598,8 @@
   });
 
   // ---- The Trade button opens all of it, and stays lit while trading is on ----
-  const LENGTH = "formclick-trade-length-v1";
-  const MODE = "formclick-trade-mode-v1"; // "run", or trading all through
+  const LENGTH = "formclick-trade-length-v1"; // from when trading was apart from runs
+  const MODE = "formclick-trade-mode-v1";
   const PANEL = "formclick-trade-panel-v1";
   const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window */ } };
@@ -687,42 +615,41 @@
   });
   // The chart has the screen to itself while it's being edited.
   els.editToggle.addEventListener("click", () => queueMicrotask(() => { button.disabled = Boolean(state.isEditing); }));
-  toggle.addEventListener("click", () => {
-    if (trading.on()) { ask.close(); length.put("normal"); refresh(); }
-    else if (ask.isOpen()) ask.close();
-    else if (!trading.options.chosen && !document.body.classList.contains("tour-on")) ask.start();
-    else turnOn();
-  });
-  function lastLength() {
-    const saved = stored(LENGTH);
-    return lengths().some(([value]) => value === saved) ? saved : "trade4";
-  }
+  const touring = () => document.body.classList.contains("tour-on");
+  function turnOff() { ask.close(); pick(els.practiceMode, "normal"); refresh(); }
+  // The first time, it opens on Listening, so they can say what they play.
   function turnOn() {
-    const touring = document.body.classList.contains("tour-on");
-    const saved = stored(LENGTH);
-    const last = lengths().some(([value]) => value === saved) ? saved : null; // "Sections" isn't offered on every song
-    if (!touring && stored(MODE) === "run") { length.put("run"); refresh(); return; }
-    length.put((!touring && last) || "trade4");
-    // The first time, everyone takes turns. The tour sets its own.
-    if (!touring && !last) partner.put("single");
+    const first = !trading.options.chosen && !touring();
+    if (!touring()) bringOver();
+    shelf = first || touring() ? "listen" : "plan";
+    pick(els.practiceMode, "run");
+    if (first) trading.set("listen", "mic");
     refresh();
   }
-  // From the Rhythm trainer's report. Someone who hasn't traded before is asked how they'll play first.
+  // Trading used to be set apart from runs. However it was left becomes the plan, once.
+  const asPlan = (mode) => [{ kind: "trade", bars: { trade2: 2, trade8: 8, tradeChoruses: "chorus", tradeSections: "sections" }[mode] || 4, who: els.tradeWith.value, times: 1 }];
+  function bringOver() {
+    const length = stored(LENGTH);
+    if (length && stored(MODE) !== "run") runPanel.adopt(asPlan(length));
+    [LENGTH, MODE].forEach((key) => { try { localStorage.removeItem(key); } catch { /* private window */ } });
+  }
+  // From the Rhythm trainer's report.
   window.FormClickTradeFours = () => {
-    if (trading.options.chosen) { turnOn(); length.put("trade4"); refresh(); return; }
-    if (narrow.matches) openSheet(); else { beside = "open"; store(PANEL, beside); }
-    ask.start();
+    bringOver();
+    runPanel.adopt([{ kind: "trade", bars: 4, who: "single", times: 1 }]);
+    turnOn();
+    if (shelf === "plan") return;
+    if (narrow.matches) openSheet(); else { beside = "open"; store(PANEL, beside); refresh(); }
   };
   paints.push(() => {
     const on = trading.on();
-    toggle.setAttribute("aria-checked", String(on));
-    switchSaid.textContent = on ? "On" : "Off";
+    button.textContent = on ? "Jam on" : "Jam";
     button.classList.toggle("is-trading", on);
-    button.setAttribute("aria-label", on ? trading.isRun() ? "Jam, playing a run" : "Jam, on" : "Jam");
+    button.setAttribute("aria-label", on ? "Jam, on" : "Jam");
     button.setAttribute("aria-expanded", String(narrow.matches ? sheet.open : isBeside()));
     aside.hidden = !isBeside();
+    jamHere.hidden = state.isPlaying || (!narrow.matches && isBeside()); // the panel has its own
     document.body.classList.toggle("trade-off", !on);
-    if (on && !document.body.classList.contains("tour-on")) { store(MODE, trading.isRun() ? "run" : "trade"); if (!trading.isRun()) store(LENGTH, els.practiceMode.value); }
   });
 
   aside.append(panel);
@@ -732,6 +659,8 @@
 
   function refresh() {
     if (!state.initialized) return;
+    // A song or settings saved while trading bring the old setting back.
+    if (trading.on() && !trading.isRun()) { runPanel.adopt(asPlan(els.practiceMode.value)); pick(els.practiceMode, "run"); }
     paints.forEach((paint) => paint());
     slowNotes.forEach((node) => { node.hidden = !trading.struggling(); });
     const said = trading.trouble();
@@ -765,8 +694,6 @@
   const applySong = window.applySongPreset;
   window.applySongPreset = function (...args) { trading.clear(); return applySong.apply(this, args); };
   [els.practiceMode, els.tradeWith, els.sectionLoop].forEach((control) => control.addEventListener("change", soon));
-  // After the app has set the mix for the new choice.
-  [els.practiceMode, els.tradeWith].forEach((control) => control.addEventListener("change", () => queueMicrotask(restoreBand)));
 
   if (state.initialized) refresh();
   else window.addEventListener("formclick-songs", soon);

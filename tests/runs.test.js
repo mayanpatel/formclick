@@ -18,7 +18,7 @@ test("turns leave no gaps, on any form and trade length", () => {
     let at = 0;
     const turns = runs.turnsOf(run, chorus, lineup);
     turns.forEach((turn) => { assert.equal(turn.start, at); at += turn.bars; });
-    assert.equal(at, chorus * (3 + times));
+    assert.equal(at, runs.layOut(run, chorus).bars);
     assert.ok(turns.some(({ who }) => who === "you"), `you get a turn in ${bars}s over ${chorus} bars`);
   })));
 });
@@ -31,7 +31,7 @@ test("one soloist over two choruses stays the same musician, and comes back as a
 });
 
 test("a run stops after its last chorus, or goes round", () => {
-  const run = ready("back");
+  const run = ready("comp");
   assert.equal(runs.turnAt(run, 95, 32, lineup).who, "bass");
   assert.equal(runs.turnAt(run, 96, 32, lineup), null);
   const round = { ...run, end: "round" };
@@ -52,11 +52,11 @@ test("says what's left and what's next", () => {
 test("each song keeps its run, and a new song starts with the last one used", () => {
   const storage = memory();
   const store = runs.createStore(storage);
-  assert.equal(store.current("a").id, "full");
-  store.put("a", ready("fours"));
-  store.put("b", ready("back"));
+  assert.equal(store.current("a").id, "trade");
+  store.put("a", ready("full"));
+  store.put("b", ready("comp"));
   const again = runs.createStore(storage);
-  assert.deepEqual([again.current("a").id, again.current("b").id, again.current("c").id], ["fours", "back", "back"]);
+  assert.deepEqual([again.current("a").id, again.current("b").id, again.current("c").id], ["full", "comp", "comp"]);
 });
 
 test("saved runs are kept, replaced under the same name, and deleted", () => {
@@ -73,17 +73,18 @@ test("saved runs are kept, replaced under the same name, and deleted", () => {
   assert.deepEqual(again.mine().map(({ name, parts }) => [name, parts.length]), [["gig", 3]]);
   again.drop("a", saved.id);
   assert.equal(again.mine().length, 0);
-  assert.equal(again.current("a").id, "full");
+  assert.equal(again.current("a").id, "trade");
 });
 
-test("damaged saves fall back to a full tune", () => {
+test("damaged saves fall back to trading", () => {
   ["nonsense", "null", '{"last":{"parts":[{"kind":"?"}]},"mine":4,"songs":{"a":{}}}'].forEach((text) => {
-    assert.equal(runs.createStore(memory({ "formclick-runs-v1": text })).current("a").id, "full");
+    assert.equal(runs.createStore(memory({ "formclick-runs-v1": text })).current("a").id, "trade");
   });
 });
 
 test("a drummer keeps time first and last, and is never asked for the melody", () => {
   const store = runs.createStore(memory());
+  store.put("a", ready("full"));
   const full = store.current("a", true);
   assert.deepEqual(full.parts.map(({ kind }) => kind), ["head", "comp", "trade", "solo", "head"]);
   runs.ready(true).forEach((run) => run.parts.forEach((_, index) => assert.doesNotMatch(runs.nameOf(run, index, true) + runs.wordsFor(run, index, true), /head|melody/i)));
@@ -102,7 +103,7 @@ test("a ready-made run follows the instrument, a changed one stays as it is", ()
 });
 
 test("more times round shares out the middle and leaves the ends, and back again", () => {
-  let run = runs.ready(true)[0];
+  let run = runs.ready(true).find(({ id }) => id === "full");
   const times = () => run.parts.map((part) => part.times);
   const seen = [1, 1, 1, 1].map((by) => { run = runs.resize(run, by); return times().join(""); });
   assert.deepEqual(seen, ["12111", "12211", "12221", "13221"]);
@@ -120,4 +121,54 @@ test("everyone stops for a drummer's solo, and plays behind anyone else's", () =
   assert.deepEqual(who(false), ["head", "mine", "mine", "head"]);
   assert.equal(runs.turnAt(run, 40, 32, lineup, true).who, "you");
   assert.equal(runs.turnAt(run, 40, 32, lineup, false).who, "mine");
+});
+
+const mineOf = (turns) => turns.filter(({ who }) => ["you", "mine"].includes(who)).reduce((sum, { bars }) => sum + bars, 0);
+test("a trade runs long enough for turns to be equal", () => {
+  const trade = (bars, end = "stop") => ({ end, parts: [{ kind: "trade", bars, who: "single", times: 1 }] });
+  const count = (bars, chorus, end) => runs.layOut(trade(bars, end), chorus).choruses;
+  assert.deepEqual([2, 4, 8, "chorus"].map((bars) => count(bars, 12)), [1, 2, 4, 2]);
+  assert.deepEqual([2, 4, 8, "chorus"].map((bars) => count(bars, 32)), [1, 1, 1, 2]);
+  [[2, 12], [4, 12], [8, 12], [8, 4], ["chorus", 12], ["build", 12], ["build", 32], ["sections", [8, 8, 8, 8]], ["sections", [16, 8, 10]], [8, 15, "round"]].forEach(([bars, chorus, end]) => {
+    const turns = runs.turnsOf(trade(bars, end), chorus, lineup);
+    assert.equal(mineOf(turns) * 2, turns.reduce((sum, turn) => sum + turn.bars, 0), `${bars} over ${chorus}`);
+  });
+  assert.equal(count(4, 15), 1, "an odd form isn't dragged out in a run that ends");
+});
+
+test("a trade that builds up goes through twos, fours, eights and a chorus each", () => {
+  const run = { end: "stop", parts: [{ kind: "trade", bars: "build", who: "piano", times: 1 }] };
+  const names = [0, 32, 64, 96, 159].map((bar) => runs.nameOf(run, runs.partAt(run, bar, 32).part));
+  assert.deepEqual(names, ["Trade twos", "Trade fours", "Trade eights", "Trade choruses", "Trade choruses"]);
+  assert.equal(runs.nameOf(run, 0), "Trade");
+  assert.equal(runs.partAt(run, 159, 32).next, null);
+});
+
+test("taking turns carries on when a run goes round, so everyone gets one", () => {
+  const eights = { end: "round", parts: [{ kind: "trade", bars: 8, who: "single", times: 1 }] };
+  const who = [0, 16, 32, 48, 64, 80, 96].map((bar) => runs.turnAt(eights, bar, 32, lineup).who);
+  assert.deepEqual(who, ["piano", "sax", "bass", "piano", "sax", "bass", "piano"]);
+  assert.equal(runs.cycle(eights, 32, lineup).bars, 96);
+  assert.equal(runs.turnAt(eights, 100, 32, lineup).start, 96);
+});
+
+test("trading opens the way it was left, and other songs keep theirs", () => {
+  const storage = memory();
+  const store = runs.createStore(storage);
+  store.put("a", ready("trade"));
+  const eights = { ...ready("trade"), parts: [{ kind: "trade", bars: 8, who: "bass", times: 1 }] };
+  store.put("b", eights);
+  assert.equal(runs.createStore(storage).find("trade").parts[0].bars, 8);
+  assert.equal(store.current("a").parts[0].bars, 4);
+});
+
+test("a plan lent for the tour never replaces anyone's own", () => {
+  const store = runs.createStore(memory());
+  store.put("a", ready("full"));
+  store.lend(ready("trade"));
+  assert.equal(store.current("a").id, "trade");
+  store.put("a", ready("comp"));
+  assert.equal(store.current("b").id, "comp");
+  store.lend(null);
+  assert.deepEqual([store.current("a").id, store.current("b").id], ["full", "full"]);
 });

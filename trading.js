@@ -27,13 +27,15 @@ const trading = (() => {
 
   const on = () => els.practiceMode.value !== "normal";
   const loopBars = () => getActiveLoopRange().bars;
-  // A run plans the whole song, so it decides the turns instead of a length. Each song keeps its own.
+  // What a run is laid over: the sections' lengths, so it can trade by section, or just the bars being looped.
+  const chorusNow = () => { const loop = getActiveLoopRange(); return loop.active ? loop.bars : getCurrentForm().sections.map(({ bars }) => bars); };
+  // A run decides the turns instead of a length. The Jam panel always plays one. Each song keeps its own.
   const isRun = () => els.practiceMode.value === "run";
   // The pads on the screen are drums too.
   const playsDrums = () => ["tap", "drummer"].includes(options.listen) || (options.listen !== "melody" && options.voice === "drums");
   const songKey = () => state.songPresetKey || `form ${state.formKey}`;
   const run = () => window.FormClickRuns.store().current(songKey(), playsDrums());
-  const runBars = () => window.FormClickRuns.layOut(run(), loopBars()).bars;
+  const runBars = () => window.FormClickRuns.layOut(run(), chorusNow()).bars;
   // The bar a run stops on, which is the first one after its last chorus.
   const endBar = () => (isRun() && run().end === "stop" ? runBars() : Infinity);
   const isOn = (player) => ({ piano: state.pianoEnabled, bass: els.rootEditEnabled.checked, drums: state.drumsEnabled, sax: els.saxVolume.value !== "0" })[player];
@@ -42,7 +44,7 @@ const trading = (() => {
   const lineupNow = () => LINEUP.filter((player) => isOn(player) && !options.dropped.includes(player));
   // Bars before the turns come round to where they began. A 12-bar blues in 4s needs two choruses.
   function roundBars() {
-    if (isRun()) return runBars();
+    if (isRun()) return window.FormClickRuns.cycle(run(), chorusNow(), lineupNow(), playsDrums()).bars;
     const bars = loopBars();
     const mode = els.practiceMode.value;
     if (mode === "tradeChoruses" || (mode === "tradeSections" && getActiveLoopRange().active)) return bars * 2;
@@ -59,7 +61,7 @@ const trading = (() => {
   // and in a run also "head" or "mine", when the band plays behind you.
   function turnAt(bar) {
     if (!on() || bar < 0) return null;
-    if (isRun()) return window.FormClickRuns.turnAt(run(), bar, loopBars(), lineupNow(), playsDrums());
+    if (isRun()) return window.FormClickRuns.turnAt(run(), bar, chorusNow(), lineupNow(), playsDrums());
     const position = getPositionFromBeat(bar * state.beatsPerBar);
     const mode = els.practiceMode.value;
     const loop = getActiveLoopRange();
@@ -481,7 +483,7 @@ const trading = (() => {
   function clear() { log = new Map(); ready = new Map(); changed("song"); }
 
   const hearing = () => (sounding ? sounding.heard : null);
-  return { options, set, tryMic, hearing, drumNow, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn, isRun, run, songKey, playsDrums, endBar,
+  return { options, set, tryMic, hearing, drumNow, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn, isRun, run, chorusNow, songKey, playsDrums, endBar,
     markBeat, now, tap, started, stopped, clear, log: () => log, level: () => (mic ? level : 0), trouble: () => trouble || (unheard ? "Nothing was heard on your turn. Try playing closer to the microphone." : ""), isExample,
     // The device can't keep up with improved recognition, so the base engine is worth suggesting.
     struggling: () => isImproved() && !keepTrying && noteCheck.state() === "slow", carryOn: () => { keepTrying = true; changed("options"); },

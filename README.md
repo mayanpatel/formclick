@@ -6,7 +6,7 @@ FormClick is a form-aware metronome prototype for jazz drummers. The app is inte
 
 Version 3 puts the song first. Pick a tune, press Play, and the bass and piano follow its chords. A new player starts on All of Me with both of them on. The space bar plays and stops.
 
-- **Player bar:** song title with its key, or your place in the song while it plays. Form, Time and Loop are under the title. Then Tempo (with the click settings), Jam, Rhythm, Edit and Mixer, and a beat strip. One shelf opens at a time, and stays open next time if you leave it open.
+- **Player bar:** song title with its key, or your place in the song while it plays. Form, Time and Loop are under the title. Then Tempo (with the click settings), Jam, Drills, Edit and Mixer, and a beat strip. One shelf opens at a time, and stays open next time if you leave it open.
 - **Songs:** 50 built-in standards, search by title or composer, your own saved songs, and songs imported from a chart file on your device.
 - **Bass:** Roots (whole or quarter notes) or a Walking line built from the chords, played with recorded bass notes.
 - **Piano:** Auto comping or Held chords, played with recorded piano notes.
@@ -16,8 +16,8 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Edit, Cues:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a cue at each point.
 - **Click and cues:** quarters, 2 & 4, beat 1 or off; count-in; cues every 1, 2, 3, 4, 8 or 16 bars, every chorus, or from the melody map. A blue dot marks the bars where a regular cue sounds.
 - **Practice tools:** click gaps and section loop.
-- **Trading mode:** tap Jam and switch it on to trade 2s, 4s, 8s or choruses with the whole band, players in turn or one player. Each player has a style you can read as icons. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and your last turn stays in the page's memory until you play again, unless you save it, and nothing is sent anywhere.
-- **Runs:** in Jam, choose Play a run to plan a whole song chorus by chorus: the head, comping behind a soloist, your solo with the band behind you (or silent, if you play drums), trading, and the head again. Start from a ready-made run and set how many times round it goes, change any chorus, or save your own. Drummers get runs that keep time instead of playing the melody. Each song keeps its run. What to play shows large above the chart, what's next takes over for the last four bars, and the band ends together.
+- **Jam:** tap Jam and switch it on to play with the band to a plan. The panel has three sections, one open at a time: Listening (microphone or taps), Plan and Band (who plays, their styles and how they reply). The switch is also above the chart when the panel is closed. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and your last turn stays in the page's memory.
+- **Plans:** start from Trade, Solo, Comp or Full tune. Trade 2s, 4s, 8s, choruses, or build up through them, with players in turn, one player or the whole band. A plan goes chorus by chorus and either loops or ends together. Change any chorus or save your own under My runs. Drummers get plans that keep time instead of playing the melody. Each song keeps its plan.
 - **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, rudiments in time, phrasing, the melody map or trading), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
@@ -40,6 +40,13 @@ When a file changes, change `?v=` in `index.html` and the matching line and `cac
 The built-in songs are in `library.js` (five older ones have their roots in `app.js`). Their chords are drafts of commonly played changes and have not all been checked by ear. The list to check is in `TODO.md`.
 
 Each built-in song is one row: title, composer, key, form, tempo, chart, and beats per bar if it isn't 4. In a chart `|` separates bars and a space separates chords. One chord fills the bar, two land on beats 1 and 3, and with three or four each takes a beat, with `-` where the previous chord carries on.
+
+### v3.21: One Jam panel
+
+- Trading and runs are one thing: a plan. Trade is a plan of one step that loops, and settings saved before carry over.
+- The panel has three sections, Listening, Plan and Band. Jam's switch is in the panel and above the chart.
+- The sign above the chart is smaller.
+- The Rhythm button is now called Drills.
 
 ### Importing songs
 
@@ -105,7 +112,7 @@ Plan a song chorus by chorus from the Trade panel: head, comp, your solo, trade,
 
 ### v3.17: The Rhythm trainer
 
-- Rhythm, next to Trade, tests your timing through the microphone. Table of time goes from quarter notes to groups of seven around a circle. Rudiments plays a pattern, shows it as notation with sticking, then tests you on it.
+- Rhythm (now called Drills), next to Trade, tests your timing through the microphone. Table of time goes from quarter notes to groups of seven around a circle. Rudiments plays a pattern, shows it as notation with sticking, then tests you on it.
 - Both end in a report of what was rushed or dragged, and by how much. From there you can practise the weakest part, or trade fours at the same tempo.
 - It first plays eight clicks and times how long they take to come back, because that delay would otherwise read as dragging.
 - If the app has learned your kit, Count hits on can leave out everything but one drum, such as the snare while your foot keeps time.
