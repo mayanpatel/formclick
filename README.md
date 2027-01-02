@@ -20,7 +20,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Practice tools:** click gaps and section loop.
 - **Jam:** tap Jam and switch it on to play with the band to a plan. The panel has three sections, one open at a time: Listening (microphone or taps), Plan and Band (who plays, their styles and how they reply). The switch is also above the chart when the panel is closed. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and your last turn stays in the page's memory.
 - **Plans:** start from Trade, Solo, Comp or Full tune. Trade 2s, 4s, 8s, choruses, or build up through them, with players in turn, one player or the whole band. A plan goes chorus by chorus and either loops or ends together. Change any chorus or save your own under My runs. Drummers get plans that keep time instead of playing the melody. Each song keeps its plan.
-- **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, rudiments in time, phrasing, the melody map or trading), and it points at each real control in turn.
+- **Tour:** opens the first time someone uses the app, and from Tour at the bottom of the page. Pick a practice problem (learn a song, timing, phrasing, the melody map or trading), and it points at each real control in turn.
 - Works offline once opened online, keeps the screen awake while playing, and resumes after an audio interruption.
 
 ## Run
@@ -93,6 +93,11 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.23: Improve timing in the tour
+
+- "Practise rudiments in time" is now "Improve timing". It explains how to practise with click gaps, then what Drills is for.
+- "Trade with a band" is now "Trade and jam", to match the Jam button.
 
 ### v3.22: Change a song's key
 

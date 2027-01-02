@@ -1,4 +1,4 @@
-const cacheName = "formclick-v57";
+const cacheName = "formclick-v58";
 // Addresses must match index.html exactly, including ?v=, or the first offline load fails.
 // tests/static.test.js checks this.
 const appFiles = [
@@ -41,7 +41,7 @@ const appFiles = [
   "./trainer.css?v=3.17",
   "./trainer-timing.js?v=3.17",
   "./trainer.js?v=3.22",
-  "./tour.js?v=3.22",
+  "./tour.js?v=3.23",
   "./inter.woff2",
   "./manifest.webmanifest",
   "./icon.svg",

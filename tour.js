@@ -162,19 +162,23 @@
       end: ["That's a song learned in pieces", "When each section feels easy, play the whole chorus without looking."]
     },
     {
-      title: "Practise rudiments in time",
-      sub: "Stop speeding up or slowing down without the click.",
+      title: "Improve timing",
+      sub: "Keep time through click gaps, then check it in Drills.",
       mini: ["", "", "out", "out", "", "", "out", "out"],
       band: false,
-      quiet: true, // no bell and no song to choose, just the click in 4/4
+      quiet: true, // no bell and no song to choose, just a click on every beat in 4/4
       steps: [
-        tempo(80, "Start slow enough to play evenly. Speed comes later."),
-        menu("click-mode", "Click", "Quarters", ["quarter"], "You'll hear every beat, so you know exactly where the click comes back."),
-        menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "The click plays two bars, then goes silent for two."),
-        start("Play a paradiddle: right left right right, left right left left. Play two even notes per click, and keep going when it goes silent.")
+        tempo(80, "Slow tempos show timing problems more clearly."),
+        menu("click-gaps", "Click gaps", "2 on, 2 off", ["2"], "The click plays for two bars, then goes silent for two. You keep the time on your own."),
+        start("Play even 8th notes and keep going through the silence. If the click comes back before you, you slowed down. If it comes back after you, you rushed."),
+        {
+          // Drills opens over the tour, so the last card is waiting when it closes.
+          why: "Drills listens through the microphone and shows if each hit was early, on time or late. Choose Table of time for note values, or Rudiments for sticking.",
+          at: () => [$("rhythm-button"), "Tap Drills"],
+          done: () => $("rhythm").open
+        }
       ],
-      end: ["Did you land with the click?", "If it came back before you, you slowed down. After you, you rushed. When you land together, try 4 on, 4 off. To see how close each hit was, test it in Drills."],
-      after: ["Test it in Drills", () => { rhythmTrainer.open({ mode: "rudiments", rudiments: "para", bpm: Math.max(40, Math.min(140, Math.round(state.bpm / 2))) }); }] // four notes to a beat there, two here
+      end: ["Use both to practise", "When you land with the click every time, try 4 on, 4 off. Use Drills to find out which rhythms you rush or drag."]
     },
     {
       title: "Improve your phrasing",
@@ -250,7 +254,7 @@
       end: ["Can the band follow you?", "Yes, if someone could name the tune from your drumming alone. Hold a bar to mark the rest of it."]
     },
     {
-      title: "Trade with a band",
+      title: "Trade and jam",
       sub: "Play or sing into the microphone, and the piano answers you.",
       mini: ["", "", "", "", "you", "you", "you", "you"],
       band: true,
@@ -393,7 +397,7 @@
     choose(els.clickGaps, "off");
     choose(els.sectionLoop, "off");
     choose(els.practiceMode, "normal");
-    choose(els.clickMode, "twoFour");
+    choose(els.clickMode, item.quiet ? "quarter" : "twoFour");
     choose(els.countIn, "1");
     const hasMap = getCuePhrases().length > 0;
     choose(els.cueInterval, item.quiet ? "off" : item.map && hasMap ? "map" : "8");
@@ -503,7 +507,7 @@
     layer.classList.remove("is-playing-step", "is-waiting");
     layer.classList.add("is-listening");
     showLayer(document.body);
-    const actions = [...(path.after ? [button(...path.after)] : []), button("Back to tour options", openMenu, "is-main"), button("Finish", finish, "is-plain is-last")];
+    const actions = [button("Back to tour options", openMenu, "is-main"), button("Finish", finish, "is-plain is-last")];
     drawCard(...path.end, actions);
     dock();
   }
