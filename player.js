@@ -308,18 +308,18 @@
   };
   ["applySongPreset", "clearCurrentSong", "returnToCustom"].forEach(keepMixer);
   const markLongLabels = () => document.querySelectorAll(".section-label").forEach((label) => label.classList.toggle("is-long", label.textContent.length > 2));
-  // A dot marks each bar where the regular cue sounds. The melody map has its own colours,
-  // and a cue on every bar needs no marks.
-  function paintCueDots() {
-    const quiet = ["off", "map", "1"].includes(els.cueInterval.value) || els.cueVolume.value === "0";
+  // A bell after the bar number marks each bar where the bell sounds. Marked phrases have their own colours.
+  function paintBells() {
+    const quiet = els.cueVolume.value === "0";
     state.barCells.forEach((cell, barIndex) => {
       const position = { barIndex, beatInBar: 1, isCountIn: false };
-      cell.classList.toggle("has-dot", !quiet && (shouldPlayTopCue(position) || shouldPlayPhraseCue(position)));
+      cell.classList.toggle("has-bell", !quiet && (shouldPlayTopCue(position) || shouldPlayPhraseCue(position)));
     });
   }
-  wrap("renderFormGrid", () => { markLongLabels(); paintCueDots(); });
-  follow(els.cueInterval, paintCueDots);
-  follow(els.cueVolume, paintCueDots);
+  wrap("renderFormGrid", () => { markLongLabels(); paintBells(); });
+  follow(els.cueInterval, paintBells);
+  follow(els.cueVolume, paintBells);
+  follow(els.mapBell, paintBells);
   markLongLabels();
   wrap("syncSavedMark", paintWhere);
   wrap("renderPosition", () => { paintWhere(); followChart(); });

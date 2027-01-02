@@ -300,10 +300,15 @@
   .player:not(.is-playing) .form-grid.is-editing .section-row:has(.bar-cell:first-child.is-current:not(.is-selected-edit)) .section-label { color: var(--gold); }
 }
 
-/* Regular cues: a dot on each bar where one sounds */
-.player .bar-cell.has-dot::after { content: ""; position: absolute; z-index: 1; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); pointer-events: none; }
-.player .bar-cell.has-dot:is(.is-current, .is-selected-edit)::after { background: #17130a; }
-.player:not(.is-playing) .is-editing .bar-cell.has-dot.is-current:not(.is-selected-edit)::after { background: var(--blue); }
+/* A bell after the number of each bar where the bell sounds. The other corner has the player's name or the section letter */
+.player .bar-cell.has-bell .bar-number::after { content: ""; display: inline-block; width: 0.95em; height: 0.95em; margin-left: 4px; background: var(--blue); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .6a.9.9 0 0 0-.9.9v.3A3.4 3.4 0 0 0 2.6 5v2.3L1.3 9v.6h9.4V9L9.4 7.3V5a3.4 3.4 0 0 0-2.5-3.2v-.3A.9.9 0 0 0 6 .6zM4.6 10.3a1.4 1.4 0 0 0 2.8 0z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .6a.9.9 0 0 0-.9.9v.3A3.4 3.4 0 0 0 2.6 5v2.3L1.3 9v.6h9.4V9L9.4 7.3V5a3.4 3.4 0 0 0-2.5-3.2v-.3A.9.9 0 0 0 6 .6zM4.6 10.3a1.4 1.4 0 0 0 2.8 0z'/%3E%3C/svg%3E") center / contain no-repeat; vertical-align: -0.1em; }
+.player .bar-cell.has-bell:is(.has-cue, .is-current, .is-selected-edit) .bar-number::after { background: currentColor; }
+/* Eight bars across a narrow screen: just enough room for the number, the bell and a name */
+@media (min-width: 561px) and (max-width: 940px) {
+  .page.player .bar-cell .bar-number { left: 5px; }
+  .page.player .bar-cell .who { right: 4px; font-size: 0.6875rem; }
+  .player .bar-cell.has-bell .bar-number::after { width: 0.85em; margin-left: 2px; }
+}
 .edit-toggle .tick { display: none; }
 /* Edit turns green with a tick while editing. On a phone it is just the pencil */
 .page .bar-buttons .edit-toggle { position: static; display: inline-flex; min-width: 100px; min-height: 56px; margin: 0; padding: 0 16px; align-items: center; justify-content: center; gap: 8px; border-color: transparent; background: var(--soft); font-size: 1rem; font-weight: 500; }
