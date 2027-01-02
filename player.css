@@ -159,15 +159,15 @@
 .tempo-said { display: grid; text-align: start; line-height: 1.25; }
 .player .tempo-said strong { min-width: 0; text-align: start; }
 .click-said { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+/* Mixer is just its icon, and lights up while it's open */
+.page.player .bar-buttons .mixer-fold { width: 56px; min-width: 0; padding: 0; }
+.page.player .bar-buttons .mixer-fold[aria-expanded="true"] { background: var(--text); color: #17130a; }
 @media (max-width: 940px) {
-  /* Mixer is just its icon, so the song's name has room */
   .bar-buttons { gap: 5px; }
   .player .bar-buttons .fold { padding-inline: 9px; }
   .page .bar-buttons .tempo-fold { min-width: 116px; padding-inline: 10px; }
   .player .bar-buttons strong { font-size: 1.25rem; }
-  .page.player .bar-buttons .mixer-fold { min-width: 0; width: 44px; padding: 0; }
-  .mixer-fold .chev { display: none; }
-  .mixer-fold .fold-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .page.player .bar-buttons .mixer-fold { width: 44px; }
 }
 @media (max-width: 720px) {
   .player .status-band { grid-template-columns: auto minmax(0, 1fr); } /* the buttons are in the row below */

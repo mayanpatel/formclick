@@ -103,6 +103,7 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 - A new Custom song asks for its key, then opens chord editing.
 - The Edit button is gone. Done and Save song stay above the chart while you edit, Save song is also at the top of Songs, and your own songs there have a bin to delete them.
 - Opening Tempo or Mixer closes the Jam panel, and the other way round. Jam itself stays on.
+- Mixer is just its icon on every screen, and lights up while it's open.
 - `keys.js` moves chords and roots between keys. `chart-menus.js` has the two menus.
 
 ### v3.21: One Jam panel
