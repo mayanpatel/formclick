@@ -97,6 +97,7 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 ### v3.23: Improve timing in the tour
 
 - "Practise rudiments in time" is now "Improve timing". It explains how to practise with click gaps, then what Drills is for.
+- "Trade with a band" is now "Trade and jam", to match the Jam button.
 
 ### v3.22: Change a song's key
 

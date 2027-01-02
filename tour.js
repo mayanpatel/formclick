@@ -254,7 +254,7 @@
       end: ["Can the band follow you?", "Yes, if someone could name the tune from your drumming alone. Hold a bar to mark the rest of it."]
     },
     {
-      title: "Trade with a band",
+      title: "Trade and jam",
       sub: "Play or sing into the microphone, and the piano answers you.",
       mini: ["", "", "", "", "you", "you", "you", "you"],
       band: true,
