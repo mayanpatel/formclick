@@ -46,6 +46,11 @@ const between = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, ht
 ["bpm", "tap-tempo", "click-mode", "count-in", "cue-interval", "click-gaps"].forEach((id) => assert.ok(between('id="tempo-panel"', 'id="mixer-panel"').includes(`id="${id}"`), `#${id} should be in the tempo shelf`));
 Array.from(html.matchAll(/data-fold="[^"]+"[^>]*aria-controls="([^"]+)"/g)).forEach(([, id]) => assert.ok(ids.includes(id), `Missing shelf #${id}`));
 
+// The bell beside a bar's number was once hidden by another stylesheet.
+fs.readdirSync(root).filter((file) => file.endsWith(".css")).forEach((file) => {
+  assert.doesNotMatch(fs.readFileSync(path.join(root, file), "utf8"), /\.has-bell[^{}]*\{[^}]*display:\s*none/, `${file} should not hide the bell`);
+});
+
 const localAssets = [
   ...Array.from(html.matchAll(/(?:src|href)="([^"#]+)"/g), (match) => match[1]),
   ...manifest.icons.map((icon) => icon.src)
@@ -61,7 +66,7 @@ const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const cachedFiles = Array.from(serviceWorker.matchAll(/^  "\.\/([^"]*)",?$/gm), (match) => match[1]);
 Array.from(html.matchAll(/(?:src|href)="([^"#]+)"/g), (match) => match[1])
   .filter((asset) => !asset.startsWith("http"))
-  .concat(Array.from(styles.matchAll(/url\("([^"]+)"\)/g), (match) => match[1]))
+  .concat(Array.from(styles.matchAll(/url\("((?!data:)[^"]+)"\)/g), (match) => match[1]))
   .forEach((asset) => {
     assert.ok(cachedFiles.includes(asset), `sw.js must cache the exact address the page requests: ${asset}`);
   });

@@ -1879,12 +1879,12 @@ function getSelectedOptionLabel(select) {
 
 function renderActiveSummaries() {
   const cueLabel = els.cueInterval.value === "map"
-    ? "Cue map"
+    ? "Bell every phrase"
     : els.cueInterval.value === "off"
-    ? "Cue off"
+    ? "Bell off"
     : els.cueInterval.value === "chorus"
-      ? "Cue chorus"
-      : `Cue ${els.cueInterval.value}`;
+      ? "Bell top of chorus"
+      : `Bell every ${els.cueInterval.value}`;
   els.settingsSummary.textContent = `${getSelectedOptionLabel(els.clickMode)} / ${cueLabel}`;
 
   document.querySelectorAll("[data-bass-choice]").forEach((button) => {
@@ -2239,7 +2239,7 @@ function renderRootsNote() {
   const empty = !Object.keys(getCurrentFormCustomRoots()).length;
   const wantsNotes = els.rootEditEnabled.checked || state.pianoEnabled;
   note.textContent = preset?.note
-    || (!empty ? "" : preset ? "Root notes still to be added for this tune. The form, click and cues work now."
+    || (!empty ? "" : preset ? "Root notes still to be added for this tune. The form, click and bell work now."
       : wantsNotes ? "To hear the bass or piano, tap Edit and add some chords." : "");
   note.hidden = !note.textContent;
 }
@@ -2853,14 +2853,14 @@ function paintCueBar(barIndex, phrases) {
   return `${marks.length ? `${draw(marks)} top / 100% 42% no-repeat, ` : ""}${draw(fills)}`;
 }
 
-// "Melody map" is one of the Cues choices, offered when the song has cues and picked for you until you choose another.
+// "Every phrase" is one of the Bell choices, offered when the song has phrases marked and picked for you until you choose another.
 function syncCueMenu() {
   const hasMap = getCuePhrases().length > 0;
   let option = els.cueInterval.querySelector('option[value="map"]');
   if (hasMap && !option) {
     option = document.createElement("option");
     option.value = "map";
-    option.textContent = "Melody map";
+    option.textContent = "Every phrase";
     els.cueInterval.append(option);
   } else if (!hasMap && option) {
     option.remove();
@@ -2868,7 +2868,7 @@ function syncCueMenu() {
   els.cueInterval.value = hasMap && state.useMap ? "map" : state.cueAlone;
   const note = document.querySelector("#cue-note");
   note.hidden = !(hasMap && !state.useMap && state.editTab === "cues");
-  note.textContent = note.hidden ? "" : "This map is silent for now. Choose Melody map under Cues to hear it.";
+  note.textContent = note.hidden ? "" : "These phrases are silent for now. Open the tempo button and set Bell to Every phrase to hear them.";
   renderActiveSummaries();
 }
 
@@ -2951,7 +2951,7 @@ function bindCueEditor() {
   document.querySelector("#cue-remove").addEventListener("click", () => {
     removePhrases((phrase) => phrase.start !== state.cueStart, "Phrase removed.");
   });
-  els.clearCues.addEventListener("click", () => removePhrases(() => false, "All cues cleared."));
+  els.clearCues.addEventListener("click", () => removePhrases(() => false, "All phrases cleared."));
   document.querySelector("#cue-prev").addEventListener("click", () => stepPhrase(-1));
   document.querySelector("#cue-next").addEventListener("click", () => stepPhrase(1));
   document.querySelector("#cue-add").addEventListener("click", (event) => {

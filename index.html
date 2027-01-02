@@ -12,7 +12,7 @@
     <title>FormClick</title>
     <link rel="stylesheet" href="styles.css?v=3.13">
     <link rel="stylesheet" href="library.css?v=3.16">
-    <link rel="stylesheet" href="player.css?v=3.19">
+    <link rel="stylesheet" href="player.css?v=3.20">
     <link rel="stylesheet" href="trade.css?v=3.21">
     <link rel="stylesheet" href="tour.css?v=3.13">
   </head>
@@ -59,15 +59,15 @@
               <option value="0">Off</option>
               <option value="1" selected>1 bar</option>
               <option value="2">2 bars</option>
-            </select></label><label class="chip"><span class="chip-name">Cues</span><span class="chip-said" data-said="cue-interval" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="cue-interval">
+            </select></label><label class="chip"><span class="chip-name">Bell</span><span class="chip-said" data-said="cue-interval" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="cue-interval">
               <option value="off">Off</option>
-              <option value="1">1 bar</option>
-              <option value="2">2 bars</option>
-              <option value="3">3 bars</option>
-              <option value="4">4 bars</option>
-              <option value="8" selected>8 bars</option>
-              <option value="16">16 bars</option>
-              <option value="chorus">Chorus</option>
+              <option value="1">Every bar</option>
+              <option value="2">Every 2 bars</option>
+              <option value="3">Every 3 bars</option>
+              <option value="4">Every 4 bars</option>
+              <option value="8" selected>Every 8 bars</option>
+              <option value="16">Every 16 bars</option>
+              <option value="chorus">Top of chorus</option>
             </select></label><label class="chip"><span class="chip-name">Click gaps</span><span class="chip-said" data-said="click-gaps" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="click-gaps">
                 <option value="off" selected>Off</option>
                 <option value="1">1 on, 1 off</option>
@@ -97,7 +97,7 @@
           <div class="sound" data-sound="Drums"><label class="sound-name" for="drums-volume-mute">Drums</label><button id="drums-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute drums"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="drums-volume" type="range" min="0" max="100" step="1" value="0" aria-label="Drums volume"><output aria-hidden="true">0</output><div class="sound-more"><div class="switch" role="group" aria-label="Drum sound"><button type="button" data-drums-style="sticks" aria-pressed="false">Sticks</button><button type="button" data-drums-style="brushes" aria-pressed="false">Brushes</button></div></div></div>
           <div class="sound" data-sound="Sax" hidden><label class="sound-name" for="sax-volume-mute">Sax</label><button id="sax-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute sax"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="sax-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Sax volume"><output aria-hidden="true">70</output></div>
           <div class="sound" data-sound="Click"><label class="sound-name" for="click-volume-mute">Click</label><button id="click-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute click"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="click-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Click volume"><output aria-hidden="true">70</output></div>
-          <div class="sound" data-sound="Cues"><label class="sound-name" for="cue-volume-mute">Cues</label><button id="cue-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute cues"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="cue-volume" type="range" min="0" max="100" step="1" value="85" aria-label="Cues volume"><output aria-hidden="true">85</output></div>
+          <div class="sound" data-sound="Bell"><label class="sound-name" for="cue-volume-mute">Bell</label><button id="cue-volume-mute" class="mute" type="button" aria-pressed="false" aria-label="Mute bell"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z"/><path class="waves" d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/><path class="cross" d="M13.500 8l4 4M17.500 8l-4 4"/></svg></button><input id="cue-volume" type="range" min="0" max="100" step="1" value="85" aria-label="Bell volume"><output aria-hidden="true">85</output></div>
         </div><div hidden><select id="bass-style">
                 <option value="ballad" selected>Roots, whole notes</option>
                 <option value="jazz">Roots, quarter notes</option>
@@ -124,11 +124,11 @@
             </button>
           </div>
         </div>
-        <p id="roots-note" class="roots-note" hidden>Root notes still to be added for this tune. The form, click and cues work now.</p>
+        <p id="roots-note" class="roots-note" hidden>Root notes still to be added for this tune. The form, click and bell work now.</p>
         <div id="edit-bar" class="edit-bar" hidden>
           <div class="edit-tabs" role="group" aria-label="Edit">
             <button type="button" data-edit-tab="chords" aria-pressed="true">Chords</button>
-            <button type="button" data-edit-tab="cues" aria-pressed="false">Cues</button>
+            <button type="button" data-edit-tab="cues" aria-pressed="false">Phrases</button>
           </div>
           <div class="save-group"><span id="unsaved-mark" class="unsaved-mark" role="status" hidden>Not saved</span><button id="open-save" class="secondary-button" type="button">Save song</button></div>
           <div class="edit-line">
@@ -179,7 +179,7 @@
             <button id="clear-current-song" class="text-button" type="button">Start blank</button>
             <button id="delete-song" class="text-button is-danger" type="button">Delete song</button>
           </div>
-          <button id="clear-cues" class="text-button is-danger" type="button" hidden>Clear all cues</button>
+          <button id="clear-cues" class="text-button is-danger" type="button" hidden>Clear all phrases</button>
         </div>
       </section>
       <p class="credits"><button id="tour-link" class="tour-link" type="button">Tour</button><button id="credits-link" class="tour-link" type="button" aria-haspopup="dialog">Credits</button></p>
@@ -290,9 +290,9 @@
     <script src="kit.js?v=3.14"></script>
     <script src="kit-view.js?v=3.15"></script>
     <script src="my-kit.js?v=3.17"></script>
-    <script src="app.js?v=3.19"></script>
+    <script src="app.js?v=3.20"></script>
     <script src="library-ui.js?v=3.16"></script>
-    <script src="player.js?v=3.19"></script>
+    <script src="player.js?v=3.20"></script>
     <script src="run-ui.js?v=3.21"></script>
     <script src="trade-ui.js?v=3.21"></script>
     <script src="trainer-timing.js?v=3.17"></script>
