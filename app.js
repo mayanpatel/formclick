@@ -222,7 +222,6 @@ const els = {
   openSave: document.querySelector("#open-save"),
   saveDialog: document.querySelector("#save-dialog"),
   runtimeStatus: document.querySelector("#runtime-status"),
-  loopSummary: document.querySelector("#loop-summary"),
   bassSummary: document.querySelector("#bass-summary"),
   tradingSummary: document.querySelector("#trading-summary"),
   songEditorTitle: document.querySelector("#song-editor-title"),
@@ -1888,10 +1887,6 @@ function renderActiveSummaries() {
       : `Cue ${els.cueInterval.value}`;
   els.settingsSummary.textContent = `${getSelectedOptionLabel(els.clickMode)} / ${cueLabel}`;
 
-  const loop = getActiveLoopRange();
-  els.loopSummary.hidden = !loop.active;
-  els.loopSummary.textContent = loop.active ? `Loop: ${getSelectedOptionLabel(els.sectionLoop)}` : "";
-
   document.querySelectorAll("[data-bass-choice]").forEach((button) => {
     const playing = !els.rootEditEnabled.checked ? "off" : els.bassStyle.value === "walking" ? "walking" : "roots";
     const active = button.dataset.bassChoice === playing;
@@ -1936,10 +1931,14 @@ function renderSectionLoopOptions() {
   offOption.textContent = "Off";
   els.sectionLoop.append(offOption);
 
+  let firstBar = 1;
   form.sections.forEach((section, index) => {
     const option = document.createElement("option");
+    const lastBar = firstBar + section.bars - 1;
     option.value = String(index);
-    option.textContent = `${section.label} (${section.bars} bars)`;
+    // Songs often have two A sections, so each says where it is.
+    option.textContent = `${section.label}, ${lastBar > firstBar ? `bars ${firstBar} to ${lastBar}` : `bar ${firstBar}`}`;
+    firstBar = lastBar + 1;
     els.sectionLoop.append(option);
   });
 

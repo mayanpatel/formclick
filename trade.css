@@ -1,6 +1,5 @@
 /* Trading mode: the panel, what was played on the chart, the player cards and the tap pads */
 [hidden] { display: none !important; }
-.player #setup-panel .chip:has(#solo-style, #practice-mode, #trade-with) { display: none !important; }
 .row-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .row-controls .chip { flex: 0 0 auto; }
 .page .more { min-height: 44px; padding: 0 14px; background: var(--soft); color: var(--text); font-size: 1rem; font-weight: 500; white-space: nowrap; }
@@ -145,7 +144,7 @@
 .trade-panel h3 + .seg { margin: 0; }
 @media (min-width: 1000px) { .under-chart { display: none; } }
 
-/* Set up's one trading control */
+/* Jam's on and off switch */
 .page .trade-switch { display: flex; min-height: 44px; align-items: center; gap: 10px; margin-inline-start: auto; padding: 0; border: 0; background: none; color: var(--text); font: 500 1rem Inter, sans-serif; cursor: pointer; }
 .trade-settings { display: contents; }
 .trade-settings[hidden], .trade-aside[hidden] { display: none; }
@@ -309,16 +308,6 @@
   .kit-top { grid-area: top; } .kit-view { grid-area: view; } .kit-rest { grid-area: rest; } .kit-lines { grid-area: lines; }
 }
 @media (prefers-reduced-motion: reduce) { .kit-pic [data-sound] { transition: none; } .kit-pic .opened .top-hat { transform: none; } }
-/* six buttons share the top row on a phone */
-@media (max-width: 560px) {
-  .player .control-layout .bar-buttons { grid-template-columns: 1.12fr 1fr .95fr .95fr 1.12fr 42px; gap: 4px; }
-  .player .bar-buttons .fold { padding: 0 2px; font-size: 0.875rem; justify-content: center; }
-  .player .bar-buttons strong { font-size: 1.25rem; }
-  .player .bar-buttons .fold .unit, .player .bar-buttons .fold:not([data-fold="tempo"]) .chev { display: none; }
-}
-@media (min-width: 561px) and (max-width: 720px) { .player .control-layout .bar-buttons { grid-template-columns: repeat(6, minmax(0, 1fr)); } .player .bar-buttons .trade-button { justify-content: center; } .player .bar-buttons .fold .unit { display: none; } }
-@media (max-width: 360px) { .player .bar-buttons .fold .chev { display: none; } }
-
 /* How will you play? Then a check that it hears you */
 .ask { display: grid; gap: 10px; }
 .page .ask .ask-title { color: var(--text); font-size: 1.25rem; font-weight: 600; outline: none; }
@@ -339,13 +328,6 @@
 /* While the chart scrolls on a narrow screen, whose turn it is stays under the player bar */
 @media (max-width: 999px) {
   .is-playing:not(.trade-off) .trade-row { position: sticky; z-index: 19; top: calc(var(--band, 110px) + env(safe-area-inset-top)); margin-inline: -4px; padding: 6px 4px; background: #111111; }
-}
-
-/* Room for the song's name beside six buttons, on an upright iPad or a phone held sideways */
-@media (min-width: 721px) and (max-width: 940px) {
-  .bar-buttons { gap: 6px; }
-  .player .bar-buttons .fold, .page .bar-buttons .edit-toggle { min-width: 0; padding-inline: 10px; }
-  .player .bar-buttons .fold .unit, .player .bar-buttons .fold:not([data-fold="tempo"]) .chev { display: none; }
 }
 
 /* The Rhythm trainer fills the screen. What's inside it is in trainer.css */

@@ -1,4 +1,4 @@
-// Trading mode: the switch in Set up, the panel, and what was played drawn on the chart. trading.js decides the turns.
+// Jam, which is trading with the band or playing a run: its button, the panel, and what was played drawn on the chart. trading.js decides the turns.
 (() => {
   const make = (tag, props = {}, ...kids) => {
     const { data, style, ...rest } = props;
@@ -97,7 +97,7 @@
   }
   // What's happening, in words, for every version.
   function status() {
-    if (!trading.on()) return { kind: "off", chip: "Trading is off", main: "Choose a length to start trading", sub: "" };
+    if (!trading.on()) return { kind: "off", chip: "Jam is off", main: "Choose a length to start trading", sub: "" };
     const at = here();
     if (trading.isRun()) return runPanel.status(at);
     const bar = at === null ? null : Math.max(0, at); // the first beat is drawn a moment before it sounds
@@ -449,7 +449,7 @@
             if (heard) { said.textContent = `${what}Play more if you like.`; return; }
             heard = true;
             window.clearTimeout(quiet);
-            show("check", "It hears you", `${what}Play more if you like.`, act(first ? "Turn trading on" : "Done", () => finish("mic"), "secondary-button is-main"), ...(first ? [act("Back", how, "text-button")] : []));
+            show("check", "It hears you", `${what}Play more if you like.`, act(first ? "Turn Jam on" : "Done", () => finish("mic"), "secondary-button is-main"), ...(first ? [act("Back", how, "text-button")] : []));
           },
           onEnded: () => { if (mine === turn) failed(); }
         });
@@ -527,7 +527,7 @@
   const playing = make("details", { className: "how" }, make("summary", {}, "How they play", icon(CHEV)), replies, fineTune());
   // Trading is switched on here, with everything else about it, so there is one place to look.
   const switchSaid = make("span");
-  const toggle = make("button", { type: "button", className: "trade-switch", role: "switch", ariaLabel: "Trading" }, switchSaid, make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
+  const toggle = make("button", { type: "button", className: "trade-switch", role: "switch", ariaLabel: "Jam" }, switchSaid, make("span", { className: "switch-track", ariaHidden: "true" }, make("i")));
   const about = make("p", { className: "trade-about" }, "Swap solos with the band, or plan a whole song: the head, comping, solos and trading.");
   const runPanel = window.FormClickRunPanel({ make, icon, CHEV, chip, paints, refresh: () => refresh() });
   const lengthPick = segment("Trade length", () => lengths(), length.get, length.put);
@@ -554,7 +554,7 @@
     who.hidden = run;
   });
   const panel = make("div", { className: "trade-panel" },
-    make("div", { className: "panel-head" }, make("h2", {}, "Trade"), panelStatus, toggle), about, ask.node, settings);
+    make("div", { className: "panel-head" }, make("h2", {}, "Jam"), panelStatus, toggle), about, ask.node, settings);
   paints.push(() => {
     settings.hidden = !trading.on() || ask.isOpen();
     about.hidden = trading.on() || ask.isOpen();
@@ -577,7 +577,7 @@
 
   const sheetBody = make("div", { className: "sheet-body" });
   const sheetClose = make("button", { type: "button", className: "secondary-button" }, "Done");
-  const sheet = make("dialog", { className: "trade-sheet", ariaLabel: "Trade settings" }, sheetBody, sheetClose);
+  const sheet = make("dialog", { className: "trade-sheet", ariaLabel: "Jam settings" }, sheetBody, sheetClose);
   sheetClose.addEventListener("click", () => sheet.close());
   sheet.addEventListener("click", (event) => { if (event.target === sheet) sheet.close(); });
   function openSheet() { sheetBody.append(panel); sheet.showModal(); refresh(); }
@@ -629,7 +629,7 @@
   const row = make("div", { className: "trade-row" }, turnChip(), hearing, slowNote(), troubleNote(), lastTurnCheck());
   const stage = document.querySelector(".form-stage");
   const wrap = make("div", { className: "stage-wrap" });
-  const aside = make("aside", { className: "trade-aside", ariaLabel: "Trade settings" });
+  const aside = make("aside", { className: "trade-aside", ariaLabel: "Jam settings" });
   stage.before(wrap);
   wrap.append(stage, aside);
   stage.prepend(row);
@@ -718,7 +718,7 @@
     toggle.setAttribute("aria-checked", String(on));
     switchSaid.textContent = on ? "On" : "Off";
     button.classList.toggle("is-trading", on);
-    button.setAttribute("aria-label", on ? trading.isRun() ? "Trade, playing a run" : "Trade, on" : "Trade");
+    button.setAttribute("aria-label", on ? trading.isRun() ? "Jam, playing a run" : "Jam, on" : "Jam");
     button.setAttribute("aria-expanded", String(narrow.matches ? sheet.open : isBeside()));
     aside.hidden = !isBeside();
     document.body.classList.toggle("trade-off", !on);
