@@ -41,13 +41,6 @@ The built-in songs are in `library.js` (five older ones have their roots in `app
 
 Each built-in song is one row: title, composer, key, form, tempo, chart, and beats per bar if it isn't 4. In a chart `|` separates bars and a space separates chords. One chord fills the bar, two land on beats 1 and 3, and with three or four each takes a beat, with `-` where the previous chord carries on.
 
-### v3.21: One Jam panel
-
-- Trading and runs are one thing: a plan. Trade is a plan of one step that loops, and settings saved before carry over.
-- The panel has three sections, Listening, Plan and Band. Jam's switch is in the panel and above the chart.
-- The sign above the chart is smaller.
-- The Rhythm button is now called Drills.
-
 ### Importing songs
 
 Songs, then Choose file, reads a JSON list of songs. It stays in the browser on that device and is never uploaded. File format in the app shows this same example:
@@ -98,6 +91,13 @@ node --test tests/*.test.js
 Then check by hand on an iPad and a phone: play a song with Walking bass and piano, change song while playing, edit and save a song, reload, and open the installed app without a connection.
 
 ## Version Notes
+
+### v3.21: One Jam panel
+
+- Trading and runs are one thing: a plan. Trade is a plan of one step that loops, and settings saved before carry over.
+- The panel has three sections, Listening, Plan and Band. Jam's switch is in the panel and above the chart.
+- The sign above the chart is smaller.
+- The Rhythm button is now called Drills.
 
 ### v3.19: Simpler player bar
 
