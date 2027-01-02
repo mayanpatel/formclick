@@ -26,11 +26,11 @@ const tour = fs.readFileSync(path.join(root, "tour.js"), "utf8");
 const libraryUi = fs.readFileSync(path.join(root, "library-ui.js"), "utf8");
 [...Array.from(player.matchAll(/\$\("([\w-]+)"\)/g)), ...Array.from(libraryUi.matchAll(/\$\("([\w-]+)"\)/g)), ...Array.from(tour.matchAll(/(?:\$|menu)\("([\w-]+)"/g))]
   .map((match) => match[1])
-  .filter((id) => id !== "tune-key" && id !== "practice-said")
+  .filter((id) => !["practice-said", "key-menu"].includes(id)) // chart-menus.js makes the key menu
   .forEach((id) => assert.ok(ids.includes(id), `Missing HTML element for #${id}`));
 
 // Songs and settings already saved on someone's device are kept under these names. Renaming one loses them.
-["formclick-state-v2", "formclick-local-songs-v1", "formclick-setups-v1", "formclick-imported-v1", "formclick-custom-v1"].forEach((key) => {
+["formclick-state-v2", "formclick-local-songs-v1", "formclick-setups-v1", "formclick-imported-v1", "formclick-custom-v1", "formclick-song-keys-v1", "formclick-reads-v1"].forEach((key) => {
   assert.ok(app.includes(`"${key}"`), `Saved data key missing: ${key}`);
 });
 assert.match(app, /core\.resolveSongFormDefinition\(/, "Song presets should resolve known forms and custom sections");

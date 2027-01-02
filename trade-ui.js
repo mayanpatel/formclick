@@ -614,7 +614,7 @@
     refresh();
   });
   // The chart has the screen to itself while it's being edited.
-  els.editToggle.addEventListener("click", () => queueMicrotask(() => { button.disabled = Boolean(state.isEditing); }));
+  window.addEventListener("formclick-editing", () => { button.disabled = Boolean(state.isEditing); });
   const touring = () => document.body.classList.contains("tour-on");
   function turnOff() { ask.close(); pick(els.practiceMode, "normal"); refresh(); }
   // The first time, it opens on Listening, so they can say what they play.

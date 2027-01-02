@@ -71,10 +71,11 @@
     const row = button("", () => {
       if (songPresets[state.songPresetKey]) returnToCustom();
       dialog.close();
+      if (!Object.keys(getCurrentFormCustomRoots()).length) window.dispatchEvent(new Event("formclick-new-song"));
     }, "library-row");
     if (!songPresets[state.songPresetKey]) row.setAttribute("aria-current", "true");
     const words = el("span", "library-words");
-    words.append(el("strong", "", "Custom"), el("span", "", "Set your own form and bass notes"));
+    words.append(el("strong", "", "Custom"), el("span", "", "Write your own: pick a key, then add chords"));
     row.append(words);
     return row;
   }
@@ -131,6 +132,7 @@
     const previous = songPresets[state.songPresetKey];
     importedSongs = next;
     const stored = writeStorage(storageKeys.imported, window.FormClickLibrary.pack(next));
+    keepSongShifts(Object.fromEntries(Object.keys(next.songs).map((songKey) => [songKey, 0]))); // a new file's songs come in their own keys
     refreshSongPresetMap();
     if (previous && !songPresets[state.songPresetKey]) clearCurrentSong();
     buildIndex();

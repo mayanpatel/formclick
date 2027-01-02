@@ -88,6 +88,7 @@ function createHarness() {
     AudioContext: FakeAudioContext,
     FormClickCore: require("../core.js"),
     FormClickWalking: require("../walking.js"),
+    FormClickKeys: require("../keys.js"),
     setTimeout,
     clearTimeout,
     setInterval: () => 1,

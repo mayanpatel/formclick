@@ -207,10 +207,7 @@ body.is-playing .form-grid .bar-cell.is-selected-edit:not(.is-current) .bar-root
 
 /* Melody cues, inside Edit */
 [hidden].play-cues, [hidden].edit-more-row { display: none; }
-.edit-tabs { display: flex; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
-.edit-tabs button { min-width: 92px; min-height: 42px; padding: 0 16px; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-weight: 800; }
-.edit-tabs button[aria-pressed="true"] { background: var(--gold); color: #15120a; }
-.edit-tabs button:focus-visible { outline-offset: -3px; }
+.edit-name { min-height: 44px; margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 44px; }
 .edit-line { display: flex; flex: 1 0 100%; align-items: center; gap: 12px; min-height: 44px; }
 .edit-line p { flex: 1 1 auto; min-width: 0; }
 .play-cues { display: flex; flex: none; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; }
@@ -243,6 +240,7 @@ body:not(.is-playing) .form-grid.is-editing .bar-cell.has-cue.is-current:not(.is
 @media (max-width: 560px) { .settings-panel .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; } .settings-grid > label { font-size: 0.8rem; } .settings-panel select { padding-inline: 10px; } }
 
 .edit-bar .cue-note { flex: 1 0 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-strong); color: var(--text); font-size: 0.9rem; line-height: 1.4; }
+.edit-bar.is-waiting .cue-note { color: var(--text); font-weight: 400; }
 .edit-bar .cue-note[hidden] { display: none; }
 
 .save-group { display: flex; align-items: center; gap: 10px; }
