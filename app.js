@@ -1879,7 +1879,7 @@ function getSelectedOptionLabel(select) {
 
 function renderActiveSummaries() {
   const cueLabel = els.cueInterval.value === "map"
-    ? "Bell every phrase"
+    ? "Bell phrase start & end"
     : els.cueInterval.value === "off"
     ? "Bell off"
     : els.cueInterval.value === "chorus"
@@ -2853,22 +2853,23 @@ function paintCueBar(barIndex, phrases) {
   return `${marks.length ? `${draw(marks)} top / 100% 42% no-repeat, ` : ""}${draw(fills)}`;
 }
 
-// "Every phrase" is one of the Bell choices, offered when the song has phrases marked and picked for you until you choose another.
+// "Phrase start & end" is one of the Bell choices, offered when the song has phrases marked and picked for you until you choose another.
 function syncCueMenu() {
   const hasMap = getCuePhrases().length > 0;
   let option = els.cueInterval.querySelector('option[value="map"]');
   if (hasMap && !option) {
     option = document.createElement("option");
     option.value = "map";
-    option.textContent = "Every phrase";
+    option.textContent = "Phrase start & end";
+    option.dataset.chip = "Phrases";
     els.cueInterval.append(option);
   } else if (!hasMap && option) {
     option.remove();
   }
   els.cueInterval.value = hasMap && state.useMap ? "map" : state.cueAlone;
   const note = document.querySelector("#cue-note");
-  note.hidden = !(hasMap && !state.useMap && state.editTab === "cues");
-  note.textContent = note.hidden ? "" : "These phrases are silent for now. Open the tempo button and set Bell to Every phrase to hear them.";
+  note.hidden = state.editTab !== "cues";
+  note.textContent = note.hidden ? "" : !hasMap || state.useMap ? "High note where a phrase starts, low note where it ends." : "These phrases are silent for now. Open the tempo button and set Bell to Phrase start & end to hear them.";
   renderActiveSummaries();
 }
 

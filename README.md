@@ -14,7 +14,7 @@ Version 3 puts the song first. Pick a tune, press Play, and the bass and piano f
 - **Mixer:** one row each for Bass, Piano, Drums, Click and Bell. Zero is off. The mixer stays as you left it when you change songs.
 - **Edit, Chords:** up to four chords in a bar, picked by root, type and extension.
 - **Edit, Phrases:** a melody map. Mark where each phrase starts and ends to colour the bars and hear a sound at each point.
-- **Click and bell:** quarters, 2 & 4, beat 1 or off; count-in; a bell every 1, 2, 3, 4, 8 or 16 bars, at the top of each chorus, or at every marked phrase. A small bell marks the bars where it sounds.
+- **Click and bell:** quarters, 2 & 4, beat 1 or off; count-in; a bell every 1, 2, 3, 4, 8 or 16 bars, at the top of each chorus, or at the start and end of every marked phrase. A small bell marks the bars where it sounds.
 - **Practice tools:** click gaps and section loop.
 - **Jam:** tap Jam and switch it on to play with the band to a plan. The panel has three sections, one open at a time: Listening (microphone or taps), Plan and Band (who plays, their styles and how they reply). The switch is also above the chart when the panel is closed. Your turn is silent, the chart shows what was played, and the players can answer what you tap, or what the microphone hears. The microphone only works over https or on localhost, and your last turn stays in the page's memory.
 - **Plans:** start from Trade, Solo, Comp or Full tune. Trade 2s, 4s, 8s, choruses, or build up through them, with players in turn, one player or the whole band. A plan goes chorus by chorus and either loops or ends together. Change any chorus or save your own under My runs. Drummers get plans that keep time instead of playing the melody. Each song keeps its plan.
@@ -103,7 +103,7 @@ Then check by hand on an iPad and a phone: play a song with Walking bass and pia
 
 - Cues is now called Bell, and its choices say how often it rings, such as Every 4 bars or Top of chorus.
 - A small bell beside the bar number marks each bar where it rings, with Jam on or off. It replaces the blue dot, which trading had hidden.
-- The Cues tab in Edit is now Phrases, and Melody map in the Bell list is now Every phrase.
+- The Cues tab in Edit is now Phrases, and Melody map in the Bell list is now Phrase start & end.
 
 ### v3.19: Simpler player bar
 

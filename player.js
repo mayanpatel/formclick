@@ -22,7 +22,7 @@
   document.querySelectorAll("[data-said]").forEach((node) => {
     const select = $(node.dataset.said);
     paint[select.id] = () => {
-      const text = said(select);
+      const text = select.options[select.selectedIndex]?.dataset.chip || said(select); // some choices are too long for the button
       if (node.firstChild.textContent !== text) node.firstChild.textContent = text;
       paintPractice();
     };
