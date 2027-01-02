@@ -161,6 +161,8 @@ Object.assign(standardSongPresets, window.FormClickLibrary.presets);
 let importedSongs = { fileName: "", songs: {}, skipped: [] };
 let builtInSongPresets = standardSongPresets;
 let songPresets = { ...standardSongPresets };
+let originalSongs = songPresets; // every song in the key it came in
+let songShifts = {}; // songs moved to another key, in semitones up from their own: { songKey: 3 }
 
 const els = {
   startStop: document.querySelector("#start-stop"),
@@ -195,6 +197,7 @@ const els = {
   clickMode: document.querySelector("#click-mode"),
   countIn: document.querySelector("#count-in"),
   cueInterval: document.querySelector("#cue-interval"),
+  editPhrases: document.querySelector("#edit-phrases"),
   settingsPanel: document.querySelector(".settings-panel"),
   settingsSummary: document.querySelector("#settings-summary"),
   clickVolume: document.querySelector("#click-volume"),
@@ -214,7 +217,8 @@ const els = {
   formName: document.querySelector("#form-name"),
   phraseStatus: document.querySelector("#phrase-status"),
   formGrid: document.querySelector("#form-grid"),
-  editToggle: document.querySelector("#edit-toggle"),
+  editHead: document.querySelector("#edit-head"),
+  editDone: document.querySelector("#edit-done"),
   editBar: document.querySelector("#edit-bar"),
   editHint: document.querySelector("#edit-hint"),
   editMore: document.querySelector("#edit-more"),
@@ -232,8 +236,7 @@ const els = {
   songEditorHint: document.querySelector("#song-editor-hint"),
   songEditorStatus: document.querySelector("#song-editor-status"),
   useSongDraft: document.querySelector("#use-song-draft"),
-  saveSong: document.querySelector("#save-song"),
-  deleteSong: document.querySelector("#delete-song")
+  saveSong: document.querySelector("#save-song")
 };
 
 const state = {
@@ -259,6 +262,8 @@ const state = {
   formKey: "aaba32",
   songPresetKey: "",
   isCustomSong: false,
+  customKey: "", // the key of a song of their own that isn't saved yet, such as "G minor"
+  reads: "C", // whose chart is shown: C for concert, or Bb or Eb for a player who reads in that
   isEditing: false,
   selectedBarIndex: null,
   selectedBeat: 0,
@@ -289,7 +294,9 @@ const storageKeys = {
   imported: "formclick-imported-v1",
   localSongs: "formclick-local-songs-v1",
   legacySetups: "formclick-setups-v1",
-  customDraft: "formclick-custom-v1"
+  customDraft: "formclick-custom-v1",
+  songKeys: "formclick-song-keys-v1",
+  reads: "formclick-reads-v1"
 };
 
 const bpmLimits = {
@@ -1124,7 +1131,7 @@ function describeSong() {
   const [first, fourth] = form % 12 ? [chordAt(0)] : [chordAt(0), chordAt(form / 3)]; // a blues moves up a fourth a third of the way in
   const isBlues = first && fourth && (fourth.root - first.root + 12) % 12 === 5 && first.steps.third === 4
     && (first.steps.seventh === 10 || /blues/i.test(preset?.title || ""));
-  const key = preset?.key || "";
+  const key = getSongKey()?.name || "";
   return {
     bpm: state.bpm,
     beatsPerBar: state.beatsPerBar,
@@ -1518,7 +1525,7 @@ function scheduleBeat(beatIndex, time) {
 
 // The band's last chord: the song's home chord, held, with a cymbal if the drummer is playing. A bell if nobody else is.
 function playRunEnding(time) {
-  const home = /^([A-G][b#]?) (major|minor)$/.exec(songPresets[state.songPresetKey]?.key || "");
+  const home = /^([A-G][b#]?) (major|minor)$/.exec(getSongKey()?.name || "");
   const chart = getLoopChords();
   const chord = window.FormClickWalking.parseChord(home ? `${home[1]}${home[2] === "minor" ? "m7" : "6"}` : chart.at(-1)?.findLast(Boolean) || "");
   const length = Math.max(2.6, 4 * getBeatDuration());
@@ -1879,7 +1886,7 @@ function getSelectedOptionLabel(select) {
 
 function renderActiveSummaries() {
   const cueLabel = els.cueInterval.value === "map"
-    ? "Bell every phrase"
+    ? "Bell phrase start & end"
     : els.cueInterval.value === "off"
     ? "Bell off"
     : els.cueInterval.value === "chorus"
@@ -1984,7 +1991,7 @@ function getSoundingChord(barIndex, beat) {
       return chord;
     }
   }
-  return "C?";
+  return `${getSongKey()?.tonic || "C"}?`;
 }
 
 function showEditHint(message = "") {
@@ -2002,15 +2009,16 @@ function showEditHint(message = "") {
   els.cueBack.textContent = state.cueUndo ? "Undo" : "Cancel";
 }
 
-function setEditing(on) {
+// Chords are edited from the key menu, phrases from the Bell setting, and both by holding a bar.
+function setEditing(on, tab = "cues") {
   state.isEditing = on;
-  els.editToggle.setAttribute("aria-pressed", String(on));
-  document.querySelector("#edit-toggle-label").textContent = on ? "Done" : "Edit";
+  els.editHead.hidden = !on;
   els.editBar.hidden = !on;
   els.editMore.hidden = !on;
   els.formGrid.classList.toggle("is-editing", on);
-  closeBarEditor();
+  setEditTab(on ? tab : "chords");
   syncSavedMark();
+  window.dispatchEvent(new Event("formclick-editing"));
 }
 
 function closeBarEditor() {
@@ -2045,7 +2053,7 @@ function placeBarEditor() {
 function keepInView(cell, topBefore, editor) {
   window.scrollBy(0, cell.getBoundingClientRect().top - topBefore);
   const below = editor.getBoundingClientRect().bottom + 12 - window.innerHeight;
-  const above = cell.getBoundingClientRect().top - document.querySelector(".status-band").getBoundingClientRect().height - 12;
+  const above = cell.getBoundingClientRect().top - document.querySelector(".status-band").getBoundingClientRect().height - els.editHead.offsetHeight - 12;
   if (above < 0 || below > 0) {
     window.scrollBy(0, above < 0 ? above : Math.min(below, above));
   }
@@ -2193,7 +2201,7 @@ function openSaveDialog() {
 }
 
 function bindBarEditor() {
-  els.editToggle.addEventListener("click", () => setEditing(!state.isEditing));
+  els.editDone.addEventListener("click", () => setEditing(false));
   els.formGrid.addEventListener("click", (event) => {
     const cell = event.target.closest(".bar-cell");
     if (!state.isEditing || !cell) {
@@ -2240,7 +2248,7 @@ function renderRootsNote() {
   const wantsNotes = els.rootEditEnabled.checked || state.pianoEnabled;
   note.textContent = preset?.note
     || (!empty ? "" : preset ? "Root notes still to be added for this tune. The form, click and bell work now."
-      : wantsNotes ? "To hear the bass or piano, tap Edit and add some chords." : "");
+      : wantsNotes ? "To hear the bass or piano, hold a bar and add some chords." : "");
   note.hidden = !note.textContent;
 }
 
@@ -2299,7 +2307,84 @@ function isLocalSongKey(songKey) {
 }
 
 function refreshSongPresetMap() {
-  songPresets = { ...builtInSongPresets, ...importedSongs.songs, ...getLocalSongs() };
+  originalSongs = { ...builtInSongPresets, ...importedSongs.songs, ...getLocalSongs() };
+  songShifts = readStorage(storageKeys.songKeys, {}) || {};
+  songPresets = { ...originalSongs };
+  Object.entries(songShifts).forEach(([songKey, by]) => {
+    if (originalSongs[songKey]) songPresets[songKey] = window.FormClickKeys.moveSong(originalSongs[songKey], by);
+  });
+}
+
+// Remembers how far songs have been moved. Zero is the key they came in.
+function keepSongShifts(changes) {
+  songShifts = Object.fromEntries(Object.entries({ ...songShifts, ...changes }).filter(([, by]) => by));
+  writeStorage(storageKeys.songKeys, songShifts);
+}
+
+// The key of whatever is on screen: { tonic, minor, name }. Null when nobody has said.
+function getSongKey() {
+  return window.FormClickKeys.readKey(state.songPresetKey ? songPresets[state.songPresetKey]?.key : state.customKey);
+}
+
+// Names the key of a song of their own. Chords already there move with it, unless it had no key to move from.
+function setCustomKey(name) {
+  const was = state.customKey;
+  state.customKey = name;
+  els.songEditorKey.value = name;
+  if (window.FormClickKeys.readKey(was)) {
+    state.customBassRoots[state.formKey] = window.FormClickKeys.moveBars(getCurrentFormCustomRoots(), { key: was }, { key: name });
+  }
+  state.isCustomSong = true;
+  renderCustomRootLabels();
+  setSongPresetDisplay(null);
+  syncSavedMark();
+  persistAppState();
+}
+
+// The key a Bb or Eb player reads in, which sounds the same as the band's. Concert players read the band's own.
+function getReadingKey() {
+  const key = getSongKey() || { tonic: "C", minor: false, name: "" };
+  return { from: key, to: window.FormClickKeys.keyAbove(key, { Bb: 2, Eb: 9 }[state.reads] || 0) };
+}
+
+function setReads(reads) {
+  state.reads = ["Bb", "Eb"].includes(reads) ? reads : "C";
+  writeStorage(storageKeys.reads, state.reads);
+  renderCustomRootLabels();
+}
+
+// Editing is always in the band's key, so a chord is changed by the name it's kept under.
+function getChartLabel(name) {
+  const { from, to } = getReadingKey();
+  return getChordLabel(state.isEditing || state.reads === "C" ? name : window.FormClickKeys.moveChord(name, from.tonic, to.tonic));
+}
+
+function renderReadsNote() {
+  const note = document.querySelector("#reads-note");
+  const { to } = getReadingKey();
+  note.hidden = state.reads === "C" || !Object.keys(getCurrentFormCustomRoots()).length;
+  note.textContent = state.isEditing ? "While you edit, chords are in the band’s key."
+    : `Chords for ${state.reads} instruments${to.name ? `, in ${to.name}` : ""}`;
+}
+
+// Moves the song on screen to a key some semitones above its own. Chords changed by hand move with it, saved or not.
+function setSongKey(by) {
+  const songKey = state.songPresetKey;
+  const was = songPresets[songKey];
+  if (!window.FormClickKeys.readKey(was?.key)) {
+    return;
+  }
+  const now = window.FormClickKeys.moveSong(originalSongs[songKey], by);
+  keepSongShifts({ [songKey]: by });
+  songPresets[songKey] = now;
+  state.customBassRoots[state.formKey] = window.FormClickKeys.moveBars(getCurrentFormCustomRoots(), was, now);
+  renderSongPresetOptions();
+  renderCustomRootLabels();
+  setSongPresetDisplay(now);
+  syncSongEditorFromCurrent();
+  syncSavedMark();
+  persistAppState();
+  setRuntimeStatus(`Key changed to ${now.key}`);
 }
 
 function appendSongOption(parent, songKey, preset) {
@@ -2413,6 +2498,7 @@ async function loadSongPresets() {
 }
 
 function selectCustomSong() {
+  state.customKey = getSongKey()?.name || "";
   state.songPresetKey = "";
   state.isCustomSong = true;
   syncSongEditorFromCurrent({ clearTitle: true });
@@ -2445,7 +2531,7 @@ function returnToCustom() {
     }
   });
   els.songEditorTitle.value = "";
-  els.songEditorKey.value = "";
+  els.songEditorKey.value = state.customKey;
   setSongPresetDisplay(null);
   syncSongEditorState("New");
   persistAppState();
@@ -2474,6 +2560,7 @@ function clearCurrentSong() {
   }
 
   state.songPresetKey = "";
+  state.customKey = "";
   state.isCustomSong = false;
   els.rootEditEnabled.checked = false;
   renderCustomFormOption();
@@ -2556,6 +2643,7 @@ function applySongPreset(presetKey) {
 }
 
 function renderCustomRootLabels() {
+  renderReadsNote();
   state.barCells.forEach((cell) => {
     const barIndex = Number(cell.dataset.barIndex);
     const entry = getCustomRootEntry(barIndex);
@@ -2575,7 +2663,7 @@ function renderCustomRootLabels() {
         }
         const item = document.createElement("span");
         item.dataset.slot = String(slot);
-        item.textContent = getChordLabel(name);
+        item.textContent = getChartLabel(name);
         return [item];
       }) : slots.map((root, slot) => {
         const item = document.createElement("span");
@@ -2853,22 +2941,14 @@ function paintCueBar(barIndex, phrases) {
   return `${marks.length ? `${draw(marks)} top / 100% 42% no-repeat, ` : ""}${draw(fills)}`;
 }
 
-// "Every phrase" is one of the Bell choices, offered when the song has phrases marked and picked for you until you choose another.
+// "Phrase start & end" is one of the Bell choices, picked for you once the song has phrases marked, until you choose another.
 function syncCueMenu() {
   const hasMap = getCuePhrases().length > 0;
-  let option = els.cueInterval.querySelector('option[value="map"]');
-  if (hasMap && !option) {
-    option = document.createElement("option");
-    option.value = "map";
-    option.textContent = "Every phrase";
-    els.cueInterval.append(option);
-  } else if (!hasMap && option) {
-    option.remove();
-  }
   els.cueInterval.value = hasMap && state.useMap ? "map" : state.cueAlone;
+  els.editPhrases.hidden = els.cueInterval.value !== "map";
   const note = document.querySelector("#cue-note");
-  note.hidden = !(hasMap && !state.useMap && state.editTab === "cues");
-  note.textContent = note.hidden ? "" : "These phrases are silent for now. Open the tempo button and set Bell to Every phrase to hear them.";
+  note.hidden = state.editTab !== "cues";
+  note.textContent = note.hidden ? "" : !hasMap || state.useMap ? "High note where a phrase starts, low note where it ends." : "These phrases are silent for now. Open the tempo button and set Bell to Phrase start & end to hear them.";
   renderActiveSummaries();
 }
 
@@ -2933,20 +3013,15 @@ function renderPhraseMap() {
 function setEditTab(tab) {
   state.editTab = tab;
   const cues = tab === "cues";
-  document.querySelectorAll("[data-edit-tab]").forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.editTab === tab));
-  });
+  document.querySelector("#edit-name").textContent = cues ? "Phrases" : "Chords";
   els.formGrid.classList.toggle("is-cues", cues);
   els.playCues.hidden = !cues;
   els.clearCues.hidden = !cues;
-  document.querySelector("#chord-more").hidden = cues;
+  els.clearCurrentSong.hidden = cues;
   closeBarEditor();
 }
 
 function bindCueEditor() {
-  document.querySelectorAll("[data-edit-tab]").forEach((button) => {
-    button.addEventListener("click", () => setEditTab(button.dataset.editTab));
-  });
   els.mapBell.addEventListener("change", persistAppState);
   document.querySelector("#cue-remove").addEventListener("click", () => {
     removePhrases((phrase) => phrase.start !== state.cueStart, "Phrase removed.");
@@ -3175,7 +3250,6 @@ function renderSongEditorFormOptions() {
 
 function syncSongEditorState(status) {
   const isSavedSong = isLocalSongKey(state.songPresetKey);
-  els.deleteSong.hidden = !isSavedSong;
   els.saveSong.textContent = isSavedSong ? "Update song" : "Save song";
   els.openSave.textContent = els.saveSong.textContent;
   els.songEditorStatus.textContent = status || (isSavedSong ? "Saved" : state.songPresetKey ? "Built-in" : "New");
@@ -3194,7 +3268,7 @@ function syncSongEditorFromCurrent(options = {}) {
     els.songEditorKey.value = preset.key || "";
   } else if (options.clearTitle) {
     els.songEditorTitle.value = "";
-    els.songEditorKey.value = "";
+    els.songEditorKey.value = state.customKey;
   } else {
     els.songEditorTitle.value ||= state.customForm?.name || "";
   }
@@ -3227,6 +3301,7 @@ function applySongEditorDraft(options = {}) {
   }
 
   const previousFormKey = state.formKey;
+  state.customKey = getSongKey()?.name || "";
   state.formKey = formValue;
   state.songPresetKey = "";
   state.isCustomSong = true;
@@ -3311,6 +3386,8 @@ function saveLocalSong() {
     return;
   }
 
+  // It's saved in the key it's in now, which becomes its own key.
+  keepSongShifts({ [selectedLocalKey]: 0 });
   const localSongs = getLocalSongs();
   const songKey = selectedLocalKey || `local-${Date.now()}`;
   localSongs[songKey] = createLocalSongRecord(title, els.songEditorKey.value.trim());
@@ -3332,19 +3409,27 @@ function saveLocalSong() {
   setRuntimeStatus(`Saved song ${title}`);
 }
 
-function deleteLocalSong() {
-  const songKey = state.songPresetKey;
+// Deleting the song on screen leaves its chords there, as a song that isn't saved.
+function deleteLocalSong(songKey = state.songPresetKey) {
   if (!isLocalSongKey(songKey)) {
     return;
   }
 
   const title = songPresets[songKey].title;
+  keepSongShifts({ [songKey]: 0 });
   const localSongs = getLocalSongs();
   delete localSongs[songKey];
   writeStorage(storageKeys.localSongs, localSongs);
   refreshSongPresetMap();
+  if (songKey !== state.songPresetKey) {
+    delete state.phraseMaps[songKey];
+    renderSongPresetOptions();
+    persistAppState();
+    return;
+  }
   const phrases = getCuePhrases();
   delete state.phraseMaps[songKey];
+  state.customKey = window.FormClickKeys.readKey(els.songEditorKey.value)?.name || "";
   state.songPresetKey = "";
   state.isCustomSong = true;
   setCuePhrases(phrases);
@@ -3368,6 +3453,7 @@ function getPracticeSnapshot() {
     formDisplayKey: els.formPreset.value,
     songPresetKey: state.songPresetKey,
     isCustomSong: state.isCustomSong,
+    customKey: state.customKey,
     customForm: state.formKey === "customUser" ? state.customForm : null,
     customBassRoots: state.customBassRoots,
     phraseMaps: state.phraseMaps,
@@ -3448,6 +3534,7 @@ function applyPracticeSnapshot(snapshot) {
   const nextFormKey = forms[snapshot.formKey] ? snapshot.formKey : "aaba32";
   state.formKey = nextFormKey;
   state.songPresetKey = songPresets[snapshot.songPresetKey] ? snapshot.songPresetKey : "";
+  state.customKey = window.FormClickKeys.readKey(snapshot.customKey)?.name || "";
   const legacyCustomRoots = snapshot.customBassRoots?.[nextFormKey];
   state.isCustomSong = !state.songPresetKey && (
     snapshot.isCustomSong === true
@@ -3575,8 +3662,10 @@ function bindEvents() {
   els.openSave.addEventListener("click", openSaveDialog);
   document.querySelector("#save-cancel").addEventListener("click", () => els.saveDialog.close());
   bindBarEditor();
-  els.deleteSong.addEventListener("click", deleteLocalSong);
-  els.clearCurrentSong.addEventListener("click", clearCurrentSong);
+  els.clearCurrentSong.addEventListener("click", () => {
+    clearCurrentSong();
+    window.dispatchEvent(new Event("formclick-new-song"));
+  });
   els.formSections.addEventListener("change", applyFormSections);
   els.formSections.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -3617,6 +3706,7 @@ function bindEvents() {
   els.formPreset.addEventListener("change", () => {
     const previousFormKey = state.formKey;
     state.formKey = els.formPreset.value;
+    if (state.songPresetKey) state.customKey = ""; // the chords kept for that form can be from any song
     state.songPresetKey = "";
     state.isCustomSong = false;
 
@@ -3772,6 +3862,7 @@ async function init() {
   samplesArrive("FormClickSaxSamples", "sax-samples.js").then(loadSaxSamples);
   await loadSongPresets();
   setBpm(state.bpm);
+  state.reads = readStorage(storageKeys.reads, "C");
   const restored = applyPracticeSnapshot(readStorage(storageKeys.current, null));
   state.restored = restored;
   const olderSongs = getLocalSongs();
@@ -3789,6 +3880,7 @@ async function init() {
     startWithBand();
   }
 
+  if (!state.songPresetKey) els.songEditorKey.value = state.customKey;
   syncSongEditorFromCurrent();
   bindEvents();
   const mobileSettings = window.matchMedia("(max-width: 560px)");

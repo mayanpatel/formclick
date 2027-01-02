@@ -74,9 +74,7 @@
 .page .bass-choice span { padding: 0 8px 0 0; font-size: 0.8125rem; font-weight: 400; }
 .page .bass-choice button { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius); background: var(--soft); color: #d0cdc2; font-size: 0.875rem; font-weight: 500; }
 .page .bass-choice button[aria-pressed="true"] { border-color: var(--gold); background: #3a3524; color: #f0d48c; }
-.page .form-meta :is(.edit-toggle, .compact-button) { position: static; flex: 0 0 auto; min-height: 44px; padding: 0 14px; font-size: 0.875rem; font-weight: 500; }
-.page .edit-toggle { margin-inline-start: auto; }
-.page .form-meta > .edit-toggle[aria-pressed="true"] { font-weight: 600; }
+.page .form-meta .compact-button { position: static; flex: 0 0 auto; min-height: 44px; padding: 0 14px; font-size: 0.875rem; font-weight: 500; }
 .page .form-meta > .phrase-chip, .page .form-meta > .state-chip { order: 1; min-width: 0; min-height: 36px; flex: 0 0 auto; padding: 0 12px; border: 0; background: #1d201e; font-size: 0.8125rem; font-weight: 500; }
 .page .form-meta > .phrase-chip { background: transparent; padding: 0; }
 .page .form-meta > .phrase-chip { order: 0; }
@@ -88,11 +86,11 @@
 .page .bar-root-label { color: #6fcbae; font-weight: 600; }
 .page .bar-cell.is-current .bar-root-label { color: #17130a; }
 .page .section-label { background: transparent; font-size: 1.125rem; font-weight: 600; }
-.page .edit-tabs button, .page .form-stage .secondary-button, .page .pick-row button, .page .editor-ok { font-weight: 600; }
+.page .form-stage .secondary-button, .page .pick-row button, .page .editor-ok { font-weight: 600; }
 
 
 @media (hover: hover) {
-  .page :is(.quiet-button, .fold, .pill, .icon-button, .song-title, .transport-button, .edit-toggle, .compact-button):hover:not(:disabled) { border-color: transparent; }
+  .page :is(.quiet-button, .fold, .pill, .icon-button, .song-title, .transport-button, .compact-button):hover:not(:disabled) { border-color: transparent; }
   .page :is(.quiet-button, .fold, .chip, .icon-button):hover { background: #2b2f2a; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -113,7 +111,6 @@
   .chips .chip, .page .chips .fold { padding: 0 10px; font-size: 0.9375rem; }
   .page .form-meta { position: relative; }
   .page .bass-choice { margin-inline-end: 0; }
-  .page .edit-toggle { margin-inline-start: auto; }
   .page .form-meta > .phrase-chip { order: 1; min-height: 28px; }
 }
 
@@ -162,23 +159,24 @@
 .tempo-said { display: grid; text-align: start; line-height: 1.25; }
 .player .tempo-said strong { min-width: 0; text-align: start; }
 .click-said { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+/* Mixer is just its icon, and lights up while it's open */
+.page.player .bar-buttons .mixer-fold { width: 56px; min-width: 0; padding: 0; }
+.page.player .bar-buttons .mixer-fold[aria-expanded="true"] { background: var(--text); color: #17130a; }
 @media (max-width: 940px) {
-  /* Mixer and Edit are just their icons, so the song's name has room */
   .bar-buttons { gap: 5px; }
   .player .bar-buttons .fold { padding-inline: 9px; }
   .page .bar-buttons .tempo-fold { min-width: 116px; padding-inline: 10px; }
   .player .bar-buttons strong { font-size: 1.25rem; }
-  .page.player .bar-buttons :is(.mixer-fold, .edit-toggle) { min-width: 0; width: 44px; padding: 0; }
-  .mixer-fold .chev { display: none; }
-  .mixer-fold .fold-name, .bar-buttons #edit-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .page.player .bar-buttons .mixer-fold { width: 44px; }
 }
 @media (max-width: 720px) {
   .player .status-band { grid-template-columns: auto minmax(0, 1fr); } /* the buttons are in the row below */
-  .player .control-layout .bar-buttons { display: grid; grid-template-columns: minmax(112px, 1.6fr) minmax(0, 1fr) minmax(0, 1.1fr) 44px 44px; margin-bottom: 12px; }
+  .player .control-layout .bar-buttons { display: grid; grid-template-columns: minmax(112px, 1.6fr) minmax(0, 1fr) minmax(0, 1.1fr) 52px; margin-bottom: 12px; }
   .page .bar-buttons .tempo-fold { min-width: 0; }
+  .page.player .bar-buttons .mixer-fold { width: auto; }
   .player .bar-buttons .trade-button { min-width: 0; padding-inline: 0; font-size: 0.875rem; }
 }
-@media (max-width: 360px) { .player .control-layout .bar-buttons { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1.2fr) 40px 40px; gap: 4px; } .page .bar-buttons .tempo-fold { padding-inline: 6px; } .tempo-fold .chev, .bar-buttons .unit { display: none; } .click-said { font-size: 0.75rem; } .page.player .bar-buttons :is(.mixer-fold, .edit-toggle) { width: 40px; } }
+@media (max-width: 360px) { .player .control-layout .bar-buttons { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1.2fr) 40px; gap: 4px; } .page .bar-buttons .tempo-fold { padding-inline: 6px; } .tempo-fold .chev, .bar-buttons .unit { display: none; } .click-said { font-size: 0.75rem; } }
 .beat-strip { display: flex; grid-column: 1 / -1; gap: 6px; }
 .beat-strip span { flex: 1; height: 6px; border-radius: 3px; background: #343934; }
 .beat-strip .is-now { background: var(--text); }
@@ -192,7 +190,7 @@
   .player .status-band { padding-block: 16px 12px; gap: 12px 16px; }
 }
 
-.page .edit-tabs button, .page .pick-joined button { min-height: 44px; }
+.page .pick-joined button { min-height: 44px; }
 
 /* bass and piano live in the Mixer shelf, so the chart keeps one short row */
 .switch { display: grid; grid-auto-columns: auto; grid-auto-flow: column; gap: 4px; }
@@ -219,10 +217,10 @@
 }
 
 .page .small-readout[hidden] { display: none; }
-/* Phone: chips on the left, Edit on the right; with no chips, Edit shares the first section's line */
+/* Phone */
 @media (max-width: 560px) {
   .player .form-meta > .state-chip { order: 0; }
-  .player .form-meta:not(:has(> .state-chip:not([hidden]), > .edit-toggle[aria-pressed="true"])) { margin-bottom: -34px; position: relative; z-index: 1; pointer-events: none; }
+  .player .form-meta:not(:has(> .state-chip:not([hidden]))) { margin-bottom: -34px; position: relative; z-index: 1; pointer-events: none; }
   .player .form-meta > * { pointer-events: auto; }
 }
 
@@ -289,7 +287,7 @@
 .player .bar-cell.phrase-start::before { display: none; }
 /* Phone: the section letter sits in the corner of its first bar, so the whole form fits on one screen */
 @media (max-width: 560px) {
-  .player .form-meta:not(:has(> .state-chip:not([hidden]), > .edit-toggle[aria-pressed="true"])) { margin-bottom: 0; }
+  .player .form-meta:not(:has(> .state-chip:not([hidden]))) { margin-bottom: 0; }
   .player .form-grid { gap: 14px; }
   .player .section-row { position: relative; gap: 0; }
   .player .section-label { position: absolute; z-index: 2; top: 3px; left: 9px; max-width: 28px; overflow: hidden; padding: 0; color: var(--gold); font-size: 0.9375rem; line-height: 1.3; white-space: nowrap; pointer-events: none; }
@@ -309,18 +307,8 @@
   .page.player .bar-cell .who { right: 4px; font-size: 0.6875rem; }
   .player .bar-cell.has-bell .bar-number::after { width: 0.85em; margin-left: 2px; }
 }
-.edit-toggle .tick { display: none; }
-/* Edit turns green with a tick while editing. On a phone it is just the pencil */
-.page .bar-buttons .edit-toggle { position: static; display: inline-flex; min-width: 100px; min-height: 56px; margin: 0; padding: 0 16px; align-items: center; justify-content: center; gap: 8px; border-color: transparent; background: var(--soft); font-size: 1rem; font-weight: 500; }
-.page .bar-buttons .edit-toggle[aria-pressed="true"] { background: var(--green); color: #0d1512; }
-.bar-buttons .edit-toggle[aria-pressed="true"] svg { display: none; }
-.bar-buttons .edit-toggle[aria-pressed="true"] .tick { display: block; }
 .player #unsaved-chip { display: none; }
 .player .form-header:not(:has(.state-chip:not([hidden], #unsaved-chip))) { display: none; }
-@media (max-width: 560px) {
-  .page .bar-buttons .edit-toggle { min-width: 0; padding: 0; }
-  .bar-buttons .edit-toggle svg { width: 18px; height: 18px; }
-}
 
 .player .credits { margin: 12px 0 0; font-size: 0.8125rem; }
 .player .credits a { display: inline-flex; min-height: 44px; align-items: center; color: var(--muted); text-underline-offset: 3px; }
@@ -359,3 +347,33 @@
   .page .bar-root-label, .page .bar-root-label.is-chords { font-size: clamp(1rem, 2.3vw, 1.25rem); }
   .page .section-label { font-size: 1.25rem; }
 }
+
+/* The key beside the song's name, and the two small menus: its keys, and a held bar */
+.key-button { display: inline-flex; min-width: 0; max-width: 100%; min-height: 44px; align-items: center; justify-self: start; gap: 6px; margin: -4px 0; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.key-button .chev { flex: none; }
+.key-button i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--gold); }
+.key-button.has-menu { background: #2b2f2a; color: var(--text); }
+.key-button[hidden], .key-button i[hidden], .where[hidden], .chart-menu[hidden], .edit-phrases[hidden], .reads-note[hidden] { display: none; }
+@media (max-width: 940px) { .key-button { justify-self: end; margin-inline-end: -8px; font-size: 0.875rem; } }
+.chart-menu { position: fixed; z-index: 60; width: min(328px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 8px; border: 1px solid #3d423d; border-radius: 14px; background: #1d201e; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6); }
+#bar-menu { width: 232px; }
+.chart-menu button { min-height: 48px; border: 0; border-radius: 8px; background: #2a2e2a; color: var(--text); font-size: 1.0625rem; font-weight: 500; cursor: pointer; }
+.chart-menu .menu-row { display: flex; width: 100%; align-items: center; gap: 10px; padding: 0 10px; background: transparent; font-size: 1rem; font-weight: 400; text-align: start; }
+.chart-menu .menu-row:disabled { color: var(--muted); opacity: 1; cursor: default; }
+.chart-menu .menu-row b { font-weight: inherit; }
+.chart-menu .menu-row span { margin-inline-start: auto; color: var(--muted); }
+.chart-menu .menu-row svg { flex: none; }
+.chart-menu hr { height: 1px; margin: 0 2px 4px; border: 0; background: #363b36; }
+.key-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
+.chart-menu p { margin: 6px 10px 8px; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+.chart-menu .key-ask { color: var(--text); font-size: 1.0625rem; font-weight: 600; }
+.chart-menu .reads-help { margin-top: 8px; font-size: 0.875rem; }
+.menu-pick { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; }
+.chart-menu .menu-pick button[aria-pressed="true"] { background: #3a3524; color: #f0d48c; }
+.reads-note { margin: 0 0 10px; color: #f0d48c; font-size: 0.9375rem; line-height: 1.4; }
+.chart-menu .key-grid [aria-pressed="true"] { background: var(--gold); color: #17130a; font-weight: 600; }
+.key-grid .is-original:not([aria-pressed="true"]) { box-shadow: inset 0 0 0 1.5px #8a7a4c; }
+.edit-phrases { grid-column: 1 / -1; }
+.bar-cell.has-menu { outline: 2px solid var(--gold); outline-offset: 1px; }
+.form-grid:not(.is-editing) .bar-cell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media (hover: hover) { .key-button:hover { background: #222522; } .chart-menu button:not(:disabled, [aria-pressed="true"]):hover { background: #363b36; } }

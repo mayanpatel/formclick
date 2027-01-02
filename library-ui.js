@@ -1,7 +1,7 @@
 {
   const $ = (id) => document.getElementById(id);
   const dialog = $("library");
-  const view = { tab: "all", limit: 60, message: "", confirmRemove: false };
+  const view = { tab: "all", limit: 60, message: "", confirmRemove: false, deleting: "" };
   const tabs = [["all", "All"], ["built", "Built in"], ["imported", "Imported"], ["mine", "My songs"]];
   const fold = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f'’".]/g, "").toLowerCase().replace(/[^a-z0-9#]+/g, " ").trim();
   const sortKey = (title) => fold(title).replace(/^(the|a) /, "");
@@ -61,9 +61,47 @@
       tag.innerHTML = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.2l2 4.3 4.7.6-3.5 3.2.9 4.6L8 11.6l-4.1 2.3.9-4.6L1.3 6.1 6 5.500z"></path></svg>';
       tag.append("My song");
       row.append(tag);
+      return renderOwn(item, row);
     } else if (item.group === "imported") row.append(el("span", "library-tag", "Imported"));
     else if (!item.song.roots.some(Boolean)) row.append(el("span", "library-tag is-form", "Form only"));
     return row;
+  }
+
+  // Your own songs can be deleted, and it asks first.
+  function renderOwn(item, row) {
+    const own = el("div", "library-own");
+    const again = (deleting, focus) => () => {
+      view.deleting = deleting;
+      render();
+      document.querySelector(focus)?.focus({ preventScroll: true });
+    };
+    if (view.deleting === item.key) {
+      const sure = button("Delete", () => {
+        deleteLocalSong(item.key);
+        buildIndex();
+        again("", "#library-list")();
+      }, "secondary-button danger-button");
+      const keep = button("Keep", again("", "#library-list"));
+      keep.id = "library-keep";
+      own.classList.add("is-asking");
+      own.append(el("span", "library-ask", `Delete ${item.song.title}?`), sure, keep);
+      return own;
+    }
+    const bin = button("", again(item.key, "#library-keep"), "library-bin");
+    bin.setAttribute("aria-label", `Delete ${item.song.title}`);
+    bin.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 5.500h13M8 5.500V3.500h4v2M5.500 5.500l.7 11h7.600l.7-11M8.500 8.500v5M11.500 8.500v5"/></svg>';
+    own.append(row, bin);
+    return own;
+  }
+
+  // The song on screen, above the list, with a way to save it.
+  function renderNow() {
+    const unsaved = hasUnsavedChanges();
+    const words = el("span", "library-words");
+    words.append(el("span", "", "On screen"), el("strong", "", $("song-button-title").textContent));
+    const save = button(els.openSave.textContent, () => { dialog.close(); openSaveDialog(); });
+    save.id = "library-save";
+    $("library-now").replaceChildren(words, ...(unsaved ? [el("span", "unsaved-mark", "Not saved")] : []), save);
   }
 
   // Always first in the list: no song, so the form, roots and tempo are the player's own.
@@ -71,15 +109,17 @@
     const row = button("", () => {
       if (songPresets[state.songPresetKey]) returnToCustom();
       dialog.close();
+      if (!Object.keys(getCurrentFormCustomRoots()).length) window.dispatchEvent(new Event("formclick-new-song"));
     }, "library-row");
     if (!songPresets[state.songPresetKey]) row.setAttribute("aria-current", "true");
     const words = el("span", "library-words");
-    words.append(el("strong", "", "Custom"), el("span", "", "Set your own form and bass notes"));
+    words.append(el("strong", "", "Custom"), el("span", "", "Write your own: pick a key, then add chords"));
     row.append(words);
     return row;
   }
 
   function render() {
+    renderNow();
     const found = matches();
     const count = (tab) => (tab === "all" ? found.length : found.filter((item) => item.group === tab).length);
     $("library-tabs").replaceChildren(...tabs.map(([tab, name]) => {
@@ -131,6 +171,7 @@
     const previous = songPresets[state.songPresetKey];
     importedSongs = next;
     const stored = writeStorage(storageKeys.imported, window.FormClickLibrary.pack(next));
+    keepSongShifts(Object.fromEntries(Object.keys(next.songs).map((songKey) => [songKey, 0]))); // a new file's songs come in their own keys
     refreshSongPresetMap();
     if (previous && !songPresets[state.songPresetKey]) clearCurrentSong();
     buildIndex();
@@ -181,7 +222,7 @@
   dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
   document.querySelectorAll("[data-open-library]").forEach((node) => node.addEventListener("click", () => {
     $("library-search").value = "";
-    Object.assign(view, { tab: "all", limit: 60, message: "", confirmRemove: false });
+    Object.assign(view, { tab: "all", limit: 60, message: "", confirmRemove: false, deleting: "" });
     buildIndex();
     render();
     dialog.showModal();

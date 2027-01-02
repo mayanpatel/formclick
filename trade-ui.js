@@ -614,7 +614,7 @@
     refresh();
   });
   // The chart has the screen to itself while it's being edited.
-  els.editToggle.addEventListener("click", () => queueMicrotask(() => { button.disabled = Boolean(state.isEditing); }));
+  window.addEventListener("formclick-editing", () => { button.disabled = Boolean(state.isEditing); });
   const touring = () => document.body.classList.contains("tour-on");
   function turnOff() { ask.close(); pick(els.practiceMode, "normal"); refresh(); }
   // The first time, it opens on Listening, so they can say what they play.
@@ -641,8 +641,22 @@
     if (shelf === "plan") return;
     if (narrow.matches) openSheet(); else { beside = "open"; store(PANEL, beside); refresh(); }
   };
+  // Only one of the Jam panel, Tempo and Mixer is open at a time. Closing the panel leaves Jam on.
+  let wasOpen = false;
+  const sayOpening = (isOpen) => {
+    if (isOpen && !wasOpen) window.dispatchEvent(new CustomEvent("formclick-opening", { detail: "jam" }));
+    wasOpen = isOpen;
+  };
+  window.addEventListener("formclick-opening", ({ detail }) => {
+    if (detail !== "shelf" || narrow.matches || !isBeside()) return;
+    ask.close();
+    beside = "closed";
+    store(PANEL, beside);
+    refresh();
+  });
   paints.push(() => {
     const on = trading.on();
+    sayOpening(narrow.matches ? sheet.open : isBeside());
     button.textContent = on ? "Jam on" : "Jam";
     button.classList.toggle("is-trading", on);
     button.setAttribute("aria-label", on ? "Jam, on" : "Jam");

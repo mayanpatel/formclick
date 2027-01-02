@@ -8,7 +8,8 @@
 
   // Show each menu's choice beside its name, however the choice was made.
   function follow(control, render) {
-    const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), "value");
+    // Something may be following it already, and still needs to hear.
+    const own = Object.getOwnPropertyDescriptor(control, "value") || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), "value");
     Object.defineProperty(control, "value", {
       configurable: true,
       get() { return own.get.call(this); },
@@ -22,7 +23,7 @@
   document.querySelectorAll("[data-said]").forEach((node) => {
     const select = $(node.dataset.said);
     paint[select.id] = () => {
-      const text = said(select);
+      const text = select.options[select.selectedIndex]?.dataset.chip || said(select); // some choices are too long for the button
       if (node.firstChild.textContent !== text) node.firstChild.textContent = text;
       paintPractice();
     };
@@ -89,6 +90,7 @@
   const shelfKey = "formclick-shelf-v1";
   folds.forEach((fold) => fold.addEventListener("click", () => {
     const opening = fold.getAttribute("aria-expanded") !== "true";
+    if (opening) window.dispatchEvent(new CustomEvent("formclick-opening", { detail: "shelf" }));
     writeStorage(shelfKey, opening ? fold.dataset.fold : "");
     folds.forEach((other) => {
       const open = opening && other === fold;
@@ -96,6 +98,11 @@
       $(other.getAttribute("aria-controls")).dataset.open = open ? "true" : opening ? "gone" : "false";
     });
   }));
+
+  // The Jam panel, in trade-ui.js, counts as one of them.
+  window.addEventListener("formclick-opening", ({ detail }) => {
+    if (detail === "jam") folds.find((fold) => fold.getAttribute("aria-expanded") === "true")?.click();
+  });
 
   // A shelf left open is still open next time.
   const kept = readStorage(shelfKey, "");
@@ -243,10 +250,25 @@
   function paintTitle() {
     const title = $("song-button-title").textContent;
     $("song-button").classList.toggle("is-long", title.length > 18);
-    const key = songPresets[state.songPresetKey]?.key || "";
-    if ($("tune-key")) $("tune-key").textContent = key;
     paint["form-preset"]();
     paintWhere();
+  }
+
+  // While the song plays, its place takes this spot. Stopped, it's the key, which opens a menu.
+  function paintKey(live, unsaved) {
+    const button = $("key-button");
+    const key = getSongKey();
+    const canPick = Boolean(key) || !state.songPresetKey; // a song of their own can be given one
+    const text = key ? key.name : canPick ? "Set key" : "Chords";
+    button.dataset.key = canPick ? "pick" : "";
+    button.hidden = live;
+    button.parentElement.querySelector(".where").hidden = !live;
+    button.querySelector("span").textContent = text;
+    button.querySelector(".chev").style.display = canPick ? "" : "none";
+    button.querySelector("i").hidden = !unsaved;
+    button.title = unsaved ? "Not saved" : "";
+    button.setAttribute("aria-label", `${key ? `Key: ${text}. Change key or chords` : canPick ? "Set key, or edit chords" : "Edit chords"}${unsaved ? ". Song not saved" : ""}`);
+    window.dispatchEvent(new Event("formclick-key"));
   }
 
   function paintWhere() {
@@ -258,16 +280,13 @@
     }
     const now = !live ? -1 : (position.isCountIn ? position.countInBeat : position.beatInBar) - 1;
     [...strip.children].forEach((node, index) => node.classList.toggle("is-now", index === now % state.beatsPerBar));
-    const key = songPresets[state.songPresetKey]?.key;
     const lead = $("where-now");
     const rest = $("where-next");
     lead.parentElement.classList.toggle("is-live", live);
-    // Unsaved changes are mentioned here so the chart keeps the space.
-    const unsaved = !live && !state.isEditing && !$("unsaved-mark").hidden;
-    lead.textContent = !live ? (unsaved ? "Not saved" : "") : position.isCountIn ? `Count-in ${position.countInBeat}` : `${position.section.label}, bar ${position.barIndex + 1}`;
-    rest.textContent = !live
-      ? (unsaved ? "" : key || "")
-      : position.isCountIn ? "" : `Chorus ${position.chorus}, next ${getNextSectionLabel(position)}`;
+    // Unsaved changes are a dot here so the chart keeps the space.
+    paintKey(live, !live && !state.isEditing && !$("unsaved-mark").hidden);
+    lead.textContent = !live ? "" : position.isCountIn ? `Count-in ${position.countInBeat}` : `${position.section.label}, bar ${position.barIndex + 1}`;
+    rest.textContent = !live ? "" : position.isCountIn ? "" : `Chorus ${position.chorus}, next ${getNextSectionLabel(position)}`;
   }
 
   const wrap = (name, after) => {
@@ -333,10 +352,9 @@
     const buttons = document.querySelector(".bar-buttons");
     if (narrow.matches) document.querySelector(".control-layout").prepend(buttons);
     else $("beat-strip").before(buttons);
-    buttons.querySelector(".mixer-fold").before(els.editToggle);
   }
   // On a phone an open shelf would push the chart being edited off the screen.
-  els.editToggle.addEventListener("click", () => {
+  window.addEventListener("formclick-editing", () => {
     const open = folds.find((fold) => fold.getAttribute("aria-expanded") === "true");
     if (phone.matches && state.isEditing && open) open.click();
   });

@@ -11,8 +11,8 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <title>FormClick</title>
     <link rel="stylesheet" href="styles.css?v=3.13">
-    <link rel="stylesheet" href="library.css?v=3.16">
-    <link rel="stylesheet" href="player.css?v=3.20">
+    <link rel="stylesheet" href="library.css?v=3.22">
+    <link rel="stylesheet" href="player.css?v=3.22">
     <link rel="stylesheet" href="trade.css?v=3.21">
     <link rel="stylesheet" href="tour.css?v=3.13">
   </head>
@@ -21,7 +21,7 @@
       <h1 class="sr-only">FormClick</h1>
       <section class="status-band" aria-label="Player">
         <button id="start-stop" class="transport-button" type="button" aria-label="Start metronome" aria-keyshortcuts="Space"><span class="play-icon" aria-hidden="true"><svg class="go" viewBox="0 0 20 20" fill="currentColor"><path d="M5 2.500v15L18 10z"/></svg><svg class="halt" viewBox="0 0 20 20" fill="currentColor"><path d="M4 4h12v12H4z"/></svg></span><span id="transport-label" class="sr-only">Start</span></button>
-        <div class="tune"><h2 class="tune-title"><button id="song-button" class="song-title" type="button" data-open-library aria-haspopup="dialog" aria-describedby="song-label"><span id="song-button-title">Custom</span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></h2><span id="song-label" hidden>Change song</span><select id="song-preset" hidden></select><p class="where"><b id="where-now"></b> <span id="where-next"></span></p><div class="song-bits" role="group" aria-label="Form, time and loop"><label class="chip song-bit"><span class="sr-only">Form</span><span class="chip-said" data-said="form-preset" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="form-preset">
+        <div class="tune"><h2 class="tune-title"><button id="song-button" class="song-title" type="button" data-open-library aria-haspopup="dialog" aria-describedby="song-label"><span id="song-button-title">Custom</span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></h2><span id="song-label" hidden>Change song</span><select id="song-preset" hidden></select><p class="where"><b id="where-now"></b> <span id="where-next"></span></p><button id="key-button" class="key-button" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><i hidden></i><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><div class="song-bits" role="group" aria-label="Form, time and loop"><label class="chip song-bit"><span class="sr-only">Form</span><span class="chip-said" data-said="form-preset" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="form-preset">
               <option value="aaba32">32-bar AABA</option>
               <option value="abac32">32-bar ABAC</option>
               <option value="blues12">12-bar Blues</option>
@@ -39,7 +39,7 @@
             </select></label><label class="chip song-bit loop-bit"><span class="sr-only">Loop</span><span class="sr-only" data-said="section-loop" aria-hidden="true"><span></span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.500 17 5.500 14 8.500M3 9.500V8a2.500 2.500 0 0 1 2.500-2.500H17M6 17.500 3 14.500 6 11.500M17 10.500V12a2.500 2.500 0 0 1-2.500 2.500H3"/></svg><span id="loop-badge" class="loop-badge" aria-hidden="true" hidden></span><select id="section-loop">
                 <option value="off" selected>Off</option>
               </select></label></div></div>
-        <div class="bar-buttons"><button class="fold tempo-fold" type="button" data-fold="tempo" aria-expanded="false" aria-controls="tempo-panel"><span class="tempo-said"><span><strong data-bpm>140</strong> <span class="unit">BPM</span></span><span id="click-said" class="click-said"></span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button id="trade-button" class="fold trade-button" type="button" aria-expanded="false">Jam</button><button id="rhythm-button" class="fold trade-button" type="button" aria-haspopup="dialog">Drills</button><button class="fold mixer-fold" type="button" data-fold="mixer" aria-expanded="false" aria-controls="mixer-panel"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 3v6M4.500 13v4M10 3v2M10 9v8M15.500 3v8M15.500 15v2M2.500 11h4M8 7h4M13.500 13h4"/></svg><span class="fold-name">Mixer</span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button></div>
+        <div class="bar-buttons"><button class="fold tempo-fold" type="button" data-fold="tempo" aria-expanded="false" aria-controls="tempo-panel"><span class="tempo-said"><span><strong data-bpm>140</strong> <span class="unit">BPM</span></span><span id="click-said" class="click-said"></span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></button><button id="trade-button" class="fold trade-button" type="button" aria-expanded="false">Jam</button><button id="rhythm-button" class="fold trade-button" type="button" aria-haspopup="dialog">Drills</button><button class="fold mixer-fold" type="button" aria-label="Mixer" title="Mixer" data-fold="mixer" aria-expanded="false" aria-controls="mixer-panel"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 3v6M4.500 13v4M10 3v2M10 9v8M15.500 3v8M15.500 15v2M2.500 11h4M8 7h4M13.500 13h4"/></svg></button></div>
         <div id="beat-strip" class="beat-strip" aria-hidden="true"></div>
       </section>
       <section class="control-layout" aria-label="Metronome controls">
@@ -68,13 +68,14 @@
               <option value="8" selected>Every 8 bars</option>
               <option value="16">Every 16 bars</option>
               <option value="chorus">Top of chorus</option>
+              <option value="map" data-chip="Phrases">Phrase start &amp; end</option>
             </select></label><label class="chip"><span class="chip-name">Click gaps</span><span class="chip-said" data-said="click-gaps" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="click-gaps">
                 <option value="off" selected>Off</option>
                 <option value="1">1 on, 1 off</option>
                 <option value="2">2 on, 2 off</option>
                 <option value="4">4 on, 4 off</option>
                 <option value="8">8 on, 8 off</option>
-              </select></label></div>
+              </select></label><button id="edit-phrases" class="quiet-button edit-phrases" type="button" hidden>Edit phrases</button></div>
           <div hidden><label class="chip"><span class="chip-name">Trading</span><span class="chip-said" data-said="practice-mode" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="practice-mode">
                 <option value="normal" selected>Off</option>
               </select></label><label class="chip" hidden><span class="chip-name">Trade with</span><span class="chip-said" data-said="trade-with" aria-hidden="true"><span></span><svg class="chev" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 4 6 8 10 4"/></svg></span><select id="trade-with">
@@ -118,19 +119,16 @@
             <span class="state-chip" id="click-gap-summary" hidden>Click on</span>
             <span class="state-chip unsaved-mark" id="unsaved-chip" hidden>Not saved</span>
             <span class="phrase-chip" id="phrase-status" hidden>Phrase 1 of 4</span>
-            <button id="edit-toggle" class="edit-toggle" type="button" aria-pressed="false">
-              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 13.5 3.2 10 11 2.200l2.8 2.8L6 12.800z"></path></svg><svg class="tick" aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.500l3.500 3.500L13 4.500"/></svg>
-              <span id="edit-toggle-label">Edit</span>
-            </button>
           </div>
         </div>
         <p id="roots-note" class="roots-note" hidden>Root notes still to be added for this tune. The form, click and bell work now.</p>
+        <div id="edit-head" class="edit-head" hidden>
+          <h3 id="edit-name" class="edit-name">Phrases</h3>
+          <span id="unsaved-mark" class="unsaved-mark" role="status" hidden>Not saved</span>
+          <button id="open-save" class="secondary-button" type="button">Save song</button>
+          <button id="edit-done" class="edit-done" type="button">Done</button>
+        </div>
         <div id="edit-bar" class="edit-bar" hidden>
-          <div class="edit-tabs" role="group" aria-label="Edit">
-            <button type="button" data-edit-tab="chords" aria-pressed="true">Chords</button>
-            <button type="button" data-edit-tab="cues" aria-pressed="false">Phrases</button>
-          </div>
-          <div class="save-group"><span id="unsaved-mark" class="unsaved-mark" role="status" hidden>Not saved</span><button id="open-save" class="secondary-button" type="button">Save song</button></div>
           <div class="edit-line">
             <p id="edit-hint" role="status"></p>
             <button id="cue-back" class="text-button" type="button" hidden>Cancel</button>
@@ -138,6 +136,7 @@
           </div>
           <p id="cue-note" class="cue-note" hidden></p>
         </div>
+        <p id="reads-note" class="reads-note" hidden></p>
         <div id="form-grid" class="form-grid"></div>
         <div id="bar-editor" class="bar-editor" role="group" aria-labelledby="bar-editor-title" hidden>
           <div class="bar-editor-head">
@@ -175,10 +174,7 @@
           <button id="cue-ok" class="editor-ok" type="button">OK</button>
         </div>
         <div id="edit-more" class="edit-more" hidden>
-          <div id="chord-more" class="edit-more-row">
             <button id="clear-current-song" class="text-button" type="button">Start blank</button>
-            <button id="delete-song" class="text-button is-danger" type="button">Delete song</button>
-          </div>
           <button id="clear-cues" class="text-button is-danger" type="button" hidden>Clear all phrases</button>
         </div>
       </section>
@@ -191,6 +187,7 @@
         <h2 id="library-title">Songs</h2>
         <button id="library-close" class="secondary-button compact-button" type="button">Close</button>
       </div>
+      <div id="library-now" class="library-now"></div>
       <input id="library-search" type="search" placeholder="Search by title or composer" aria-label="Search songs" autocomplete="off" autocapitalize="off" spellcheck="false">
       <div id="library-tabs" class="library-tabs" role="group" aria-label="Which songs to show"></div>
       <div id="library-list" class="library-list" tabindex="-1"></div>
@@ -279,6 +276,7 @@
     <script src="soloing.js?v=3.14"></script>
     <script src="library.js?v=3.13"></script>
     <script src="core.js?v=3.13"></script>
+    <script src="keys.js?v=3.22"></script>
     <script src="listening.js?v=3.13.1"></script>
     <script src="replying.js?v=3.14"></script>
     <script src="players.js?v=3.13"></script>
@@ -290,14 +288,15 @@
     <script src="kit.js?v=3.14"></script>
     <script src="kit-view.js?v=3.15"></script>
     <script src="my-kit.js?v=3.17"></script>
-    <script src="app.js?v=3.20"></script>
-    <script src="library-ui.js?v=3.16"></script>
-    <script src="player.js?v=3.20"></script>
+    <script src="app.js?v=3.22"></script>
+    <script src="library-ui.js?v=3.22"></script>
+    <script src="player.js?v=3.22"></script>
+    <script src="chart-menus.js?v=3.22"></script>
     <script src="run-ui.js?v=3.21"></script>
-    <script src="trade-ui.js?v=3.21"></script>
+    <script src="trade-ui.js?v=3.22"></script>
     <script src="trainer-timing.js?v=3.17"></script>
-    <script src="trainer.js?v=3.17.1"></script>
-    <script src="tour.js?v=3.21"></script>
+    <script src="trainer.js?v=3.22"></script>
+    <script src="tour.js?v=3.22"></script>
     <script>document.body.classList.remove("loading");</script>
     <script async fetchpriority="low" src="bass-samples.js?v=3.16"></script>
     <script async fetchpriority="low" src="piano-samples.js?v=3.13"></script>

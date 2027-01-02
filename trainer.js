@@ -547,7 +547,7 @@ const rhythmTrainer = (() => {
   $("fours").addEventListener("click", () => { const { bpm } = result; page.close(); setBpm(bpm); persistAppState(); window.FormClickTradeFours(); });
   const button = document.getElementById("rhythm-button");
   button.addEventListener("click", () => open());
-  els.editToggle.addEventListener("click", () => queueMicrotask(() => { button.disabled = Boolean(state.isEditing); }));
+  window.addEventListener("formclick-editing", () => { button.disabled = Boolean(state.isEditing); });
 
   return { open, run: () => run, result: () => result, delay: () => delay, onsets: () => onsets }; // all but open are for tests
 })();
