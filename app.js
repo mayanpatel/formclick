@@ -222,7 +222,6 @@ const els = {
   openSave: document.querySelector("#open-save"),
   saveDialog: document.querySelector("#save-dialog"),
   runtimeStatus: document.querySelector("#runtime-status"),
-  loopSummary: document.querySelector("#loop-summary"),
   bassSummary: document.querySelector("#bass-summary"),
   tradingSummary: document.querySelector("#trading-summary"),
   songEditorTitle: document.querySelector("#song-editor-title"),
@@ -478,7 +477,7 @@ function shouldPlayPhraseCue(position) {
 }
 
 function getTradingOptionsForForm() {
-  return core.getTradingOptions(getCurrentForm());
+  return [...core.getTradingOptions(getCurrentForm()), { value: "run", label: "Run" }]; // planned chorus by chorus, in runs.js
 }
 
 // A saved "sections" choice carries on as 8s where the two are the same and only 8s is offered.
@@ -1204,8 +1203,12 @@ function playSax(time, { notes: [pitch], length, velocity, grace, tied, vibrato 
 
 // Works out the band's next solo a bar early, because a whole chorus takes long enough to make its first notes late.
 function prepareSolo(beatIndex) {
-  if (!getSoloTurn(getPositionFromBeat(beatIndex))) {
-    getSoloTurn(getPositionFromBeat(beatIndex + state.beatsPerBar), true);
+  // In a run one player's solo can follow another's.
+  const position = getPositionFromBeat(beatIndex);
+  const next = getPositionFromBeat(beatIndex + state.beatsPerBar);
+  const turnStart = ({ isCountIn, ...place }) => (isCountIn ? null : trading.turnAt(trading.barOf(place))?.start);
+  if (!getSoloTurn(position) || turnStart(position) !== turnStart(next)) {
+    getSoloTurn(next, true);
   }
 }
 
@@ -1513,10 +1516,54 @@ function scheduleBeat(beatIndex, time) {
   scheduleVisualBeat(beatIndex, visualDelay);
 }
 
+// The band's last chord: the song's home chord, held, with a cymbal if the drummer is playing. A bell if nobody else is.
+function playRunEnding(time) {
+  const home = /^([A-G][b#]?) (major|minor)$/.exec(songPresets[state.songPresetKey]?.key || "");
+  const chart = getLoopChords();
+  const chord = window.FormClickWalking.parseChord(home ? `${home[1]}${home[2] === "minor" ? "m7" : "6"}` : chart.at(-1)?.findLast(Boolean) || "");
+  const length = Math.max(2.6, 4 * getBeatDuration());
+  if (state.drumsEnabled) {
+    playDrum(time, "crash", 0.8, 0, "sticks");
+    playDrum(time, "kick", 0.75, 0, "sticks");
+  }
+  if (!chord || !(state.pianoEnabled || els.rootEditEnabled.checked)) {
+    playTopCue(time);
+    return length;
+  }
+  const from = (lowest, step) => lowest + ((((chord.root + step - lowest) % 12) + 12) % 12);
+  playBassMidi(time, from(28, 0), length, 0.95);
+  if (state.pianoEnabled) {
+    const { third = 4, fifth = 7 } = chord.steps;
+    playPianoChord(time, [from(52, third), from(57, fifth), from(62, 2)].sort((a, b) => a - b), length, 0.72);
+  }
+  return length;
+}
+
+// A run stops by itself: everyone lands on the beat after the last chorus, and the chord rings.
+function endRun(time) {
+  const length = playRunEnding(time);
+  const generation = state.playbackGeneration;
+  state.runEnding = true;
+  const left = (seconds) => Math.max(0, (time + seconds - state.audioContext.currentTime) * 1000);
+  const at = (seconds, act) => {
+    const timeoutId = window.setTimeout(() => {
+      state.visualTimeoutIds.delete(timeoutId);
+      if (state.isPlaying && generation === state.playbackGeneration) act();
+    }, left(seconds));
+    state.visualTimeoutIds.add(timeoutId);
+  };
+  at(0, () => { state.runEnded = true; renderPosition(); });
+  at(length + 0.3, () => stopMetronome());
+}
+
 function runScheduler() {
   const audio = state.audioContext;
   if (!audio || audio.state !== "running") {
     pauseForAudioInterruption();
+    return;
+  }
+
+  if (state.runEnding) {
     return;
   }
 
@@ -1545,6 +1592,10 @@ function runScheduler() {
     const beatIndex = state.beatIndex < 0
       ? state.beatIndex
       : state.beatIndex + state.playbackBeatOffset;
+    if (beatIndex >= trading.endBar() * state.beatsPerBar) {
+      endRun(state.nextNoteTime);
+      return;
+    }
     scheduleBeat(beatIndex, state.nextNoteTime);
     state.beatIndex += 1;
     state.nextNoteTime += 60 / state.bpm;
@@ -1573,6 +1624,8 @@ async function startMetronome(options = {}) {
   state.playbackGeneration += 1;
   const generation = state.playbackGeneration;
   state.isPlaying = true;
+  state.runEnding = false;
+  state.runEnded = false;
   state.usesAudio = false;
   state.playingLoop = els.sectionLoop.value;
   state.soloSeed = 1 + Math.floor(Math.random() * 100000); // different solos each time you press play
@@ -1642,6 +1695,7 @@ function stopMetronome({ preservePosition = false, resetAudio = true } = {}) {
   state.visualTimeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
   state.visualTimeoutIds.clear();
   state.isPlaying = false;
+  state.runEnded = false;
   state.usesAudio = false;
   trading.stopped();
   if (resetAudio) {
@@ -1802,6 +1856,7 @@ function getNextSectionLabel(position) {
 
 // "Trading 8s: you" while it's your turn, then who is soloing, or "band" if nobody is.
 function getTradingLabel(position) {
+  if (trading.isRun()) return `Run: ${trading.run().name}`;
   const mode = getSelectedOptionLabel(els.practiceMode).toLowerCase();
   const soloist = position.isCountIn ? null : getSoloTurn(position)?.instrument;
   const partner = els.tradeWith.value;
@@ -1832,10 +1887,6 @@ function renderActiveSummaries() {
       : `Cue ${els.cueInterval.value}`;
   els.settingsSummary.textContent = `${getSelectedOptionLabel(els.clickMode)} / ${cueLabel}`;
 
-  const loop = getActiveLoopRange();
-  els.loopSummary.hidden = !loop.active;
-  els.loopSummary.textContent = loop.active ? `Loop: ${getSelectedOptionLabel(els.sectionLoop)}` : "";
-
   document.querySelectorAll("[data-bass-choice]").forEach((button) => {
     const playing = !els.rootEditEnabled.checked ? "off" : els.bassStyle.value === "walking" ? "walking" : "roots";
     const active = button.dataset.bassChoice === playing;
@@ -1849,10 +1900,11 @@ function renderActiveSummaries() {
   els.bassSummary.textContent = els.rootEditEnabled.checked ? `Bass: ${getSelectedOptionLabel(els.bassStyle)}` : "";
 
   const tradingActive = els.practiceMode.value !== "normal";
+  state.shownMode = els.practiceMode.value;
   [els.tradeWith, els.soloStyle].forEach((control) => {
     control.closest(".chip").hidden = !tradingActive || (control === els.soloStyle && ["band", "single"].includes(els.tradeWith.value));
   });
-  document.querySelector('[data-sound="Sax"]').hidden = !tradingActive || !["single", "sax"].includes(els.tradeWith.value);
+  document.querySelector('[data-sound="Sax"]').hidden = !tradingActive || !(trading.isRun() || ["single", "sax"].includes(els.tradeWith.value));
   els.tradingSummary.hidden = !tradingActive;
   els.tradingSummary.textContent = tradingActive ? getTradingLabel(getPositionFromBeat(state.activeBeatIndex)) : "";
   els.tradingSummary.classList.toggle("is-your-turn", tradingActive && isTradingMuteBar(getPositionFromBeat(state.activeBeatIndex)));
@@ -1879,10 +1931,14 @@ function renderSectionLoopOptions() {
   offOption.textContent = "Off";
   els.sectionLoop.append(offOption);
 
+  let firstBar = 1;
   form.sections.forEach((section, index) => {
     const option = document.createElement("option");
+    const lastBar = firstBar + section.bars - 1;
     option.value = String(index);
-    option.textContent = `${section.label} (${section.bars} bars)`;
+    // Songs often have two A sections, so each says where it is.
+    option.textContent = `${section.label}, ${lastBar > firstBar ? `bars ${firstBar} to ${lastBar}` : `bar ${firstBar}`}`;
+    firstBar = lastBar + 1;
     els.sectionLoop.append(option);
   });
 
@@ -2993,7 +3049,7 @@ function renderTradingOverlay(position) {
       chorus: position.chorus,
       section: getSectionForBar(barIndex)
     };
-    cell.classList.toggle("is-trading-you", !outsideLoop && isTradingMuteBar(samplePosition));
+    cell.classList.toggle("is-trading-you", !outsideLoop && ["you", "mine"].includes(trading.turnAt(trading.barOf(samplePosition))?.who));
     cell.classList.toggle("is-outside-loop", outsideLoop);
   });
 }
@@ -3615,12 +3671,14 @@ function bindEvents() {
     const chosen = els.tradeWith.value;
     Object.keys(isPlayerOn).forEach((player) => {
       const own = state.beforeTrading?.[player] ?? isPlayerOn[player]();
+      // A run is a whole song with you in the band, so the bass and piano are always there, and a drummer only if you had one.
+      if (trading.isRun()) { switchPlayer(player, player === "drums" ? own : true); return; }
       switchPlayer(player, chosen === "band" ? own : chosen !== "drums" || player === "drums");
     });
   };
   // Picking a partner who's muted in the mixer brings them back at the level they had.
   const unmuteSax = () => {
-    if (els.practiceMode.value !== "normal" && ["sax", "single"].includes(els.tradeWith.value) && els.saxVolume.value === "0") {
+    if (els.practiceMode.value !== "normal" && (trading.isRun() || ["sax", "single"].includes(els.tradeWith.value)) && els.saxVolume.value === "0") {
       document.querySelector("#sax-volume-mute").click();
     }
   };
@@ -3638,6 +3696,8 @@ function bindEvents() {
     } else if (!isTrading && state.beforeTrading) {
       Object.keys(isPlayerOn).forEach((player) => switchPlayer(player, state.beforeTrading[player] ?? isPlayerOn[player]()));
       state.beforeTrading = null;
+    } else if (isTrading && (state.shownMode === "run") !== trading.isRun()) {
+      gatherBand(); // a run and trading all through need different players
     }
     bandChanged();
   });

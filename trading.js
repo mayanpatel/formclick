@@ -27,12 +27,22 @@ const trading = (() => {
 
   const on = () => els.practiceMode.value !== "normal";
   const loopBars = () => getActiveLoopRange().bars;
+  // A run plans the whole song, so it decides the turns instead of a length. Each song keeps its own.
+  const isRun = () => els.practiceMode.value === "run";
+  // The pads on the screen are drums too.
+  const playsDrums = () => ["tap", "drummer"].includes(options.listen) || (options.listen !== "melody" && options.voice === "drums");
+  const songKey = () => state.songPresetKey || `form ${state.formKey}`;
+  const run = () => window.FormClickRuns.store().current(songKey(), playsDrums());
+  const runBars = () => window.FormClickRuns.layOut(run(), loopBars()).bars;
+  // The bar a run stops on, which is the first one after its last chorus.
+  const endBar = () => (isRun() && run().end === "stop" ? runBars() : Infinity);
   const isOn = (player) => ({ piano: state.pianoEnabled, bass: els.rootEditEnabled.checked, drums: state.drumsEnabled, sax: els.saxVolume.value !== "0" })[player];
 
   // Who has a go when taking turns: not muted, and not sitting out. You're the drummer unless you add drums back.
   const lineupNow = () => LINEUP.filter((player) => isOn(player) && !options.dropped.includes(player));
   // Bars before the turns come round to where they began. A 12-bar blues in 4s needs two choruses.
   function roundBars() {
+    if (isRun()) return runBars();
     const bars = loopBars();
     const mode = els.practiceMode.value;
     if (mode === "tradeChoruses" || (mode === "tradeSections" && getActiveLoopRange().active)) return bars * 2;
@@ -45,9 +55,11 @@ const trading = (() => {
     return round;
   }
 
-  // The turn a bar belongs to: { start, bars, who, count }. count is how many turns the same side or player has had. "who" is "you", a player, or "band".
+  // The turn a bar belongs to: { start, bars, who, count }. count is how many turns the same side or player has had. "who" is "you", a player, or "band",
+  // and in a run also "head" or "mine", when the band plays behind you.
   function turnAt(bar) {
     if (!on() || bar < 0) return null;
+    if (isRun()) return window.FormClickRuns.turnAt(run(), bar, loopBars(), lineupNow(), playsDrums());
     const position = getPositionFromBeat(bar * state.beatsPerBar);
     const mode = els.practiceMode.value;
     const loop = getActiveLoopRange();
@@ -82,14 +94,14 @@ const trading = (() => {
 
   // Which musician plays a turn, or null when it's yours, the whole band's, or theirs but they're muted.
   function castOf(turn) {
-    if (!turn || turn.who === "you" || turn.who === "band" || !isOn(turn.who)) return null;
+    if (!turn || turn.who === "you" || turn.who === "band" || !(isOn(turn.who) || (isRun() && turn.who === "drums"))) return null; // a drum solo in a run needs no drummer behind you
     const { who: instrument, count } = turn;
     const all = window.FormClickSoloing.styles.filter((style) => style.instrument === instrument);
     const chosen = all.find(({ id }) => id === options.styles[instrument]);
     if (chosen) return { turn: count, instrument, style: chosen.id };
     // With one partner, each musician gets two turns so an idea can be answered. Taking turns, a new one comes in each time.
     // The choice is kept, so moving the tempo never changes the musician halfway through.
-    const stretch = Math.floor(count / (els.tradeWith.value === "single" ? 1 : 2));
+    const stretch = turn.stretch ?? Math.floor(count / (els.tradeWith.value === "single" ? 1 : 2));
     const castKey = [state.songPresetKey, state.formKey, state.beatsPerBar, state.soloSeed].join();
     if (state.soloCast?.key !== castKey) state.soloCast = { key: castKey, picks: {} };
     const slot = `${instrument} ${stretch}`;
@@ -469,7 +481,7 @@ const trading = (() => {
   function clear() { log = new Map(); ready = new Map(); changed("song"); }
 
   const hearing = () => (sounding ? sounding.heard : null);
-  return { options, set, tryMic, hearing, drumNow, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn,
+  return { options, set, tryMic, hearing, drumNow, on, turnAt, barOf, turnsBetween, roundBars, castOf, playerName, soloFor, isOn, isRun, run, songKey, playsDrums, endBar,
     markBeat, now, tap, started, stopped, clear, log: () => log, level: () => (mic ? level : 0), trouble: () => trouble || (unheard ? "Nothing was heard on your turn. Try playing closer to the microphone." : ""), isExample,
     // The device can't keep up with improved recognition, so the base engine is worth suggesting.
     struggling: () => isImproved() && !keepTrying && noteCheck.state() === "slow", carryOn: () => { keepTrying = true; changed("options"); },

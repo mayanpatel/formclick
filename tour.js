@@ -51,7 +51,8 @@
     select: id,
     why,
     wrong: wrong || `choose ${choice}`,
-    at: () => (isOpen("setup") ? [$(id).closest(".chip"), `Tap ${name} and choose ${choice}`] : [fold("setup"), `Open Set up to find ${name}`]),
+    at: () => (id === "section-loop" ? [$(id).closest(".chip"), `Tap the loop arrows and choose ${choice}`]
+      : isOpen("tempo") ? [$(id).closest(".chip"), `Tap ${name} and choose ${choice}`] : [fold("tempo"), `Tap the tempo to find ${name}`]),
     done: () => good.includes($(id).value)
   });
   const start = (why) => ({ start: true, why, at: () => [$("start-stop"), "Press play"], done: () => false });
@@ -67,14 +68,14 @@
   // Something in the trade panel, which opens over the chart on narrower screens.
   const inPanel = (selector, title) => {
     const node = document.querySelector(selector);
-    return node.offsetParent ? [node, title] : [$("trade-button"), "Tap Trade"];
+    return node.offsetParent ? [node, title] : [$("trade-button"), "Tap Jam"];
   };
 
   // The tempo has to rest on the number, so a slider dragged past it doesn't count.
   const tempo = (bpm, why) => ({
     why,
     enter() { this.since = 0; },
-    at: () => (isOpen("tempo") ? [$("tempo-panel"), `Set the tempo to ${bpm}`] : [fold("tempo"), `Tap the tempo to set it to ${bpm}`]),
+    at: () => (isOpen("tempo") ? [document.querySelector(".tempo-main"), `Set the tempo to ${bpm}`] : [fold("tempo"), `Tap the tempo to set it to ${bpm}`]),
     done() {
       if (state.bpm !== bpm) {
         this.since = 0;
@@ -252,7 +253,7 @@
         song("Blue Monk", "This is a blues. It's only 12 bars long, so it's a good first tune for trading solos."),
         {
           why: "Piano 1 solos for four bars, then the band stops for your four, even the click.",
-          at: () => inPanel(".trade-switch", "Turn trading on"),
+          at: () => inPanel(".trade-switch", "Turn Jam on"),
           done: () => els.practiceMode.value === "trade4"
         },
         {
@@ -272,7 +273,7 @@
           get why() {
             return usesMic()
               ? "Piano 1 starts. Your turn is the blue bars. Stay close to the microphone and keep phrases short and clear. It catches most of what you play, not every note."
-              : "Piano 1 starts. Your turn is the blue bars. This is only a demo, so choose Microphone in Trade when you want to play for real.";
+              : "Piano 1 starts. Your turn is the blue bars. This is only a demo, so choose Microphone in Jam when you want to play for real.";
           },
           at: () => [$("start-stop"), "Press play"],
           done: () => false
@@ -288,7 +289,7 @@
           done: () => window.FormClickLastTurn.playing() === "heard"
         })
       ],
-      end: ["Did the piano pick up your idea?", "Set How they reply to Copy me, under How they play in Trade, to hear it most clearly. When four bars feel easy, try Chorus."]
+      end: ["Did the piano pick up your idea?", "Set How they reply to Copy me, under How they play in Jam, to hear it most clearly. When four bars feel easy, try Chorus."]
     }
   ];
 

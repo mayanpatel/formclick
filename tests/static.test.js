@@ -40,6 +40,12 @@ assert.match(coreSource, /function normalizeSongSections\(/, "Song presets shoul
   assert.ok(!ids.includes(id), `Obsolete duplicate setup control still present: #${id}`);
 });
 
+// Form, Time and Loop sit under the song's name. The click's settings share the tempo's shelf.
+const between = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
+["form-preset", "time-signature", "section-loop"].forEach((id) => assert.ok(between('class="song-bits"', 'class="bar-buttons"').includes(`id="${id}"`), `#${id} should be under the song's name`));
+["bpm", "tap-tempo", "click-mode", "count-in", "cue-interval", "click-gaps"].forEach((id) => assert.ok(between('id="tempo-panel"', 'id="mixer-panel"').includes(`id="${id}"`), `#${id} should be in the tempo shelf`));
+Array.from(html.matchAll(/data-fold="[^"]+"[^>]*aria-controls="([^"]+)"/g)).forEach(([, id]) => assert.ok(ids.includes(id), `Missing shelf #${id}`));
+
 const localAssets = [
   ...Array.from(html.matchAll(/(?:src|href)="([^"#]+)"/g), (match) => match[1]),
   ...manifest.icons.map((icon) => icon.src)

@@ -1,4 +1,4 @@
-// The player bar and its Tempo, Set up and Mixer shelves. It sits on top of app.js, which does the timing and sound.
+// The player bar: the song's form, time and loop under its name, and the Tempo and Mixer shelves. It sits on top of app.js, which does the timing and sound.
 (() => {
   const $ = (id) => document.getElementById(id);
   const said = (select) => select.options[select.selectedIndex]?.textContent || "";
@@ -35,14 +35,25 @@
   });
   document.querySelectorAll("[data-bpm]").forEach((node) => follow($("bpm-range"), () => { node.textContent = $("bpm-range").value; }));
 
+  follow($("click-mode"), () => { $("click-said").textContent = `Click ${said($("click-mode")).replace(/^[A-Z]/, (letter) => letter.toLowerCase())}`; });
+
   function practiceOn() {
-    return [["click-gaps", "Gaps"], ["section-loop", "Loop"], ["practice-mode", "Trading"]]
+    return [["click-gaps", "Gaps"], ["practice-mode", "Trading"]] // the loop has its own badge
       .map(([id, name]) => ({ select: $(id), name }))
       .filter(({ select }) => select.selectedIndex > 0)
       .map(({ select, name }) => ({ select, text: `${name} ${said(select).replace(/ \(.*\)$/, "").replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}` }));
   }
 
+  // The loop is an icon, with the section's letter on it while one repeats.
+  function paintLoop() {
+    const loop = $("section-loop");
+    const name = loop.selectedIndex > 0 ? said(loop).split(",")[0] : "";
+    $("loop-badge").hidden = !name;
+    $("loop-badge").textContent = name.length > 3 ? name.slice(0, 2) : name;
+  }
+
   function paintPractice() {
+    paintLoop();
     const on = practiceOn();
     ["click-gaps", "section-loop", "practice-mode"].forEach((id) => $(id).closest(".chip").classList.toggle("is-on", $(id).selectedIndex > 0));
     const label = $("practice-said");
@@ -87,7 +98,8 @@
   }));
 
   // A shelf left open is still open next time.
-  const lastShelf = folds.find((fold) => fold.dataset.fold === readStorage(shelfKey, ""));
+  const kept = readStorage(shelfKey, "");
+  const lastShelf = folds.find((fold) => fold.dataset.fold === (kept === "setup" ? "tempo" : kept)); // Set up is now part of Tempo
   if (lastShelf) {
     const panel = $(lastShelf.getAttribute("aria-controls"));
     panel.style.transition = "none";
@@ -249,11 +261,12 @@
     const key = songPresets[state.songPresetKey]?.key;
     const lead = $("where-now");
     const rest = $("where-next");
+    lead.parentElement.classList.toggle("is-live", live);
     // Unsaved changes are mentioned here so the chart keeps the space.
     const unsaved = !live && !state.isEditing && !$("unsaved-mark").hidden;
     lead.textContent = !live ? (unsaved ? "Not saved" : "") : position.isCountIn ? `Count-in ${position.countInBeat}` : `${position.section.label}, bar ${position.barIndex + 1}`;
     rest.textContent = !live
-      ? [said($("form-preset")), said($("time-signature")), unsaved ? "" : key].filter(Boolean).join(", ")
+      ? (unsaved ? "" : key || "")
       : position.isCountIn ? "" : `Chorus ${position.chorus}, next ${getNextSectionLabel(position)}`;
   }
 
@@ -320,7 +333,7 @@
     const buttons = document.querySelector(".bar-buttons");
     if (narrow.matches) document.querySelector(".control-layout").prepend(buttons);
     else $("beat-strip").before(buttons);
-    buttons.append(els.editToggle);
+    buttons.querySelector(".mixer-fold").before(els.editToggle);
   }
   // On a phone an open shelf would push the chart being edited off the screen.
   els.editToggle.addEventListener("click", () => {
